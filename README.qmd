@@ -8,24 +8,7 @@ format: gfm
 
 The `ergmpow` package provides functions to assist researchers in power calculations for ERG models. With `ergmpow`, users can estimate (a) the required number of networks for a multilevel ERG model, (b) the number of networks for egocentric models, (c) the number of nodes for snowball sampling, and (d) the number of time points for TERGM and STERGM models.
 
-## Description
-
-### Simulation-based power calculation (pre-trained ML models)
-
-Using a pre-trained ML model, users can estimate the required sample size for a range of ERG models. To create such a model, we used the following approach:
-
-
-1. **Simulate**: Generate a large number of networks with varying parameters (e.g., number of nodes, density, etc.).
-2. **Estimate**: Fit the ERG model to each network and compute coverage (true/false) for each parameter in each model.
-3. **Predict**: Train a machine learning model that predicts empirical power as a function of an expected density, number of nodes, effect size, and power:
-
-```math
-n = f(density, nodes, effect size, power)
-```
-
-The next section describes the process
-
-### Describing the network
+## Usage
 
 A key aspect of power calculation is that we still need to some prior information about the networks we are sampling from. Two fundamental pieces of information the user must provide are a prior for the node count and a prior for the density of the network. The density component is particularly important since we use it to compute conditional ERGMs: given the density is highly colinear with most ERG terms, this provides a strong prior for the model as a whole. We use the `pow_net_prior()` function:
 
@@ -59,7 +42,7 @@ required_sample_size <- pow_calc(
 )
 ```
 
-The power calculation algorithm follows:
+## ML architecture
 
 1. **Networks (graph embeddings)**: Using the `net_desc` prior, we generate a large number of networks with the specified characteristics (e.g., size, density, node attributes). The data is then collapsed into a lower-dimmensional representation using a graph embedding algorithm. The idea is that we can represent the distribution of networks into a single vector that can be used as input to the ML model. In terms of the data dimensions, we can think of this as:
     
@@ -81,15 +64,20 @@ The power calculation algorithm follows:
 
     This embedding can leverage transformer-based architectures to learn a representation of the sufficient statistics that is useful for predicting power.
 
-2. **Build the model**: We use the following architecture
+3. **Padding**: The pre-trained model supports a wide range of model specifications. To ensure that the input to the model is consistent, we pad the input with zeros for any missing terms. This is a common practice in machine learning to ensure that the input dimensions are consistent across different samples.
+
+
+The final process can be summarized in the following diagram:
+
 
 ```mermaid
 flowchart TB
   model[ML Model]
 
   subgraph Proc[Prior distribution]
-    G((Networks))-->|Generate embeddings|E_nets[Network<br>Embedding]
-    G-->|Compute sufficient statistics|E_stats[Sufficient<br>Statistics]
+    G((Networks))-->|Generate<br>embeddings|E_nets[Network<br>Embedding]
+    G-->|Compute<br>sufficient statistics|S_stats[Sufficient<br>Statistics]
+    S_stats-->|Generate<br>embeddings|E_stats[Sufficient<br>Statistics<br>Embedding]
   end
 
   E_nets-->|Input| model
@@ -97,13 +85,67 @@ flowchart TB
 
   subgraph Config[Desired power]
     pow((Power))
+    spects((Model<br>specification))
     esize((Effect<br>size))
   end
 
-  Config-->|Input| model
+  Config-->|Padding| Config_padded[Padded data]
+
+  Config_padded-->|Input| model
   
   model -->|Generates| sample_size[Required<br>sample size]
 ```
 
+## Training process
 
+The training process of the described ML architecture can be computationally burdensome. While what we describe here consists of the ideal training process, the initial implementation holds a subset of the full training process. Particularly, we only explore a subset of the parameter space. The ultimate benefit of this procedure is that we only need to simulate and train the ML algorithm once; subsequent power calculations can be performed in a fraction of a second. The training process consists of the following steps:
 
+1. **Parameter Sampling**. We sample a large number of model parameters that pertain to $K$ sufficient statistics, *e.g.*, `edges`, `mutual`, `gwesp`, `gwdsp`, `nodefactor`, `nodematch`, and `absdiff`; denote this set as $\Theta \in \mathbb{R}^K$. The parameters are sampled from a uniform distribution over a wide range of values to ensure that the model is trained on a diverse set of networks. Furthermore, we can create combinations of parameters masking some terms to ensure that the model is trained on a wide range of scenarios. For instance:
+    
+    ```math
+    \Theta \equiv \left[\begin{array}{lccccc}
+     & \text{mutual} & \text{gwesp} & \text{gwdsp} & \text{nodefactor} \\
+    \theta_1 = & [.5 & .1 & .2 & -.1] \\
+    \theta_2 = & [.5 & .1 & \cdot & \cdot] \\
+    \theta_3 = & [.5 & \cdot & .2 & -.1] \\
+    \dots \\
+    \end{array}\right]
+    ```
+
+    In this case, the first row represents a model with all terms included, while the second and third rows represent models with some terms masked. We then augment the set by sampling the number of networks and number of nodes for each parameter set:
+
+    ```math
+    \text{S}_b \equiv \left\{\theta_b, n_b, \left\{N_b^i\right\}_{i=1}^{n_b}, d_b\right\}
+    ```
+
+    Where $n_b \sim U(n_{min}, n_{max})$ and $N_b^i \sim U(N_{min}, N_{max})$ are uniform distributions over the number of networks and number of nodes, respectively, and $d \sim U(0, 1)$ is the expected density. This ensures that the model is trained on a wide range of network sizes and densities.
+
+2. **Estimate Power**. For each $S_b$, we simulate E experiments, where each consists of (a) sample $n_b$ network sizes, (b) generate $n_b$ networks with the sampled parameters (conditional on the expected density $d_b$), and (c) fit a conditional ERG model to each network. We then compute the empirical power of the model by comparing the estimated parameters to the true parameters used to generate the networks:
+
+    ```math
+    \hat p(S_b) = \frac{1}{E}\sum_{e=1}^E \mathbb{I}\left(\theta_b \in \text{CI}(\hat\theta_b^E)\right)
+    ```
+
+    Where $\text{CI}(\hat\theta_b^E)$ is the confidence interval for the estimated parameters.
+
+3. **Characterize Potential Networks (feature engineering)**. Taking the observed sizes $N$ and estimated densities from the generated networks, we can generate random networks with similar characteristics, but uniformly distribured over the parameter space. Thus, we end up with the following set of features for each $S_b$:
+
+    ```math
+    \left\{%
+    \text{Graph Emb}(S_b), \text{Suff Stats Emb}(S_b), \theta_b, n_b, \hat p(S_b), d_b%
+    \right\}
+    ```
+
+    This is the last step before training the ML algorithm.
+
+4. **Train the ML Algorithm**. The mapping can be described as follows:
+
+    ```math
+    \left\{%
+    \text{Graph Emb}(S_b), \text{Suff Stats Emb}(S_b), \theta_b, d_b, \hat p(S_b)%
+    \right\} \to n_b
+    ```
+
+    Where the input features are the graph embeddings, sufficient statistics embeddings, model parameters, expected density, and empirical power, and the output is the required number of networks $n_b$ to achieve the desired power. The ML algorithm is trained using a regression loss function to minimize the difference between the predicted and true values of $n_b$.
+    
+Undoublty, of the four steps, step number 2 is the most computationally intensive, which in principle may involve simulating millions of networks and fitting thousands of ERG models.
