@@ -4,6 +4,13 @@
 
 ## New features
 
+* `pow_net_prior()` describes the population of networks being sampled from,
+  using a formula DSL (`size ~ uniform(20, 100)`, `node('gender') ~ bernoulli(0.5)`).
+* `pow_terms()` exposes the fixed dictionary of ERGM terms the model is trained
+  over, together with the effect-size ranges used when generating training data.
+* Internal machinery for parsing effect-size specifications such as
+  `2 * mutual + 1 * nodematch('gender')`, padding them against the dictionary,
+  and turning them into `ergm.multi` formulas.
 * Initial package scaffolding: `DESCRIPTION`, MIT license, roxygen2-based
   documentation, `pkgdown` configuration, and a `Makefile` wrapping the usual
   `devtools` targets.
