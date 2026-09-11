@@ -40,6 +40,12 @@ still passes where libtorch is absent.
 - Documentation is roxygen2; regenerate `man/` and `NAMESPACE` with `make docs`
   rather than editing them by hand.
 - `make check` runs `R CMD check`; it should be clean before opening a PR.
+- Every `man/*.Rd` topic must appear in `_pkgdown.yml`'s `reference` index, or
+  be marked `@keywords internal` to opt out. `pkgdown::build_site()` hard-fails
+  (not just warns) on a missing topic, so a new roxygen block -- even a
+  documentation-only one like `pow_distributions` -- needs a matching
+  `_pkgdown.yml` entry in the same commit. Verify with a local
+  `pkgdown::build_site()` before opening a PR.
 
 ## Attribution
 
