@@ -288,6 +288,10 @@ pow_control <- function(maxit = 10L, ...) {
 #' @param spec A model specification.
 #' @param control An `ergm` control object.
 #' @param alpha Significance level for the Wald tests.
+#' @param timeout Wall-clock seconds after which a fit is abandoned. MCMLE on a
+#'   badly-conditioned specification can grind for minutes and still not
+#'   converge; such a fit is discarded anyway, so there is no reason to pay for
+#'   it. `Inf` disables the guard.
 #'
 #' @return A data frame with one row per estimated coefficient: `key`,
 #'   `estimate`, `se`, `truth`, `reject`, `covered`. Carries attributes
