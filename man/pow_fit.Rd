@@ -4,7 +4,7 @@
 \alias{pow_fit}
 \title{Fit one multilevel ERGM}
 \usage{
-pow_fit(nets, spec, control = ergm::control.ergm(parallel = 0), alpha = 0.05)
+pow_fit(nets, spec, control = pow_control(), alpha = 0.05, timeout = 120)
 }
 \arguments{
 \item{nets}{A list of \code{network} objects.}

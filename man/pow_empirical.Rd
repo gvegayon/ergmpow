@@ -11,7 +11,7 @@ pow_empirical(
   E = 30,
   alpha = 0.05,
   cache_dir = pow_cache_dir(),
-  control = ergm::control.ergm(parallel = 0),
+  control = pow_control(),
   seed = 1L,
   verbose = FALSE
 )

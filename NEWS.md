@@ -4,6 +4,12 @@
 
 ## New features
 
+* `data-raw/01-generate-training-data.R` generates empirical-power training data
+  for a preset, resuming from the fit cache if interrupted.
+* `pow_control()` supplies the default `ergm` control, with `MCMLE.maxit` capped
+  at 10 and `parallel = 0`.
+* `pow_calibrate_edges()` brings the realised density of simulated networks back
+  onto the density prior, which the other model terms otherwise pull it away from.
 * `pow_sim_networks()` simulates a sample of networks from a prior and a set of
   effect sizes, giving each network its own edges coefficient shifted by centred
   log size (the Krivitsky size-adjustment generative model).

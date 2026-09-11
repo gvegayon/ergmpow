@@ -123,7 +123,7 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' @export
 pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
                           cache_dir = pow_cache_dir(),
-                          control = ergm::control.ergm(parallel = 0),
+                          control = pow_control(),
                           seed = 1L, verbose = FALSE) {
 
   stopifnot(inherits(prior, "pow_net_prior"), inherits(spec, "pow_spec"))
@@ -145,6 +145,17 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
 
     out <- tryCatch({
       nets <- suppressWarnings(pow_sim_networks(prior, spec, n))
+
+      # A degenerate sample carries no information about the parameters that
+      # produced it, and fitting one is not merely useless but expensive: a
+      # collapsed sample was measured taking 34 seconds to return coefficients
+      # of order 1e4. Discard it before it reaches the fitter.
+      if (any(attr(nets, "degenerate"))) {
+        return(list(n = n, rep = r, converged = FALSE,
+                    message = "degenerate simulated sample", fit = NULL,
+                    sizes = attr(nets, "sizes"), density = attr(nets, "density")))
+      }
+
       fit <- pow_fit(nets, spec, control = control, alpha = alpha)
       list(n = n, rep = r,
            converged = isTRUE(attr(fit, "converged")),
@@ -276,7 +287,16 @@ pow_training_design <- function(preset = "smoke", seed = 1L) {
       theta[["edges_logn"]] <- runif(1L, rg$theta_lo, rg$theta_hi)
     }
 
-    pool <- intersect(optional, pow_valid_keys(directed))
+    # Draw terms from ONE clustering family, never both. gwesp/gwdsp and
+    # kstar2/kstar3 both measure degree concentration and clustering, and a
+    # specification holding all of them is near-collinear: MCMLE on such a model
+    # was measured taking 114 seconds on five networks and still failing, while
+    # the same data under a single family converged in under four. A user would
+    # not fit these together either.
+    family <- if (runif(1L) < 0.5) c("gwesp", "gwdsp") else c("kstar2", "kstar3")
+    plain <- c("nodematch", "mutual")
+    pool <- intersect(c(family, plain), pow_valid_keys(directed))
+
     k <- sample.int(min(3L, length(pool)), 1L)
     chosen <- sample(pool, k)
     for (key in chosen) {
@@ -291,12 +311,14 @@ pow_training_design <- function(preset = "smoke", seed = 1L) {
       directed = directed
     )
 
-    list(
-      id = i,
-      directed = directed,
-      prior = prior,
-      spec = new_pow_spec(theta, directed = directed, attr = "gender")
-    )
+    spec <- new_pow_spec(theta, directed = directed, attr = "gender")
+
+    # Bring the realised density back onto the prior the user described. The
+    # other terms push density away from plogis(theta_edges); without this the
+    # density prior is quietly ignored and fits become far more expensive.
+    spec <- pow_calibrate_edges(prior, spec)
+
+    list(id = i, directed = directed, prior = prior, spec = spec)
   })
 
   attr(designs, "E") <- cfg$E

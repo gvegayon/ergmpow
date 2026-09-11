@@ -23,8 +23,21 @@ POW_TERMS_DF <- data.frame(
   directed = c(NA, NA, NA, NA, NA, TRUE, FALSE, FALSE),
   network_level = c(FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE),
   needs_attr = c(FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE),
-  theta_lo = c(-4.5, -0.6, -0.3, -0.3, -1.0, -1.0, -0.15, -0.08),
-  theta_hi = c(-1.0, 0.6, 0.9, 0.4, 1.5, 2.5, 0.15, 0.08),
+  # Ranges over which effect sizes are sampled for training data. They are not
+  # symmetric, because ERGM degeneracy is not symmetric.
+  #
+  # Positive star coefficients are the classic Strauss degeneracy: more edges
+  # produce more stars, which make further edges more attractive, and the chain
+  # runs away to the complete graph. Sampling gwesp = 0.76 alongside
+  # kstar2 = 0.09 and kstar3 = 0.08 drove every simulated network to density
+  # 1.000 and produced fitted coefficients of order 1e4. The star ranges are
+  # therefore almost entirely negative, and gwesp/gwdsp are capped well below
+  # where that feedback takes over.
+  #
+  # `edges` is listed for reference only: it is derived from the density prior
+  # as qlogis(d) rather than sampled from this range.
+  theta_lo = c(-4.5, -0.6, -0.4, -0.3, -1.0, -1.0, -0.100, -0.015),
+  theta_hi = c(-1.0,  0.6,  0.6,  0.2,  1.5,  2.0,  0.010,  0.002),
   stringsAsFactors = FALSE
 )
 

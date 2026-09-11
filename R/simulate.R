@@ -247,6 +247,27 @@ pow_map_coef_names <- function(nms) {
   }, character(1), USE.NAMES = FALSE)
 }
 
+#' Default `ergm` control for power simulation
+#'
+#' `parallel = 0` because the replicate loop already saturates the cores, and
+#' nested parallelism would only thrash.
+#'
+#' `MCMLE.maxit` is cut to 10 from the default 60. On a badly-conditioned
+#' specification MCMLE does not reliably improve with more iterations: on one
+#' five-network sample, 5 iterations converged in 3.9 seconds with sensible
+#' estimates, while 20 iterations spent 114 seconds and failed. Capping it
+#' bounds the cost of the fits that were never going to succeed.
+#'
+#' @param maxit Maximum MCMLE iterations.
+#' @param ... Further arguments to [ergm::control.ergm()].
+#' @return An `ergm` control object.
+#' @export
+#' @examples
+#' str(pow_control(), max.level = 0)
+pow_control <- function(maxit = 10L, ...) {
+  ergm::control.ergm(parallel = 0, MCMLE.maxit = maxit, ...)
+}
+
 #' Fit one multilevel ERGM
 #'
 #' Fits the pooled model implied by `spec` across a list of networks, using
@@ -285,8 +306,8 @@ pow_map_coef_names <- function(nms) {
 #' pow_fit(nets, spec)
 #' }
 #' @export
-pow_fit <- function(nets, spec, control = ergm::control.ergm(parallel = 0),
-                    alpha = 0.05) {
+pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
+                    timeout = 120) {
 
   stopifnot(inherits(spec, "pow_spec"), is.list(nets), length(nets) >= 1L)
 
@@ -297,6 +318,16 @@ pow_fit <- function(nets, spec, control = ergm::control.ergm(parallel = 0),
     attr(out, "converged") <- FALSE
     attr(out, "message") <- msg
     out
+  }
+
+  # A hard wall-clock guard. MCMLE on a badly-conditioned specification can
+  # grind for minutes and still not converge -- measured at 114s for a failed
+  # fit on five networks. Such a fit is discarded anyway, so there is no reason
+  # to pay for it. ergm returns to R between MCMLE iterations, which is where
+  # the limit fires.
+  if (is.finite(timeout) && timeout > 0) {
+    setTimeLimit(elapsed = timeout, transient = TRUE)
+    on.exit(setTimeLimit(elapsed = Inf), add = TRUE)
   }
 
   fit <- tryCatch({
@@ -332,8 +363,16 @@ pow_fit <- function(nets, spec, control = ergm::control.ergm(parallel = 0),
   out <- pow_wald(out, spec, alpha = alpha)
 
   conv <- tryCatch(!isTRUE(fit$failure), error = function(e) TRUE)
-  attr(out, "converged") <- isTRUE(conv) && all(is.finite(out$se)) && all(out$se > 0)
-  attr(out, "message") <- NA_character_
+  finite_se <- all(is.finite(out$se)) && all(out$se > 0)
+
+  # Degeneracy that slipped past the simulator shows up here as coefficients
+  # far outside any plausible range; values of order 1e4 have been observed
+  # from collapsed samples. Treating such a fit as converged would feed
+  # nonsense into the training data.
+  plausible <- all(is.finite(out$estimate)) && max(abs(out$estimate)) < 30
+
+  attr(out, "converged") <- isTRUE(conv) && finite_se && plausible
+  attr(out, "message") <- if (!plausible) "implausible coefficients" else NA_character_
   out
 }
 
@@ -371,4 +410,66 @@ pow_wald <- function(tidy, spec, alpha = 0.05) {
   tidy$reject <- signif & right_sign
   tidy$covered <- abs(tidy$estimate - truth) <= zcrit * tidy$se
   tidy
+}
+
+# Calibration -----------------------------------------------------------------
+
+#' Calibrate the edges coefficient to hit a target density
+#'
+#' The other terms in a model contribute to the linear predictor, so the density
+#' actually realised is higher (or lower) than `plogis(theta_edges)`. Left
+#' uncalibrated, a `gwesp` of 0.49 against a density prior of 0.10-0.15 produced
+#' networks at density 0.26 -- ignoring the prior the user supplied, and making
+#' every MCMLE fit far more expensive, since MCMC cost scales with the number of
+#' edges.
+#'
+#' This runs a short fixed-point iteration on the logit scale: simulate, measure
+#' the density obtained, and shift `theta_edges` by the logit gap. It converges
+#' in two or three steps, and costs a handful of single-network simulations per
+#' configuration rather than per replicate.
+#'
+#' The calibrated value is then the *true* `theta_edges` for that configuration:
+#' it is a known constant that the fit recovers, so power for `edges` remains
+#' well defined.
+#'
+#' @param prior A `pow_net_prior` object.
+#' @param spec A model specification.
+#' @param target Target density. Defaults to the midpoint of the prior.
+#' @param size Network size to calibrate at. Defaults to the prior's mean size.
+#' @param iter Fixed-point iterations.
+#' @param reps Networks simulated per iteration.
+#'
+#' @return `spec` with its `edges` effect size replaced by the calibrated value.
+#' @noRd
+pow_calibrate_edges <- function(prior, spec, target = NULL, size = NULL,
+                                iter = 3L, reps = 2L) {
+
+  if (is.null(target)) {
+    target <- mean(c(prior$density$args$min %||% 0.1,
+                     prior$density$args$max %||% 0.1))
+  }
+  if (is.null(size)) {
+    size <- round(mean(c(prior$size$args$min %||% 30, prior$size$args$max %||% 30)))
+  }
+  target <- min(max(target, 1e-3), 0.9)
+  sizes <- rep(as.integer(size), reps)
+
+  for (i in seq_len(iter)) {
+    nets <- tryCatch(
+      suppressWarnings(pow_sim_networks(prior, spec, reps, sizes = sizes,
+                                        burnin = 5000, max_tries = 1L)),
+      error = function(e) NULL
+    )
+    if (is.null(nets)) break
+
+    realised <- mean(vapply(nets, network::network.density, numeric(1)))
+    realised <- min(max(realised, 1e-4), 1 - 1e-4)
+    gap <- stats::qlogis(target) - stats::qlogis(realised)
+    if (!is.finite(gap) || abs(gap) < 0.02) break
+
+    # Damped, so a noisy single measurement cannot send the coefficient flying.
+    spec$theta[["edges"]] <- spec$theta[["edges"]] + 0.9 * gap
+  }
+
+  spec
 }
