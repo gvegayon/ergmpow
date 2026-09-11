@@ -46,7 +46,10 @@ sample size for it would be both trivial and misleading.
 
 \examples{
 \donttest{
-if (pow_torch_available()) {
+# Needs a trained model; see `pow_train()` and `data-raw/`.
+has_model <- nzchar(system.file("extdata", "model", "meta.rds",
+                                package = "ergmpow"))
+if (pow_torch_available() && has_model) {
   net_desc <- pow_net_prior(
     size           ~ uniform(20, 100),
     density        ~ uniform(0.05, 0.2),

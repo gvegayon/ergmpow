@@ -19,10 +19,10 @@ Save a trained power model
 }
 \examples{
 \donttest{
-if (pow_torch_available()) {
-  td <- readRDS(system.file("extdata", "training-data-smoke.rds",
-                            package = "ergmpow"))
-  pow_save_model(pow_train(td, epochs = 2), tempdir())
+# Round-trips a model to disk; see `pow_train()` for how to fit one.
+f <- system.file("extdata", "model", "meta.rds", package = "ergmpow")
+if (pow_torch_available() && nzchar(f)) {
+  pow_save_model(pow_load_model(), tempdir())
 }
 }
 }

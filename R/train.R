@@ -237,10 +237,10 @@ pow_build_dataset <- function(td, bank_size = 8L, banks_per_config = 4L,
 #'
 #' @examples
 #' \donttest{
-#' if (pow_torch_available()) {
-#'   td <- readRDS(system.file("extdata", "training-data-smoke.rds",
-#'                             package = "ergmpow"))
-#'   fit <- pow_train(td, epochs = 5)
+#' f <- system.file("extdata", "training-data-smoke.rds", package = "ergmpow")
+#' if (pow_torch_available() && nzchar(f)) {
+#'   fit <- pow_train(readRDS(f), epochs = 5L, bank_size = 4L,
+#'                    banks_per_config = 2L, verbose = FALSE)
 #' }
 #' }
 #' @export

@@ -14,6 +14,11 @@ pow_fit(nets, spec, control = pow_control(), alpha = 0.05, timeout = 120)
 \item{control}{An \code{ergm} control object.}
 
 \item{alpha}{Significance level for the Wald tests.}
+
+\item{timeout}{Wall-clock seconds after which a fit is abandoned. MCMLE on a
+badly-conditioned specification can grind for minutes and still not
+converge; such a fit is discarded anyway, so there is no reason to pay for
+it. \code{Inf} disables the guard.}
 }
 \value{
 A data frame with one row per estimated coefficient: \code{key},

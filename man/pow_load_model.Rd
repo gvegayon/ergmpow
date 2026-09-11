@@ -19,6 +19,7 @@ Load a trained power model
 \examples{
 \donttest{
 if (pow_torch_available()) {
+  # Errors clearly when no model has been trained yet.
   try(pow_load_model())
 }
 }

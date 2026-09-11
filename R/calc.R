@@ -33,7 +33,10 @@
 #'
 #' @examples
 #' \donttest{
-#' if (pow_torch_available()) {
+#' # Needs a trained model; see `pow_train()` and `data-raw/`.
+#' has_model <- nzchar(system.file("extdata", "model", "meta.rds",
+#'                                 package = "ergmpow"))
+#' if (pow_torch_available() && has_model) {
 #'   net_desc <- pow_net_prior(
 #'     size           ~ uniform(20, 100),
 #'     density        ~ uniform(0.05, 0.2),
@@ -193,10 +196,10 @@ pow_check_support <- function(row, spec, model) {
 #' @export
 #' @examples
 #' \donttest{
-#' if (pow_torch_available()) {
-#'   td <- readRDS(system.file("extdata", "training-data-smoke.rds",
-#'                             package = "ergmpow"))
-#'   pow_save_model(pow_train(td, epochs = 2), tempdir())
+#' # Round-trips a model to disk; see `pow_train()` for how to fit one.
+#' f <- system.file("extdata", "model", "meta.rds", package = "ergmpow")
+#' if (pow_torch_available() && nzchar(f)) {
+#'   pow_save_model(pow_load_model(), tempdir())
 #' }
 #' }
 pow_save_model <- function(model, dir) {
@@ -217,6 +220,7 @@ pow_save_model <- function(model, dir) {
 #' @examples
 #' \donttest{
 #' if (pow_torch_available()) {
+#'   # Errors clearly when no model has been trained yet.
 #'   try(pow_load_model())
 #' }
 #' }
