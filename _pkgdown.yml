@@ -1,0 +1,17 @@
+# Generated using AI (Claude). Not yet reviewed by a human.
+
+url: https://gvegayon.github.io/ergmpow
+
+template:
+  bootstrap: 5
+
+reference:
+  - title: Utilities
+    desc: Helpers available in this scaffold.
+    contents:
+      - pow_torch_available
+
+# NOTE: as functions land (pow_net_prior, pow_calc, the simulation engine,
+# and the machine-learning training functions), add them here under their
+# own section. pkgdown fails the build if `contents` names an unexported or
+# not-yet-existing topic, so keep this list in sync with NAMESPACE.

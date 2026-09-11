@@ -1,0 +1,39 @@
+Type: Package
+Package: ergmpow
+Title: Power and Sample Size Calculation for Exponential-Family Random Graph Models
+Version: 0.0.0.9000
+Authors@R: c(
+    person(given = "George", family = "Vega Yon",
+           role = c("aut", "cre"),
+           email = "g.vegayon@gmail.com",
+           comment = c(ORCID = "0000-0002-3171-0844")))
+Description: Machine-learning assisted power and sample size calculation for
+    multilevel Exponential-Family Random Graph Models (ERGMs). Given a prior
+    distribution over network sizes, density and nodal attributes, together with
+    a model specification and target effect sizes, 'ergmpow' estimates the
+    number of networks required to achieve a desired level of statistical power.
+    The approach amortizes the cost of simulation: a neural network is trained
+    once on simulated multilevel ERGMs, after which power calculations are
+    nearly instantaneous.
+License: MIT + file LICENSE
+URL: https://gvegayon.github.io/ergmpow, https://github.com/gvegayon/ergmpow
+BugReports: https://github.com/gvegayon/ergmpow/issues
+Depends:
+    R (>= 4.1.0)
+Imports:
+    ergm,
+    ergm.multi,
+    network,
+    statnet.common,
+    torch,
+    parallel,
+    stats,
+    tools,
+    utils
+Suggests:
+    tinytest,
+    quarto,
+    pkgdown
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.0.0

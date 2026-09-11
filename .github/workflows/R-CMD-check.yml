@@ -1,0 +1,87 @@
+# Generated using AI (Claude). Not yet reviewed by a human.
+#
+# Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
+# Adapted from gvegayon/ABCoptim .github/workflows/r.yml, with the matrix
+# trimmed to three configurations: this package pulls in the statnet stack and
+# downloads libtorch on every runner, so a six-way matrix is expensive.
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+name: R-CMD-check
+
+env:
+  GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+
+  R-CMD-check:
+    runs-on: ${{ matrix.config.os }}
+
+    name: ${{ matrix.config.os }} (${{ matrix.config.r }})
+
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - {os: ubuntu-latest,  r: 'release'}
+          - {os: macOS-latest,   r: 'release'}
+          - {os: windows-latest, r: 'release'}
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+      # torch downloads libtorch on first use rather than at install time.
+      # Without this, torch::torch_is_installed() is FALSE on a fresh runner and
+      # every tensor-touching example or test would fail. Examples and tests are
+      # additionally guarded, so the package still checks where libtorch is absent.
+      TORCH_INSTALL: 1
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.config.r }}
+          http-user-agent: ${{ matrix.config.http-user-agent }}
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: |
+            any::rcmdcheck
+            any::tinytest
+            local::.
+          needs: check
+
+      - uses: r-lib/actions/check-r-package@v2
+        if: ${{ matrix.config.os == 'ubuntu-latest' }}
+        with:
+          args: 'c("--as-cran", "--no-manual")'
+          upload-snapshots: false
+          upload-results: false
+          check-dir: '"check"'
+          error-on: '"warning"'
+
+      - uses: r-lib/actions/check-r-package@v2
+        if: ${{ matrix.config.os != 'ubuntu-latest' }}
+        with:
+          upload-snapshots: false
+          upload-results: false
+          check-dir: '"check"'
+          error-on: '"warning"'
+
+      - name: Build the package
+        if: ${{ matrix.config.os == 'ubuntu-latest' }}
+        run: R CMD build .
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ matrix.config.os == 'ubuntu-latest' }}
+        with:
+          name: ergmpow-built-package
+          path: ergmpow_*.tar.gz
+          retention-days: 7
