@@ -39,7 +39,28 @@ still passes where libtorch is absent.
 - Exported function names are prefixed with `pow_`.
 - Documentation is roxygen2; regenerate `man/` and `NAMESPACE` with `make docs`
   rather than editing them by hand.
-- Files whose content was produced by an AI carry the header comment
-  `# Generated using AI (Claude). Not yet reviewed by a human.` Keep it until a
-  human has reviewed the file.
 - `make check` runs `R CMD check`; it should be clean before opening a PR.
+
+## Attribution
+
+Work done by an AI agent must say so.
+
+- **Git commits.** End every commit message with a co-author trailer naming the
+  model, e.g.
+
+  ```
+  Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+  ```
+
+- **GitHub comments.** Any PR or issue comment an agent writes -- review
+  replies included -- gets a footer naming the model, since the comment posts
+  from the repository owner's account:
+
+  ```
+  ---
+  🤖 Written by Claude Opus 5 via [Claude Code](https://claude.com/claude-code)
+  ```
+
+- **Source files.** Files whose content was produced by an AI carry the header
+  comment `# Generated using AI (Claude). Not yet reviewed by a human.` Keep it
+  until a human has reviewed the file.
