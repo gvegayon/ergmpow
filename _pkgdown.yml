@@ -5,26 +5,7 @@ url: https://gvegayon.github.io/ergmpow
 template:
   bootstrap: 5
 
-reference:
-  - title: Specifying the prior
-    desc: Describing the population of networks being sampled from.
-    contents:
-      - pow_net_prior
-  - title: Power calculation
-    desc: The user-facing calculator.
-    contents:
-      - pow_calc
-  - title: Simulation engine
-    desc: >
-      Building blocks used to generate training data. These are exported so the
-      simulation study can be reproduced and extended.
-    contents:
-      - pow_sim_networks
-      - pow_fit
-      - pow_empirical
-      - pow_training_design
-  - title: Machine learning
-    desc: Feature construction and model training.
-    contents:
-      - pow_features
-      - pow_train
+# The reference index is deliberately left to pkgdown to generate. A
+# hand-maintained list has to be updated in lockstep with every exported
+# function, and pkgdown treats any topic missing from it as a build error --
+# which is exactly how this file broke the site build once already.
