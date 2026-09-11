@@ -143,9 +143,7 @@ pow_is_degenerate <- function(net) {
 #'   density        ~ uniform(0.08, 0.15),
 #'   node('gender') ~ bernoulli(p = 0.5)
 #' )
-#' spec <- ergmpow:::pow_parse_spec(
-#'   quote(-2.2 * edges + 0.8 * nodematch('gender')), directed = FALSE
-#' )
+#' spec <- pow_spec(~ -2.2 * edges + 0.8 * nodematch('gender'), directed = FALSE)
 #' nets <- pow_sim_networks(prior, spec, n_networks = 3)
 #' vapply(nets, network::network.size, numeric(1))
 #' }
@@ -279,8 +277,7 @@ pow_map_coef_names <- function(nms) {
 #' \donttest{
 #' prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
 #'                        node('gender') ~ bernoulli(p = 0.5))
-#' spec  <- ergmpow:::pow_parse_spec(
-#'   quote(-2.2 * edges + 0.8 * nodematch('gender')), directed = FALSE)
+#' spec  <- pow_spec(~ -2.2 * edges + 0.8 * nodematch('gender'), directed = FALSE)
 #' nets  <- pow_sim_networks(prior, spec, n_networks = 5)
 #' pow_fit(nets, spec)
 #' }

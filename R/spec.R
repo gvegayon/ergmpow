@@ -119,6 +119,33 @@ print.pow_spec <- function(x, ...) {
   invisible(x)
 }
 
+#' Construct a model specification
+#'
+#' Builds a `pow_spec` object from a one-sided formula of effect sizes, e.g.
+#' `~ 2 * mutual + 1 * nodematch('gender')`. This is the public entry point for
+#' code that calls [pow_sim_networks()], [pow_fit()] or [pow_empirical()]
+#' directly, rather than through `pow_calc()`.
+#'
+#' @param formula A one-sided formula giving effect sizes as
+#'   `coefficient * term`, separated by `+`. A bare term (no coefficient) is
+#'   given an effect size of 1. See [pow_terms()] for the supported terms.
+#' @param directed Logical. Must match the directedness of the networks the
+#'   specification will be used with.
+#'
+#' @return An object of class `pow_spec`.
+#'
+#' @examples
+#' pow_spec(~ -2.2 * edges + 0.8 * nodematch('gender'), directed = FALSE)
+#' pow_spec(~ 2 * mutual + 1 * nodematch('gender'), directed = TRUE)
+#' @export
+pow_spec <- function(formula, directed = FALSE) {
+  if (!inherits(formula, "formula") || length(formula) != 2L) {
+    stop("`formula` must be one-sided, e.g. ",
+         "`~ 2 * mutual + 1 * nodematch('gender')`.", call. = FALSE)
+  }
+  pow_parse_spec(formula[[2L]], directed = directed)
+}
+
 # Parsing ---------------------------------------------------------------------
 
 #' Flatten a `+` expression into its addends
