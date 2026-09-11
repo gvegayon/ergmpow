@@ -4,6 +4,9 @@
 
 ## New features
 
+* `pow_features()` reduces a sample of networks to a fixed-width matrix of
+  structural probe statistics, serving both the graph-embedding and
+  sufficient-statistic branches of the architecture.
 * `data-raw/01-generate-training-data.R` generates empirical-power training data
   for a preset, resuming from the fit cache if interrupted.
 * `pow_control()` supplies the default `ergm` control, with `MCMLE.maxit` capped
