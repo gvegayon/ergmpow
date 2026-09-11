@@ -19,8 +19,7 @@ expect_false(identical(ergmpow:::pow_hash(x), ergmpow:::pow_hash(z)))
 
 # ---- pow_cores --------------------------------------------------------------
 
-expect_equal(ergmpow:::pow_cores(), 5L)
-
+# An explicit option always wins.
 op <- options(ergmpow.cores = 2L)
 expect_equal(ergmpow:::pow_cores(), 2L)
 options(op)
@@ -28,6 +27,27 @@ options(op)
 # A nonsensical setting is floored at one core rather than erroring.
 op <- options(ergmpow.cores = 0L)
 expect_equal(ergmpow:::pow_cores(), 1L)
+options(op)
+
+# Never more cores than the machine actually has.
+op <- options(ergmpow.cores = 10000L)
+expect_true(ergmpow:::pow_cores() <= parallel::detectCores())
+options(op)
+
+# With no option set, the default must respect the R CMD check / CRAN limit of
+# two simultaneous workers. Ignoring this makes every parallel example fail the
+# check, which is how this guard came to exist.
+op <- options(ergmpow.cores = NULL)
+old_env <- Sys.getenv("_R_CHECK_LIMIT_CORES_", unset = NA)
+
+Sys.setenv("_R_CHECK_LIMIT_CORES_" = "TRUE")
+expect_equal(ergmpow:::pow_cores(), 2L)
+
+Sys.unsetenv("_R_CHECK_LIMIT_CORES_")
+expect_equal(ergmpow:::pow_cores(), min(5L, parallel::detectCores()))
+
+if (is.na(old_env)) Sys.unsetenv("_R_CHECK_LIMIT_CORES_") else
+  Sys.setenv("_R_CHECK_LIMIT_CORES_" = old_env)
 options(op)
 
 # ---- pow_lapply -------------------------------------------------------------

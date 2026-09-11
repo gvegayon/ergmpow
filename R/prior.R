@@ -201,11 +201,33 @@ pow_net_prior <- function(..., directed = FALSE) {
   if (is.null(size)) stop("A `size ~ ...` formula is required.", call. = FALSE)
   if (is.null(density)) stop("A `density ~ ...` formula is required.", call. = FALSE)
 
+  new_pow_net_prior(size, density, nodes, directed)
+}
+
+#' Build a prior from distribution objects directly
+#'
+#' The formula DSL is the user-facing entry point; internal code that samples
+#' priors programmatically (notably [pow_training_design()]) builds them here
+#' instead, rather than assembling formulas only to parse them again.
+#'
+#' @param size,density `pow_dist` objects.
+#' @param nodes Named list of `pow_dist` objects.
+#' @param directed Logical.
+#' @return A `pow_net_prior`.
+#' @noRd
+new_pow_net_prior <- function(size, density, nodes = list(), directed = FALSE) {
   structure(
     list(size = size, density = density, nodes = nodes,
          directed = isTRUE(directed)),
     class = "pow_net_prior"
   )
+}
+
+#' Distribution constructors, for internal programmatic use
+#' @noRd
+pow_dist_make <- function(name, ...) {
+  e <- pow_dist_env()
+  do.call(get(name, envir = e), list(...))
 }
 
 #' @export

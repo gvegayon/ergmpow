@@ -57,11 +57,24 @@ pow_lapply <- function(X, FUN, ..., mc.cores = pow_cores()) {
 
 #' Number of cores used by ergmpow
 #'
+#' Defaults to five, overridable with `options(ergmpow.cores = ...)`.
+#'
+#' Two guards matter. `R CMD check` (and CRAN) refuse more than two simultaneous
+#' worker processes and signal this through `_R_CHECK_LIMIT_CORES_`; ignoring it
+#' makes every parallel example fail the check. The result is also capped at the
+#' number of cores actually present, so a stale option cannot ask for more
+#' workers than the machine has.
+#'
 #' @return A positive integer.
 #' @noRd
 pow_cores <- function() {
-  n <- getOption("ergmpow.cores", 5L)
-  max(1L, as.integer(n))
+  n <- getOption("ergmpow.cores", NULL)
+  if (is.null(n)) {
+    n <- if (nzchar(Sys.getenv("_R_CHECK_LIMIT_CORES_"))) 2L else 5L
+  }
+  avail <- tryCatch(parallel::detectCores(), error = function(e) 1L)
+  if (!is.finite(avail) || avail < 1L) avail <- 1L
+  max(1L, min(as.integer(n), as.integer(avail)))
 }
 
 #' Is a working libtorch installation available?
