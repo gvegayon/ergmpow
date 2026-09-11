@@ -1,0 +1,17 @@
+# Generated using AI (Claude). Not yet reviewed by a human.
+
+# NOTE: man/ and NAMESPACE are roxygen2-generated but ARE tracked, as is
+# conventional for R packages (R CMD check and pkgdown both need them).
+
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+*.Rcheck/
+ergmpow_*.tar.gz
+docs/
+README_files/
+.DS_Store
+
+# Simulation cache: large, reproducible from data-raw/ scripts.
+cache/
