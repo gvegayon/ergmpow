@@ -4,6 +4,13 @@
 
 ## New features
 
+* `pow_train()` trains the neural power model: a transformer over model-term
+  tokens, a DeepSets encoder over the network sample, and a head that emits the
+  whole required-sample-size curve as cumulative positive increments, so the
+  answer is monotone in target power by construction.
+* Interval-censored labels built by inverting the empirical power curve, so that
+  configurations already powered at the smallest sample size, or never powered
+  at the largest, contribute a one-sided bound instead of an invented number.
 * `pow_features()` reduces a sample of networks to a fixed-width matrix of
   structural probe statistics, serving both the graph-embedding and
   sufficient-statistic branches of the architecture.
