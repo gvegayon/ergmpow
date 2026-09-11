@@ -16,3 +16,4 @@
 ^cache$
 ^ergmpow_.*\.tar\.gz$
 ^.*\.Rcheck$
+^AGENTS\.md$

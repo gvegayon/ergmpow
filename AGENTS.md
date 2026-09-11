@@ -1,0 +1,45 @@
+# AGENTS.md
+
+Instructions for AI agents (and humans) working on `ergmpow`.
+
+## Testing policy
+
+**Write integration tests, not unit tests.** Unit tests of internal machinery
+tend to become a hurdle: they lock in implementation details and have to be
+rewritten every time the internals move, without telling us whether the package
+actually works.
+
+Concretely:
+
+- Test the package **end-to-end**, through the functions a user can call.
+- If a hidden function `foo()` is called by a user-accessible function `bar()`,
+  **do not write tests for `foo()`** -- write them for `bar()`. `foo()` is
+  covered by construction whenever `bar()` is exercised.
+- Do not reach into the namespace with `ergmpow:::` in tests. If something can
+  only be tested that way, it does not need its own test.
+- Prefer a small number of tests that run a realistic workflow (prior ->
+  specification -> simulation -> power estimate) over many tests of isolated
+  pieces.
+- Assert on the things a user would care about: returned values, classes,
+  dimensions, error messages they can act on.
+
+Tests live in `inst/tinytest/` and use the
+[tinytest](https://cran.r-project.org/package=tinytest) framework. Run them
+with:
+
+```sh
+make test
+```
+
+Guard anything that needs libtorch with `pow_torch_available()` so the suite
+still passes where libtorch is absent.
+
+## Other conventions
+
+- Exported function names are prefixed with `pow_`.
+- Documentation is roxygen2; regenerate `man/` and `NAMESPACE` with `make docs`
+  rather than editing them by hand.
+- Files whose content was produced by an AI carry the header comment
+  `# Generated using AI (Claude). Not yet reviewed by a human.` Keep it until a
+  human has reviewed the file.
+- `make check` runs `R CMD check`; it should be clean before opening a PR.
