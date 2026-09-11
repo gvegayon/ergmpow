@@ -88,7 +88,13 @@ pow_assemble <- function(rows, label_arr, targets = POW_TARGETS, norm = NULL) {
   # transformation; recomputing them at predict time would silently shift the
   # inputs the network sees.
   if (is.null(norm)) {
-    flat <- matrix(probes[probe_mask > 0.5, , drop = FALSE], ncol = NP)
+    # Stack only the real (unpadded) networks. `probes` is (B, K, NP), so a
+    # 2-D logical index would silently pick the wrong cells.
+    flat <- do.call(rbind, lapply(seq_len(B), function(i) {
+      k <- sum(probe_mask[i, ] > 0.5)
+      if (k == 0L) return(NULL)
+      matrix(probes[i, seq_len(k), ], nrow = k, ncol = NP)
+    }))
     norm <- list(
       probe_mean = colMeans(flat),
       probe_sd = pmax(apply(flat, 2L, stats::sd), 1e-6),
@@ -104,7 +110,10 @@ pow_assemble <- function(rows, label_arr, targets = POW_TARGETS, norm = NULL) {
   for (j in seq_len(NP)) {
     probes[, , j] <- (probes[, , j] - norm$probe_mean[j]) / norm$probe_sd[j]
   }
-  probes[probe_mask < 0.5] <- 0
+  for (i in seq_len(B)) {
+    pad <- which(probe_mask[i, ] < 0.5)
+    if (length(pad)) probes[i, pad, ] <- 0
+  }
   for (j in seq_along(POW_DESIGN_NAMES)) {
     design[, j] <- (design[, j] - norm$design_mean[j]) / norm$design_sd[j]
   }

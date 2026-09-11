@@ -4,6 +4,11 @@
 
 ## New features
 
+* `pow_calc()` is the user-facing calculator: given a network prior and a set of
+  effect sizes, it reports the number of networks required per term at each
+  target power, flags the binding term, and warns when the question falls
+  outside the model's training range.
+* `pow_save_model()` and `pow_load_model()` persist a trained model.
 * `pow_train()` trains the neural power model: a transformer over model-term
   tokens, a DeepSets encoder over the network sample, and a head that emits the
   whole required-sample-size curve as cumulative positive increments, so the
