@@ -13,6 +13,9 @@
   at 10 and `parallel = 0`.
 * `pow_calibrate_edges()` brings the realised density of simulated networks back
   onto the density prior, which the other model terms otherwise pull it away from.
+* `pow_spec()` constructs a model specification from a one-sided formula, e.g.
+  `~ 2 * mutual + 1 * nodematch('gender')`. Public entry point for code that
+  calls `pow_sim_networks()`, `pow_fit()` or `pow_empirical()` directly.
 * `pow_sim_networks()` simulates a sample of networks from a prior and a set of
   effect sizes, giving each network its own edges coefficient shifted by centred
   log size (the Krivitsky size-adjustment generative model).

@@ -116,8 +116,7 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' \donttest{
 #' prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
 #'                        node('gender') ~ bernoulli(p = 0.5))
-#' spec  <- ergmpow:::pow_parse_spec(
-#'   quote(-2.2 * edges + 0.8 * nodematch('gender')), directed = FALSE)
+#' spec  <- pow_spec(~ -2.2 * edges + 0.8 * nodematch('gender'), directed = FALSE)
 #' pow_empirical(prior, spec, n_grid = c(5, 10), E = 5, cache_dir = NULL)
 #' }
 #' @export
