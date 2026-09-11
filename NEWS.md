@@ -2,6 +2,14 @@
 
 # ergmpow 0.0.0.9000
 
+## Documentation
+
+* `notes/surrogate-power-model.md` records the surrogate-and-invert alternative
+  to the direct mapping: learning `n -> power` and solving
+  `n* = argmin_n (p_target - p(n))^2`, the analytic Wald head that makes that
+  inversion closed-form and monotone by construction, and where the approach
+  would break.
+
 ## New features
 
 * `pow_calc()` is the user-facing calculator: given a network prior and a set of
