@@ -6,25 +6,12 @@ template:
   bootstrap: 5
 
 reference:
-  - title: Specifying the prior
-    desc: Describing the population of networks being sampled from.
+  - title: Utilities
+    desc: Helpers available in this scaffold.
     contents:
-      - pow_net_prior
-  - title: Power calculation
-    desc: The user-facing calculator.
-    contents:
-      - pow_calc
-  - title: Simulation engine
-    desc: >
-      Building blocks used to generate training data. These are exported so the
-      simulation study can be reproduced and extended.
-    contents:
-      - pow_sim_networks
-      - pow_fit
-      - pow_empirical
-      - pow_training_design
-  - title: Machine learning
-    desc: Feature construction and model training.
-    contents:
-      - pow_features
-      - pow_train
+      - pow_torch_available
+
+# NOTE: as functions land (pow_net_prior, pow_calc, the simulation engine,
+# and the machine-learning training functions), add them here under their
+# own section. pkgdown fails the build if `contents` names an unexported or
+# not-yet-existing topic, so keep this list in sync with NAMESPACE.
