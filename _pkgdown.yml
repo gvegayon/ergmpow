@@ -6,12 +6,18 @@ template:
   bootstrap: 5
 
 reference:
+  - title: Specifying the prior
+    desc: Describing the population of networks being sampled from.
+    contents:
+      - pow_net_prior
+      - pow_distributions
+      - pow_terms
   - title: Utilities
     desc: Helpers available in this scaffold.
     contents:
       - pow_torch_available
 
-# NOTE: as functions land (pow_net_prior, pow_calc, the simulation engine,
-# and the machine-learning training functions), add them here under their
-# own section. pkgdown fails the build if `contents` names an unexported or
+# NOTE: as functions land (pow_calc, the simulation engine, and the
+# machine-learning training functions), add them here under their own
+# section. pkgdown fails the build if `contents` names an unexported or
 # not-yet-existing topic, so keep this list in sync with NAMESPACE.
