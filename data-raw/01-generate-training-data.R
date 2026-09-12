@@ -105,6 +105,19 @@ out <- list(
 saveRDS(out, out_rds)
 utils::write.csv(power_tbl, out_csv, row.names = FALSE)
 
+# The `smoke` preset is small (well under 100 KB) and is what the package's
+# own \donttest{} examples train against, so a copy ships in inst/extdata/
+# where it becomes part of the installed package. data-raw/ itself is listed
+# in .Rbuildignore and is not shipped -- it holds the reproducibility script
+# and the full-size archival output.
+if (identical(preset, "smoke")) {
+  extdata_dir <- file.path("inst", "extdata")
+  dir.create(extdata_dir, recursive = TRUE, showWarnings = FALSE)
+  file.copy(out_rds, file.path(extdata_dir, "training-data-smoke.rds"),
+            overwrite = TRUE)
+  message("Copied to inst/extdata/training-data-smoke.rds for use in examples.")
+}
+
 total <- as.numeric(Sys.time() - t_start, units = "mins")
 message(sprintf("\nDone in %.1f min. %d configs, %d power estimates -> %s",
                 total, nrow(meta_tbl), nrow(power_tbl), out_rds))

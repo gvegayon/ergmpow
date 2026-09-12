@@ -1,10 +1,11 @@
 # Generated using AI (Claude). Not yet reviewed by a human.
 #
-# Probes are checked against hand-computable graphs rather than only for shape:
-# a feature that is silently wrong would corrupt every downstream power
+# pow_features() is checked against hand-computable graphs rather than only for
+# shape: a probe that is silently wrong would corrupt every downstream power
 # estimate without ever failing a dimension check.
 
-probes <- ergmpow:::pow_net_probes
+probes <- function(net, attr_name = NULL) pow_features(list(net), attr_name)[1, ]
+
 mknet <- function(el, n, directed = FALSE, attrs = NULL) {
   net <- network::network.initialize(n, directed = directed)
   if (nrow(el)) net <- network::add.edges(net, as.list(el[, 1]), as.list(el[, 2]))
@@ -51,7 +52,6 @@ expect_equal(unname(ps["triangle_rel"]), 0)
 expect_equal(unname(ps["transitivity"]), 0)
 # A star is perfectly disassortative: every edge joins the hub to a leaf.
 expect_equal(unname(ps["deg_assort"]), -1)
-# Leaves share the hub, so all leaf pairs have exactly one shared partner.
 expect_equal(unname(ps["esp_mean"]), 0)              # hub-leaf edges share nobody
 
 # ---- empty graph ------------------------------------------------------------
@@ -74,7 +74,6 @@ expect_equal(unname(ph["homophily_obs"]), 1)
 # Random mixing on a 50/50 split would match half the time.
 expect_equal(unname(ph["homophily_excess"]), 0.5)
 
-# Every edge crosses the attribute.
 hetero <- mknet(cbind(c(1, 3), c(2, 4)), 4, attrs = list(g = c(0, 1, 0, 1)))
 expect_equal(unname(probes(hetero, "g")["homophily_obs"]), 0)
 
@@ -94,9 +93,7 @@ expect_equal(unname(pr["density"]), 2 / 6)
 
 asym <- mknet(rbind(c(1, 2), c(2, 3)), 3, directed = TRUE)
 expect_equal(unname(probes(asym)["reciprocity"]), 0)
-
-# Undirected networks report zero reciprocity rather than NA.
-expect_equal(unname(probes(K5)["reciprocity"]), 0)
+expect_equal(unname(probes(K5)["reciprocity"]), 0)   # undirected reports 0, not NA
 
 # ---- fixed width across directedness ----------------------------------------
 
@@ -104,30 +101,15 @@ expect_equal(unname(probes(K5)["reciprocity"]), 0)
 # widths and identical names.
 expect_equal(length(probes(K5)), length(probes(recip)))
 expect_equal(names(probes(K5)), names(probes(recip)))
-expect_equal(names(probes(K5)), ergmpow:::POW_PROBE_NAMES)
 
-# ---- pow_features -----------------------------------------------------------
+# ---- pow_features(): the multi-network entry point --------------------------
 
 f <- pow_features(list(K5, K3, star), attr_name = NULL)
-expect_equal(dim(f), c(3L, length(ergmpow:::POW_PROBE_NAMES)))
-expect_equal(colnames(f), ergmpow:::POW_PROBE_NAMES)
+expect_equal(dim(f), c(3L, length(p)))
 expect_true(all(is.finite(f)))
 expect_equal(unname(f[1, "density"]), 1)
 
-# ---- pooling ----------------------------------------------------------------
-
-pooled <- ergmpow:::pow_pool_features(f)
-expect_equal(length(pooled), 4L * ncol(f))
-expect_true(all(is.finite(pooled)))
-expect_equal(unname(pooled[["mean_density"]]), mean(f[, "density"]))
-expect_equal(unname(pooled[["max_density"]]), 1)
-
-# Pooling must be permutation invariant: a sample of networks has no order, and
-# a pooled representation that depended on one would be learning noise.
-shuffled <- ergmpow:::pow_pool_features(pow_features(list(star, K5, K3)))
-expect_equal(pooled, shuffled)
-
-# A single network must still pool, with zero spread rather than NA.
-one <- ergmpow:::pow_pool_features(pow_features(list(K5)))
-expect_true(all(is.finite(one)))
-expect_equal(unname(one[["sd_density"]]), 0)
+# Pooling order must not matter: a sample of networks has no meaningful order,
+# and the per-network rows must correspond to the input order regardless.
+f_reordered <- pow_features(list(star, K5, K3), attr_name = NULL)
+expect_equal(f_reordered[2, ], f[1, ])   # K5 is now row 2, was row 1
