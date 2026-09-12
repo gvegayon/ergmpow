@@ -151,28 +151,3 @@ pow_features <- function(nets, attr_name = NULL) {
   out
 }
 
-#' Pool a set of per-network features into one vector
-#'
-#' A fixed, non-learned summary of a network bank: mean, standard deviation,
-#' minimum and maximum of each probe. The trained model uses a learned DeepSets
-#' encoder instead; this exists as the baseline that encoder has to beat, and as
-#' the representation used when no model has been trained yet.
-#'
-#' Both are permutation-invariant, which is the property that matters: a sample
-#' of networks has no meaningful order.
-#'
-#' @param feat A matrix from [pow_features()].
-#' @return A named numeric vector of length `4 * ncol(feat)`.
-#' @noRd
-pow_pool_features <- function(feat) {
-  stopifnot(is.matrix(feat))
-  stats_of <- function(f, nm) {
-    v <- apply(feat, 2L, f)
-    stats::setNames(v, paste0(nm, "_", colnames(feat)))
-  }
-  sd_safe <- function(x) if (length(x) > 1L) stats::sd(x) else 0
-  out <- c(stats_of(mean, "mean"), stats_of(sd_safe, "sd"),
-           stats_of(min, "min"), stats_of(max, "max"))
-  out[!is.finite(out)] <- 0
-  out
-}
