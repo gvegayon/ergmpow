@@ -20,7 +20,57 @@ The trained model covers a fixed dictionary of ERGM terms. Any specification
 handed to \code{pow_calc()} is encoded against these slots, with absent terms
 padded with zeros.
 }
-\details{
+\section{The model these terms define}{
+
+
+A specification assigns an effect size \eqn{\theta_k} to each term it uses.
+With \eqn{s_k(y)} the statistic of term \eqn{k} on a network \eqn{y}, the
+probability of a network, given that it has \eqn{m} edges, is
+
+\deqn{P(Y = y \mid |y| = m) = \frac{\exp\{\sum_k \theta_k\, s_k(y)\}}
+  {\sum_{y' : |y'| = m} \exp\{\sum_k \theta_k\, s_k(y')\}}.}
+
+Read \eqn{\theta_k} as the log of the factor by which a network's relative
+probability is multiplied for each extra unit of \eqn{s_k}, with the number
+of edges and every other statistic held fixed. A positive value makes
+networks that are rich in that statistic more likely than chance would, a
+negative value less likely, and zero means the statistic carries no
+information.
+}
+
+\section{The terms}{
+
+
+With \eqn{y_{ij} = 1} when there is a tie from \eqn{i} to \eqn{j}:
+
+\describe{
+\item{\code{nodematch}}{Ties between nodes that share a value of a nodal
+attribute \eqn{x}: \eqn{\sum_{i<j} y_{ij}\, \mathbf{1}\{x_i = x_j\}}
+(summed over all ordered pairs when directed). Positive values mean
+homophily.}
+\item{\code{mutual}}{Reciprocated ties, \eqn{\sum_{i<j} y_{ij}\, y_{ji}}.
+Directed networks only.}
+\item{\code{gwesp}}{Geometrically weighted edgewise shared partners, a smooth
+measure of triadic closure:
+\deqn{\mathrm{gwesp}(y) = e^{\alpha} \sum_{i=1}^{n-2}
+      \big\{1 - (1 - e^{-\alpha})^i\big\}\, \mathrm{ESP}_i(y),}
+where \eqn{\mathrm{ESP}_i(y)} counts the \emph{tied} pairs with exactly
+\eqn{i} shared partners and the decay is fixed at \eqn{\alpha = 0.5}.
+Directed networks use outgoing two-paths, the \code{ergm} default.}
+\item{\code{gwdsp}}{Geometrically weighted dyadwise shared partners: the same
+expression with \eqn{\mathrm{DSP}_i(y)}, which counts \emph{all} pairs (tied
+or not) with exactly \eqn{i} shared partners. It captures how many pairs
+of nodes have common neighbours, whether or not they are themselves
+tied.}
+\item{\code{kstar2}, \code{kstar3}}{\eqn{k}-stars, \eqn{\sum_i \binom{d_i}{k}} with
+\eqn{d_i} the degree of node \eqn{i} and \eqn{k} = 2 or 3. They measure
+degree concentration. Undirected networks only.}
+}
+}
+
+\section{What is not here}{
+
+
 There is no \code{edges} term, and no size adjustment. Density is not a parameter
 of the model: each network's density is drawn from the density prior in
 \code{\link[=pow_net_prior]{pow_net_prior()}}, which fixes its number of edges, and networks are
@@ -30,11 +80,23 @@ is then constant, so an \code{edges} coefficient (or the size-adjusted
 cannot be given an effect size. What remains are the effects that act on how
 ties are arranged \emph{given} the density, which are usually the ones a power
 calculation is about.
+}
+
+\section{Fixed slots}{
+
+
+The model is trained once over this fixed set of slots, and a specification
+is encoded as, for each slot, whether the term is present, its effect size,
+and whether the slot is valid for the network's directedness; absent slots
+are zeroed. Adding, removing or changing a term therefore invalidates trained
+weights, which is why the dictionary carries a version stamp (currently
+\code{"2"}).
 
 \code{gwesp} and \code{gwdsp} are fixed at \code{decay = 0.5} in this version rather than
 being treated as free curved parameters. This keeps each slot down to a
 single \verb{(present, theta)} pair.
 }
+
 \examples{
 pow_terms()
 pow_terms(directed = TRUE)

@@ -17,6 +17,10 @@
   given an effect size: under the edge-count constraint they are not
   identifiable. `pow_spec()` explains this when asked for one. The term
   dictionary has six slots and version `"2"`.
+* The formulas in `pow_net_prior()` can now use arithmetic and `c()`, so
+  `normal(-1, 2)`, `uniform(1/10, 1/5)` and `categorical(c(0.5, 0.3, 0.2))` work.
+  Previously every one of them failed with "could not find function", which made
+  `categorical()` unusable.
 * `pow_sim_networks()` and `pow_empirical()` stop with an actionable error when
   the prior and the specification disagree on `directed`, instead of failing
   every fit inside `ergm`.

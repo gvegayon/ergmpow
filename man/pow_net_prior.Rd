@@ -22,9 +22,33 @@ An object of class \code{pow_net_prior}, a list with elements \code{size},
 A power calculation for an ERGM needs prior information about the networks
 the researcher expects to collect. \code{pow_net_prior()} collects that
 information as a set of formulas: one for the number of nodes, one for the
-density, and optionally one per nodal attribute.
+density, and optionally one per nodal attribute. Each right-hand side is a
+probability distribution from \link{pow_distributions}, so the prior states not a
+single guess but a range the researcher considers plausible, and the power
+that comes out is averaged over it.
 }
-\details{
+\section{What is drawn, and how it is used}{
+
+
+Every network in a sample is generated independently from the prior. For
+network \eqn{i}:
+\itemize{
+\item \strong{Size.} \eqn{N_i = \max\{5, \mathrm{round}(S_i)\}} with
+\eqn{S_i \sim} \code{size}. The floor of five nodes is there because an ERGM on
+a handful of nodes is not estimable.
+\item \strong{Density.} \eqn{d_i \sim} \code{density}, clipped to
+\eqn{[10^{-4},\, 1 - 10^{-4}]}. With \eqn{D_i} the number of dyads
+(\eqn{N_i(N_i - 1)/2} undirected, \eqn{N_i(N_i - 1)} directed) the network
+has exactly
+\deqn{m_i = \mathrm{round}(d_i D_i)}
+edges, kept between 1 and \eqn{D_i - 1} so the network is neither empty nor
+complete. Density is a \emph{tie probability among dyads}, not a count.
+\item \strong{Attributes.} For each \code{node('name')}, every node \eqn{v} draws
+\eqn{x_{v} \sim} the stated distribution independently of all other nodes
+and networks. Nothing correlates attributes with ties except the model
+terms in the specification (for example \code{nodematch}).
+}
+
 The density prior is not a nuisance. Each network gets a density drawn from
 it, which fixes the network's number of edges, and networks are simulated and
 fitted \emph{conditional} on that edge count. This respects the density prior
@@ -32,7 +56,12 @@ exactly, avoids the edge-count degeneracy that makes unconstrained ERGM
 sampling fragile, and means effect sizes are interpreted given the density.
 The flip side is that \code{edges} is not a parameter of the model and cannot be
 given an effect size in \code{\link[=pow_spec]{pow_spec()}}.
+
+Terms in a specification use a single nodal attribute (see \code{\link[=pow_spec]{pow_spec()}}).
+A prior may declare several; those a specification does not name are drawn
+and attached to the networks but play no part in the model.
 }
+
 \examples{
 pow_net_prior(
   size           ~ uniform(20, 100),
@@ -41,6 +70,7 @@ pow_net_prior(
 )
 }
 \seealso{
-\code{pow_sim_networks()} to draw networks from the prior,
+\link{pow_distributions} for what can go on the right-hand side,
+\code{\link[=pow_sim_networks]{pow_sim_networks()}} to draw networks from the prior,
 \code{pow_calc()} to run the power calculation.
 }

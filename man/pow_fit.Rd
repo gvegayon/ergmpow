@@ -7,25 +7,58 @@
 pow_fit(nets, spec, control = ergm::control.ergm(parallel = 0), alpha = 0.05)
 }
 \arguments{
-\item{nets}{A list of \code{network} objects.}
+\item{nets}{A list of \code{network} objects, for instance from
+\code{\link[=pow_sim_networks]{pow_sim_networks()}}.}
 
-\item{spec}{A model specification.}
+\item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}. Its effect sizes are
+the true values the estimates are tested against.}
 
 \item{control}{An \code{ergm} control object.}
 
 \item{alpha}{Significance level for the Wald tests.}
 }
 \value{
-A data frame with one row per estimated coefficient: \code{key},
-\code{estimate}, \code{se}, \code{truth}, \code{reject}, \code{covered}. Carries attributes
-\code{"converged"} (logical) and \code{"message"} (character, \code{NA} on success).
-On failure, a zero-row data frame with \code{converged = FALSE}.
+A data frame with one row per estimated coefficient:
+\describe{
+\item{\code{key}}{Term key, see \code{\link[=pow_terms]{pow_terms()}}.}
+\item{\code{estimate}}{\eqn{\hat\theta_k}.}
+\item{\code{se}}{\eqn{\widehat{\mathrm{se}}_k}.}
+\item{\code{truth}}{The true value \eqn{\theta^*_k} from \code{spec}.}
+\item{\code{reject}}{Whether the test detected the effect with the correct
+sign (the power indicator).}
+\item{\code{covered}}{Whether the \eqn{1 - \alpha} interval contains \code{truth}.}
+}
+Carries attributes \code{"converged"} (logical) and \code{"message"} (character, \code{NA}
+on success). On failure, a zero-row data frame with \code{converged = FALSE} and
+the reason in \code{"message"}.
 }
 \description{
 Fits the pooled model implied by \code{spec} across a list of networks, using
-\code{\link[ergm.multi:Networks]{ergm.multi::Networks()}} to combine them and \code{N()} to evaluate terms on each.
+\code{\link[ergm.multi:Networks]{ergm.multi::Networks()}} to combine them and \code{N()} to evaluate terms on each,
+and tests each coefficient against the value the data were generated from.
 }
-\details{
+\section{The model}{
+
+
+The networks \eqn{y_1, \dots, y_n} are treated as independent draws sharing
+one parameter vector \eqn{\theta}. Network \eqn{i} has \eqn{m_i} edges, and
+the model is conditional on that count:
+
+\deqn{P(Y_i = y \mid |y| = m_i) = \frac{\exp\{\theta^\top s(y)\}}{\kappa_i(\theta)},
+  \qquad \kappa_i(\theta) = \sum_{y' : |y'| = m_i} \exp\{\theta^\top s(y')\},}
+
+so the log-likelihood is
+
+\deqn{\ell(\theta) = \sum_{i=1}^{n} \Big[\theta^\top s(y_i) - \log \kappa_i(\theta)\Big].}
+
+The normalising constants \eqn{\kappa_i} cannot be computed, so \eqn{\ell} is
+maximised by Monte Carlo maximum likelihood (MCMLE), as in \code{ergm}, giving
+\eqn{\hat\theta}. The variance of the estimate is approximated by the inverse
+of the information matrix,
+\eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid m_i\}\big]^{-1}},
+again estimated by simulation, and the standard error of coefficient \eqn{k}
+is \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}.
+
 The model is fitted \strong{conditional on each network's edge count}
 (\code{constraints = ~edges}), matching how \code{\link[=pow_sim_networks]{pow_sim_networks()}} generates the
 data. There is therefore no \code{edges} coefficient: the edges statistic is
@@ -34,13 +67,43 @@ terms in \code{spec} are estimated. \code{ergm} warns that the number of observe
 dyads is ill-defined under this constraint; that affects only
 likelihood-based model comparison (AIC, BIC), not the Wald tests used here,
 so the warning is suppressed.
+}
 
-The \code{ergm} control object is a parameter so the fitting procedure can be
-swapped without touching the rest of the pipeline; it also forms part of the
-cache key, so changing it invalidates cached fits rather than silently
-reusing them. It defaults to \code{parallel = 0} because the surrounding
-replicate loop already saturates the available cores, and nested parallelism
-would only thrash.
+\section{The tests}{
+
+
+Two indicators are computed per coefficient from \eqn{\hat\theta_k},
+\eqn{\widehat{\mathrm{se}}_k}, the true value \eqn{\theta^*_k} in \code{spec}, and
+\eqn{z = z_{1-\alpha/2}}, the standard normal quantile:
+
+\deqn{\mathrm{reject}_k = \mathbf{1}\big\{|\hat\theta_k / \widehat{\mathrm{se}}_k| > z\big\}
+  \cdot \mathbf{1}\big\{\mathrm{sign}(\hat\theta_k) = \mathrm{sign}(\theta^*_k)
+  \ \text{or}\ \theta^*_k = 0\big\}}
+
+\deqn{\mathrm{covered}_k = \mathbf{1}\big\{|\hat\theta_k - \theta^*_k| \le z\,\widehat{\mathrm{se}}_k\big\}}
+
+\code{reject} is the power indicator: the Wald test of \eqn{H_0: \theta_k = 0}
+rejects \emph{and} the estimate has the right sign, because "significant in the
+wrong direction" is not a success. The sign condition is dropped when the
+true value is zero, so a null effect yields the nominal type-I error rate
+\eqn{\alpha} rather than zero, which is what makes null calibration testable.
+\code{covered} says whether the \eqn{1 - \alpha} Wald interval contains the truth.
+Coverage is not power: it sits near \eqn{1 - \alpha} whatever the sample
+size, and is returned as a check on the simulator and the fit.
+}
+
+\section{Convergence}{
+
+
+A fit counts as converged when \code{ergm} reports no failure, every standard
+error is finite and positive, and at least one coefficient could be matched
+to a term of the specification. Anything else (including an error raised
+inside \code{ergm}) returns a zero-row result flagged as not converged, never an
+error, so that callers such as \code{\link[=pow_empirical]{pow_empirical()}} can skip it and move on.
+}
+
+\section{Why MCMLE and not MPLE}{
+
 
 MPLE is deliberately \emph{not} used here despite being roughly a hundred times
 faster. Its point estimates are close to MCMLE's, but its standard errors for
@@ -48,6 +111,18 @@ dyad-dependent terms are far too small -- measured at roughly half the MCMLE
 value for \code{gwesp} -- which would inflate every power estimate that depends on
 them.
 }
+
+\section{The control object}{
+
+
+The \code{ergm} control object is a parameter so the fitting procedure can be
+swapped without touching the rest of the pipeline; it also forms part of the
+cache key in \code{\link[=pow_empirical]{pow_empirical()}}, so changing it invalidates cached fits rather
+than silently reusing them. It defaults to \code{parallel = 0} because the
+surrounding replicate loop already saturates the available cores, and nested
+parallelism would only thrash.
+}
+
 \examples{
 \donttest{
 prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),

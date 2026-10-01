@@ -91,6 +91,25 @@ pow_is_degenerate <- function(net) {
 #' unconditionally to conditionally simulated networks estimates a different
 #' model and biases the remaining coefficients.
 #'
+#' @section Procedure:
+#'
+#' For each network \eqn{i = 1, \dots, n}:
+#'
+#' 1. Take its size \eqn{N_i} from `sizes`, or draw it from the prior.
+#' 2. Draw its density \eqn{d_i} from the prior and compute
+#'    \eqn{m_i = \mathrm{round}(d_i D_i)}, kept between 1 and \eqn{D_i - 1}.
+#' 3. Draw nodal attributes from the prior, and a starting graph with exactly
+#'    \eqn{m_i} edges placed uniformly at random.
+#' 4. Run the MCMC, which swaps ties between dyads and so never changes the edge
+#'    count, for `burnin` steps and keep the final graph.
+#' 5. Reject the graph if it is degenerate and go back to step 3 (new attributes,
+#'    new starting graph), up to `max_tries` times. A graph is degenerate when it
+#'    has fewer than five nodes, no ties, or ties touching under a tenth of its
+#'    nodes, that is, a dense core surrounded by isolates.
+#'
+#' Networks are independent of one another. The function uses R's random
+#' number generator throughout, so `set.seed()` makes a sample reproducible.
+#'
 #' @param prior A `pow_net_prior` object, from [pow_net_prior()]. Its size,
 #'   density and nodal-attribute distributions are all used, and its
 #'   directedness must match `spec`.
@@ -229,7 +248,29 @@ pow_map_coef_names <- function(nms) {
 #' Fit one multilevel ERGM
 #'
 #' Fits the pooled model implied by `spec` across a list of networks, using
-#' [ergm.multi::Networks()] to combine them and `N()` to evaluate terms on each.
+#' [ergm.multi::Networks()] to combine them and `N()` to evaluate terms on each,
+#' and tests each coefficient against the value the data were generated from.
+#'
+#' @section The model:
+#'
+#' The networks \eqn{y_1, \dots, y_n} are treated as independent draws sharing
+#' one parameter vector \eqn{\theta}. Network \eqn{i} has \eqn{m_i} edges, and
+#' the model is conditional on that count:
+#'
+#' \deqn{P(Y_i = y \mid |y| = m_i) = \frac{\exp\{\theta^\top s(y)\}}{\kappa_i(\theta)},
+#'   \qquad \kappa_i(\theta) = \sum_{y' : |y'| = m_i} \exp\{\theta^\top s(y')\},}
+#'
+#' so the log-likelihood is
+#'
+#' \deqn{\ell(\theta) = \sum_{i=1}^{n} \Big[\theta^\top s(y_i) - \log \kappa_i(\theta)\Big].}
+#'
+#' The normalising constants \eqn{\kappa_i} cannot be computed, so \eqn{\ell} is
+#' maximised by Monte Carlo maximum likelihood (MCMLE), as in `ergm`, giving
+#' \eqn{\hat\theta}. The variance of the estimate is approximated by the inverse
+#' of the information matrix,
+#' \eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid m_i\}\big]^{-1}},
+#' again estimated by simulation, and the standard error of coefficient \eqn{k}
+#' is \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}.
 #'
 #' The model is fitted **conditional on each network's edge count**
 #' (`constraints = ~edges`), matching how [pow_sim_networks()] generates the
@@ -240,12 +281,36 @@ pow_map_coef_names <- function(nms) {
 #' likelihood-based model comparison (AIC, BIC), not the Wald tests used here,
 #' so the warning is suppressed.
 #'
-#' The `ergm` control object is a parameter so the fitting procedure can be
-#' swapped without touching the rest of the pipeline; it also forms part of the
-#' cache key, so changing it invalidates cached fits rather than silently
-#' reusing them. It defaults to `parallel = 0` because the surrounding
-#' replicate loop already saturates the available cores, and nested parallelism
-#' would only thrash.
+#' @section The tests:
+#'
+#' Two indicators are computed per coefficient from \eqn{\hat\theta_k},
+#' \eqn{\widehat{\mathrm{se}}_k}, the true value \eqn{\theta^*_k} in `spec`, and
+#' \eqn{z = z_{1-\alpha/2}}, the standard normal quantile:
+#'
+#' \deqn{\mathrm{reject}_k = \mathbf{1}\big\{|\hat\theta_k / \widehat{\mathrm{se}}_k| > z\big\}
+#'   \cdot \mathbf{1}\big\{\mathrm{sign}(\hat\theta_k) = \mathrm{sign}(\theta^*_k)
+#'   \ \text{or}\ \theta^*_k = 0\big\}}
+#'
+#' \deqn{\mathrm{covered}_k = \mathbf{1}\big\{|\hat\theta_k - \theta^*_k| \le z\,\widehat{\mathrm{se}}_k\big\}}
+#'
+#' `reject` is the power indicator: the Wald test of \eqn{H_0: \theta_k = 0}
+#' rejects *and* the estimate has the right sign, because "significant in the
+#' wrong direction" is not a success. The sign condition is dropped when the
+#' true value is zero, so a null effect yields the nominal type-I error rate
+#' \eqn{\alpha} rather than zero, which is what makes null calibration testable.
+#' `covered` says whether the \eqn{1 - \alpha} Wald interval contains the truth.
+#' Coverage is not power: it sits near \eqn{1 - \alpha} whatever the sample
+#' size, and is returned as a check on the simulator and the fit.
+#'
+#' @section Convergence:
+#'
+#' A fit counts as converged when `ergm` reports no failure, every standard
+#' error is finite and positive, and at least one coefficient could be matched
+#' to a term of the specification. Anything else (including an error raised
+#' inside `ergm`) returns a zero-row result flagged as not converged, never an
+#' error, so that callers such as [pow_empirical()] can skip it and move on.
+#'
+#' @section Why MCMLE and not MPLE:
 #'
 #' MPLE is deliberately *not* used here despite being roughly a hundred times
 #' faster. Its point estimates are close to MCMLE's, but its standard errors for
@@ -253,15 +318,35 @@ pow_map_coef_names <- function(nms) {
 #' value for `gwesp` -- which would inflate every power estimate that depends on
 #' them.
 #'
-#' @param nets A list of `network` objects.
-#' @param spec A model specification.
+#' @section The control object:
+#'
+#' The `ergm` control object is a parameter so the fitting procedure can be
+#' swapped without touching the rest of the pipeline; it also forms part of the
+#' cache key in [pow_empirical()], so changing it invalidates cached fits rather
+#' than silently reusing them. It defaults to `parallel = 0` because the
+#' surrounding replicate loop already saturates the available cores, and nested
+#' parallelism would only thrash.
+#'
+#' @param nets A list of `network` objects, for instance from
+#'   [pow_sim_networks()].
+#' @param spec A model specification, from [pow_spec()]. Its effect sizes are
+#'   the true values the estimates are tested against.
 #' @param control An `ergm` control object.
 #' @param alpha Significance level for the Wald tests.
 #'
-#' @return A data frame with one row per estimated coefficient: `key`,
-#'   `estimate`, `se`, `truth`, `reject`, `covered`. Carries attributes
-#'   `"converged"` (logical) and `"message"` (character, `NA` on success).
-#'   On failure, a zero-row data frame with `converged = FALSE`.
+#' @return A data frame with one row per estimated coefficient:
+#'   \describe{
+#'     \item{`key`}{Term key, see [pow_terms()].}
+#'     \item{`estimate`}{\eqn{\hat\theta_k}.}
+#'     \item{`se`}{\eqn{\widehat{\mathrm{se}}_k}.}
+#'     \item{`truth`}{The true value \eqn{\theta^*_k} from `spec`.}
+#'     \item{`reject`}{Whether the test detected the effect with the correct
+#'       sign (the power indicator).}
+#'     \item{`covered`}{Whether the \eqn{1 - \alpha} interval contains `truth`.}
+#'   }
+#'   Carries attributes `"converged"` (logical) and `"message"` (character, `NA`
+#'   on success). On failure, a zero-row data frame with `converged = FALSE` and
+#'   the reason in `"message"`.
 #'
 #' @examples
 #' \donttest{

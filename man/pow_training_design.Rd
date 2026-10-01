@@ -13,8 +13,9 @@ returned by \code{\link[=pow_preset]{pow_preset()}}.}
 \item{seed}{Random seed.}
 }
 \value{
-A list of configurations, each a list with \code{id}, \code{prior}, \code{spec} and
-\code{directed}. Carries attributes \code{"E"} and \code{"n_grid"} from the preset.
+A list of configurations, each a list with \code{id}, \code{directed}, \code{prior}
+(a \code{pow_net_prior}) and \code{spec} (a \code{pow_spec}), ready to pass to
+\code{\link[=pow_empirical]{pow_empirical()}}. Carries attributes \code{"E"} and \code{"n_grid"} from the preset.
 }
 \description{
 Draws model specifications and network priors spanning the space the model
@@ -22,14 +23,36 @@ is meant to generalise over. Each configuration masks a random subset of
 dictionary terms, which is what teaches the network to handle specifications
 it has not seen rather than memorising a fixed model.
 }
-\details{
-Each configuration has its own size prior and density prior, which is how the
-training data covers networks of different sizes and densities even though
-density is not a model parameter. Effect sizes are drawn uniformly over the
-ranges in \code{\link[=pow_terms]{pow_terms()}}; those ranges straddle zero, so the training data
-covers the low-power region where the answer is "no achievable sample size"
-as well as the saturated region.
+\section{How configurations are drawn}{
+
+
+Each of the preset's \code{n_configs} configurations is drawn independently:
+\itemize{
+\item \strong{Directedness.} Directed with probability 0.4, undirected with 0.6.
+\item \strong{Size prior.} \code{uniform(lo, hi)} with \eqn{lo} uniform on the integers
+15 to 40 and \eqn{hi = lo + w}, \eqn{w} uniform on 10 to 60. Some designs
+are therefore nearly homogeneous in size and others span a wide range.
+\item \strong{Density prior.} \code{uniform(d_lo, d_hi)} with
+\eqn{d_{lo} \sim U(0.04, 0.12)} and \eqn{d_{hi} = d_{lo} + v},
+\eqn{v \sim U(0.02, 0.12)}. Density is not a model parameter, so this is
+how the training data covers sparse and moderately dense networks.
+\item \strong{Attribute prior.} One binary attribute, \code{gender}, with
+\eqn{P(1) = 0.5}.
+\item \strong{Terms.} The number of terms \eqn{k} is uniform on
+\eqn{1, \dots, \min(3, K)}, where \eqn{K} is the number of dictionary terms
+valid for the chosen directedness; the \eqn{k} terms are then chosen
+uniformly without replacement. The terms left out are the masked ones.
+\item \strong{Effect sizes.} For each chosen term, \eqn{\theta_k \sim
+  U(\theta_k^{lo}, \theta_k^{hi})} over the range for that term in
+\code{\link[=pow_terms]{pow_terms()}}. Those ranges straddle zero, so the training data covers the
+low-power region where the answer is "no achievable sample size" as well as
+the saturated region.
 }
+
+The function calls \code{set.seed(seed)}, so the design is reproducible and the
+global random number generator is left in the state that follows it.
+}
+
 \examples{
 d <- pow_training_design("smoke", seed = 1)
 length(d)

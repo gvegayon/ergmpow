@@ -69,6 +69,28 @@ unconditionally to conditionally simulated networks estimates a different
 model and biases the remaining coefficients.
 }
 
+\section{Procedure}{
+
+
+For each network \eqn{i = 1, \dots, n}:
+\enumerate{
+\item Take its size \eqn{N_i} from \code{sizes}, or draw it from the prior.
+\item Draw its density \eqn{d_i} from the prior and compute
+\eqn{m_i = \mathrm{round}(d_i D_i)}, kept between 1 and \eqn{D_i - 1}.
+\item Draw nodal attributes from the prior, and a starting graph with exactly
+\eqn{m_i} edges placed uniformly at random.
+\item Run the MCMC, which swaps ties between dyads and so never changes the edge
+count, for \code{burnin} steps and keep the final graph.
+\item Reject the graph if it is degenerate and go back to step 3 (new attributes,
+new starting graph), up to \code{max_tries} times. A graph is degenerate when it
+has fewer than five nodes, no ties, or ties touching under a tenth of its
+nodes, that is, a dense core surrounded by isolates.
+}
+
+Networks are independent of one another. The function uses R's random
+number generator throughout, so \code{set.seed()} makes a sample reproducible.
+}
+
 \examples{
 \donttest{
 prior <- pow_net_prior(
