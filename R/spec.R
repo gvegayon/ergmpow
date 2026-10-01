@@ -37,6 +37,52 @@ POW_TERMS_DF <- data.frame(
 #' handed to `pow_calc()` is encoded against these slots, with absent terms
 #' padded with zeros.
 #'
+#' @section The model these terms define:
+#'
+#' A specification assigns an effect size \eqn{\theta_k} to each term it uses.
+#' With \eqn{s_k(y)} the statistic of term \eqn{k} on a network \eqn{y}, the
+#' probability of a network, given that it has \eqn{m} edges, is
+#'
+#' \deqn{P(Y = y \mid |y| = m) = \frac{\exp\{\sum_k \theta_k\, s_k(y)\}}
+#'   {\sum_{y' : |y'| = m} \exp\{\sum_k \theta_k\, s_k(y')\}}.}
+#'
+#' Read \eqn{\theta_k} as the log of the factor by which a network's relative
+#' probability is multiplied for each extra unit of \eqn{s_k}, with the number
+#' of edges and every other statistic held fixed. A positive value makes
+#' networks that are rich in that statistic more likely than chance would, a
+#' negative value less likely, and zero means the statistic carries no
+#' information.
+#'
+#' @section The terms:
+#'
+#' With \eqn{y_{ij} = 1} when there is a tie from \eqn{i} to \eqn{j}:
+#'
+#' \describe{
+#'   \item{`nodematch`}{Ties between nodes that share a value of a nodal
+#'     attribute \eqn{x}: \eqn{\sum_{i<j} y_{ij}\, \mathbf{1}\{x_i = x_j\}}
+#'     (summed over all ordered pairs when directed). Positive values mean
+#'     homophily.}
+#'   \item{`mutual`}{Reciprocated ties, \eqn{\sum_{i<j} y_{ij}\, y_{ji}}.
+#'     Directed networks only.}
+#'   \item{`gwesp`}{Geometrically weighted edgewise shared partners, a smooth
+#'     measure of triadic closure:
+#'     \deqn{\mathrm{gwesp}(y) = e^{\alpha} \sum_{i=1}^{n-2}
+#'       \big\{1 - (1 - e^{-\alpha})^i\big\}\, \mathrm{ESP}_i(y),}
+#'     where \eqn{\mathrm{ESP}_i(y)} counts the *tied* pairs with exactly
+#'     \eqn{i} shared partners and the decay is fixed at \eqn{\alpha = 0.5}.
+#'     Directed networks use outgoing two-paths, the `ergm` default.}
+#'   \item{`gwdsp`}{Geometrically weighted dyadwise shared partners: the same
+#'     expression with \eqn{\mathrm{DSP}_i(y)}, which counts *all* pairs (tied
+#'     or not) with exactly \eqn{i} shared partners. It captures how many pairs
+#'     of nodes have common neighbours, whether or not they are themselves
+#'     tied.}
+#'   \item{`kstar2`, `kstar3`}{\eqn{k}-stars, \eqn{\sum_i \binom{d_i}{k}} with
+#'     \eqn{d_i} the degree of node \eqn{i} and \eqn{k} = 2 or 3. They measure
+#'     degree concentration. Undirected networks only.}
+#' }
+#'
+#' @section What is not here:
+#'
 #' There is no `edges` term, and no size adjustment. Density is not a parameter
 #' of the model: each network's density is drawn from the density prior in
 #' [pow_net_prior()], which fixes its number of edges, and networks are
@@ -46,6 +92,15 @@ POW_TERMS_DF <- data.frame(
 #' cannot be given an effect size. What remains are the effects that act on how
 #' ties are arranged *given* the density, which are usually the ones a power
 #' calculation is about.
+#'
+#' @section Fixed slots:
+#'
+#' The model is trained once over this fixed set of slots, and a specification
+#' is encoded as, for each slot, whether the term is present, its effect size,
+#' and whether the slot is valid for the network's directedness; absent slots
+#' are zeroed. Adding, removing or changing a term therefore invalidates trained
+#' weights, which is why the dictionary carries a version stamp (currently
+#' `"2"`).
 #'
 #' `gwesp` and `gwdsp` are fixed at `decay = 0.5` in this version rather than
 #' being treated as free curved parameters. This keeps each slot down to a
@@ -127,15 +182,46 @@ print.pow_spec <- function(x, ...) {
 #' code that calls [pow_sim_networks()], [pow_fit()] or [pow_empirical()]
 #' directly, rather than through `pow_calc()`.
 #'
+#' @section What a specification means:
+#'
+#' Each `coefficient * term` pair says: the networks to be generated have
+#' effect size \eqn{\theta_k} = `coefficient` on the statistic \eqn{s_k} of that
+#' term, so that, given the number of edges,
+#'
+#' \deqn{P(Y = y) \propto \exp\Big\{\sum_k \theta_k\, s_k(y)\Big\}.}
+#'
+#' These are the *true* values: [pow_sim_networks()] generates data from them
+#' and [pow_empirical()] asks how often a sample of a given size detects each
+#' one. See [pow_terms()] for each statistic and how to read its coefficient.
+#'
+#' @section Rules for the formula:
+#'
+#' * Each addend is `coefficient * term` or `term * coefficient`. A bare term
+#'   has coefficient 1. Coefficients can be negative or fractional.
+#' * Terms are joined with `+`. Subtraction is rejected, because it is
+#'   ambiguous next to negative coefficients; write `+ -1 * term`.
+#' * A term may appear only once.
+#' * `nodematch('name')` names the nodal attribute, and one attribute is
+#'   supported per specification. `kstar(2)` and `kstar(3)` are the two stars
+#'   available. `gwesp` and `gwdsp` take no decay (it is fixed at 0.5), and a
+#'   different value is an error rather than being ignored.
+#' * Terms must be valid for the chosen directedness: `mutual` needs
+#'   `directed = TRUE`, `kstar` needs `directed = FALSE`.
+#' * `edges` is rejected with an explanation: density is set by the prior, not
+#'   by the specification.
+#'
 #' @param formula A one-sided formula giving effect sizes as
 #'   `coefficient * term`, separated by `+`. A bare term (no coefficient) is
 #'   given an effect size of 1. See [pow_terms()] for the supported terms.
 #'   `edges` is not one of them: density is set by the prior, not by the
 #'   specification.
 #' @param directed Logical. Must match the directedness of the networks the
-#'   specification will be used with.
+#'   specification will be used with; [pow_sim_networks()] and [pow_empirical()]
+#'   stop if the prior and the specification disagree.
 #'
-#' @return An object of class `pow_spec`.
+#' @return An object of class `pow_spec`: a list with `theta` (a named numeric
+#'   vector of effect sizes, named by term key), `directed` and `attr` (the
+#'   name of the nodal attribute, or `NULL`).
 #'
 #' @examples
 #' pow_spec(~ 0.8 * nodematch('gender') + 0.3 * gwesp, directed = FALSE)

@@ -324,12 +324,42 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
 
 #' Simulation presets
 #'
-#' Three budgets, measured on five cores. Fitting cost grows roughly as
-#' `1 + 0.62 * n` seconds per fit for a dyad-dependent model, so most of the
-#' cost sits in the largest sample sizes.
+#' Three budgets for generating training data. A preset fixes how many model
+#' configurations to sample (`n_configs`, see [pow_training_design()]), how many
+#' replicates to run per sample size (`E`, see [pow_empirical()]), and which
+#' sample sizes to try (`n_grid`). The number of ERGM fits a preset implies is
+#'
+#' \deqn{\texttt{n\_configs} \times E \times |\texttt{n\_grid}|.}
+#'
+#' \tabular{lrrlr}{
+#'   preset \tab `n_configs` \tab `E` \tab `n_grid` \tab fits \cr
+#'   `smoke` \tab 6 \tab 15 \tab 5, 10, 20, 40 \tab 360 \cr
+#'   `small` \tab 30 \tab 30 \tab 5, 10, 15, 20, 30, 50 \tab 5400 \cr
+#'   `full` \tab 150 \tab 60 \tab 5, 8, 10, 12, 15, 20, 25, 30, 40, 50, 80, 100
+#'     \tab 108000
+#' }
+#'
+#' `smoke` proves the pipeline runs end to end and is not enough to train on;
+#' `small` is enough to train a small model and see whether it learns; `full` is
+#' the first budget that could yield a usable calculator.
+#'
+#' @section Cost:
+#'
+#' Cost is dominated by the fits, and grows with the number of networks. For a
+#' dyad-dependent model (`gwesp` plus `nodematch`) on networks of 30 to 60
+#' nodes, simulating and fitting one replicate was measured at about 2 seconds
+#' for 5 networks, 6 seconds for 20, 8 for 40 and 22 for 80, on one core, so
+#' very roughly \eqn{1 + 0.25 n} seconds. Summed over each preset's grid that is
+#' on the order of half an hour of single-core time for `smoke`, 8 hours for
+#' `small` and 250 hours for `full`; divide by the number of cores
+#' (`getOption("ergmpow.cores")`, five by default) for wall-clock time. These
+#' are estimates: simpler models are faster, and larger networks and more terms
+#' are slower.
 #'
 #' @param preset One of `"smoke"`, `"small"` or `"full"`.
-#' @return A list with `n_configs`, `E` and `n_grid`.
+#' @return A list with `n_configs` (configurations to sample), `E` (replicates
+#'   per sample size) and `n_grid` (integer vector of sample sizes, in numbers of
+#'   networks).
 #' @examples
 #' pow_preset("smoke")
 #' @export
@@ -337,11 +367,11 @@ pow_preset <- function(preset = c("smoke", "small", "full")) {
   preset <- match.arg(preset)
   switch(
     preset,
-    # ~15 min: proves the pipeline runs end to end. Not enough to train on.
+    # Proves the pipeline runs end to end. Not enough to train on.
     smoke = list(n_configs = 6L,   E = 15L, n_grid = c(5L, 10L, 20L, 40L)),
-    # ~4.3 h: enough to train a small model and see whether it learns.
+    # Enough to train a small model and see whether it learns.
     small = list(n_configs = 30L,  E = 30L, n_grid = c(5L, 10L, 15L, 20L, 30L, 50L)),
-    # ~32 h: the first budget that could yield a usable calculator.
+    # The first budget that could yield a usable calculator.
     full  = list(n_configs = 150L, E = 60L,
                  n_grid = c(5L, 8L, 10L, 12L, 15L, 20L, 25L, 30L, 40L, 50L, 80L, 100L))
   )
@@ -354,19 +384,40 @@ pow_preset <- function(preset = c("smoke", "small", "full")) {
 #' dictionary terms, which is what teaches the network to handle specifications
 #' it has not seen rather than memorising a fixed model.
 #'
-#' Each configuration has its own size prior and density prior, which is how the
-#' training data covers networks of different sizes and densities even though
-#' density is not a model parameter. Effect sizes are drawn uniformly over the
-#' ranges in [pow_terms()]; those ranges straddle zero, so the training data
-#' covers the low-power region where the answer is "no achievable sample size"
-#' as well as the saturated region.
+#' @section How configurations are drawn:
+#'
+#' Each of the preset's `n_configs` configurations is drawn independently:
+#'
+#' * **Directedness.** Directed with probability 0.4, undirected with 0.6.
+#' * **Size prior.** `uniform(lo, hi)` with \eqn{lo} uniform on the integers
+#'   15 to 40 and \eqn{hi = lo + w}, \eqn{w} uniform on 10 to 60. Some designs
+#'   are therefore nearly homogeneous in size and others span a wide range.
+#' * **Density prior.** `uniform(d_lo, d_hi)` with
+#'   \eqn{d_{lo} \sim U(0.04, 0.12)} and \eqn{d_{hi} = d_{lo} + v},
+#'   \eqn{v \sim U(0.02, 0.12)}. Density is not a model parameter, so this is
+#'   how the training data covers sparse and moderately dense networks.
+#' * **Attribute prior.** One binary attribute, `gender`, with
+#'   \eqn{P(1) = 0.5}.
+#' * **Terms.** The number of terms \eqn{k} is uniform on
+#'   \eqn{1, \dots, \min(3, K)}, where \eqn{K} is the number of dictionary terms
+#'   valid for the chosen directedness; the \eqn{k} terms are then chosen
+#'   uniformly without replacement. The terms left out are the masked ones.
+#' * **Effect sizes.** For each chosen term, \eqn{\theta_k \sim
+#'   U(\theta_k^{lo}, \theta_k^{hi})} over the range for that term in
+#'   [pow_terms()]. Those ranges straddle zero, so the training data covers the
+#'   low-power region where the answer is "no achievable sample size" as well as
+#'   the saturated region.
+#'
+#' The function calls `set.seed(seed)`, so the design is reproducible and the
+#' global random number generator is left in the state that follows it.
 #'
 #' @param preset One of `"smoke"`, `"small"`, `"full"`, or a list in the shape
 #'   returned by [pow_preset()].
 #' @param seed Random seed.
 #'
-#' @return A list of configurations, each a list with `id`, `prior`, `spec` and
-#'   `directed`. Carries attributes `"E"` and `"n_grid"` from the preset.
+#' @return A list of configurations, each a list with `id`, `directed`, `prior`
+#'   (a `pow_net_prior`) and `spec` (a `pow_spec`), ready to pass to
+#'   [pow_empirical()]. Carries attributes `"E"` and `"n_grid"` from the preset.
 #'
 #' @examples
 #' d <- pow_training_design("smoke", seed = 1)

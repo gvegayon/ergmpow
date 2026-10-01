@@ -7,13 +7,20 @@
 pow_torch_available()
 }
 \value{
-\code{TRUE} or \code{FALSE}.
+\code{TRUE} if a working libtorch is installed, otherwise \code{FALSE}.
 }
 \description{
 Everything in the machine-learning half of the package needs libtorch, which
 \pkg{torch} downloads on first use rather than at install time. Examples and
 tests are guarded on this so the package checks cleanly where libtorch is
 absent.
+}
+\details{
+The check is \code{torch::torch_is_installed()}, and any error from it (for
+instance \pkg{torch} itself not being installed) counts as \code{FALSE}. It only
+looks: it never downloads libtorch or has any other side effect, so it is safe
+to call anywhere. The simulation functions (\code{\link[=pow_sim_networks]{pow_sim_networks()}}, \code{\link[=pow_fit]{pow_fit()}},
+\code{\link[=pow_empirical]{pow_empirical()}}) do not need it.
 }
 \examples{
 pow_torch_available()

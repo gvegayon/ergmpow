@@ -41,26 +41,57 @@ print.pow_dist <- function(x, ...) {
 #'
 #' These constructors are not exported as ordinary functions: they exist only
 #' inside the environment in which `pow_net_prior()` evaluates the right-hand
-#' side of its formulas.
+#' side of its formulas. They shadow base R on purpose (`binomial` is otherwise
+#' a GLM family), and a name that is not in this list is an error rather than a
+#' call to whatever function happens to share it.
+#'
+#' Each is a probability distribution to draw from. With \eqn{X} a draw:
 #'
 #' \describe{
-#'   \item{`uniform(min, max)`}{Continuous uniform.}
-#'   \item{`normal(mean, sd)`}{Gaussian.}
-#'   \item{`binomial(n, p)`}{Binomial with `n` trials, so `binomial(n = 2, p = 0.5)`
-#'     yields values in \{0, 1, 2\}. For a plain binary attribute use `bernoulli()`.}
-#'   \item{`bernoulli(p)`}{Binary, values in \{0, 1\}.}
-#'   \item{`poisson(lambda)`}{Poisson counts.}
-#'   \item{`beta(shape1, shape2)`}{Beta on (0, 1); convenient for density priors.}
-#'   \item{`categorical(probs)`}{Categorical on `seq_along(probs)`.}
-#'   \item{`constant(value)`}{Degenerate; always returns `value`.}
+#'   \item{`uniform(min, max)`}{Continuous uniform on \eqn{[a, b]}, with
+#'     \eqn{a} = `min` and \eqn{b} = `max`; density \eqn{1/(b - a)}. Requires
+#'     \eqn{b \ge a}.}
+#'   \item{`normal(mean, sd)`}{Gaussian, \eqn{X \sim N(\mu, \sigma^2)} with
+#'     \eqn{\mu} = `mean` and \eqn{\sigma} = `sd`, with \eqn{\sigma \ge 0}.}
+#'   \item{`binomial(n, p)`}{Number of successes in `n` trials,
+#'     \eqn{P(X = x) = \binom{n}{x} p^x (1 - p)^{n - x}}, so
+#'     `binomial(n = 2, p = 0.5)` yields values in \{0, 1, 2\}. For a plain
+#'     binary attribute use `bernoulli()`.}
+#'   \item{`bernoulli(p)`}{Binary, \eqn{P(X = 1) = p} and \eqn{P(X = 0) = 1 - p}.}
+#'   \item{`poisson(lambda)`}{Counts, \eqn{P(X = x) = e^{-\lambda}
+#'     \lambda^x / x!}, with \eqn{\lambda \ge 0}.}
+#'   \item{`beta(shape1, shape2)`}{On \eqn{(0, 1)}, with density proportional to
+#'     \eqn{x^{a - 1} (1 - x)^{b - 1}} where \eqn{a} = `shape1` and \eqn{b} =
+#'     `shape2`, both positive. Convenient for density priors; its mean is
+#'     \eqn{a / (a + b)}.}
+#'   \item{`categorical(probs)`}{On \eqn{\{1, \dots, K\}} with
+#'     \eqn{K} = `length(probs)`, \eqn{P(X = k) = p_k / \sum_j p_j}, so `probs`
+#'     need not sum to one.}
+#'   \item{`constant(value)`}{Degenerate: \eqn{X = } `value` always.}
 #' }
 #'
 #' @name pow_distributions
 #' @return An object of class `pow_dist`.
+#' @examples
+#' # A prior can use any of these on the right-hand side of a formula:
+#' pow_net_prior(
+#'   size           ~ poisson(40),
+#'   density        ~ beta(2, 20),
+#'   node('gender') ~ bernoulli(0.5),
+#'   node('group')  ~ categorical(c(0.5, 0.3, 0.2))
+#' )
 NULL
 
 pow_dist_env <- function() {
-  e <- new.env(parent = emptyenv())
+  # Arithmetic and `c()` are needed to write `normal(-1, 2)`, `uniform(1/10, 1/5)`
+  # or `categorical(c(0.5, 0.3, 0.2))`. They live in a parent environment so the
+  # distributions stay the only things listed as "available" in error messages,
+  # while anything else (a typo, an arbitrary function) is still not found.
+  ops <- new.env(parent = emptyenv())
+  for (nm in c("+", "-", "*", "/", "^", "(", ":", "c")) {
+    assign(nm, get(nm, envir = baseenv()), envir = ops)
+  }
+  e <- new.env(parent = ops)
 
   e$uniform <- function(min, max) {
     stopifnot(is.numeric(min), is.numeric(max), max >= min)
@@ -113,7 +144,30 @@ pow_dist_env <- function() {
 #' A power calculation for an ERGM needs prior information about the networks
 #' the researcher expects to collect. `pow_net_prior()` collects that
 #' information as a set of formulas: one for the number of nodes, one for the
-#' density, and optionally one per nodal attribute.
+#' density, and optionally one per nodal attribute. Each right-hand side is a
+#' probability distribution from [pow_distributions], so the prior states not a
+#' single guess but a range the researcher considers plausible, and the power
+#' that comes out is averaged over it.
+#'
+#' @section What is drawn, and how it is used:
+#'
+#' Every network in a sample is generated independently from the prior. For
+#' network \eqn{i}:
+#'
+#' * **Size.** \eqn{N_i = \max\{5, \mathrm{round}(S_i)\}} with
+#'   \eqn{S_i \sim} `size`. The floor of five nodes is there because an ERGM on
+#'   a handful of nodes is not estimable.
+#' * **Density.** \eqn{d_i \sim} `density`, clipped to
+#'   \eqn{[10^{-4},\, 1 - 10^{-4}]}. With \eqn{D_i} the number of dyads
+#'   (\eqn{N_i(N_i - 1)/2} undirected, \eqn{N_i(N_i - 1)} directed) the network
+#'   has exactly
+#'   \deqn{m_i = \mathrm{round}(d_i D_i)}
+#'   edges, kept between 1 and \eqn{D_i - 1} so the network is neither empty nor
+#'   complete. Density is a *tie probability among dyads*, not a count.
+#' * **Attributes.** For each `node('name')`, every node \eqn{v} draws
+#'   \eqn{x_{v} \sim} the stated distribution independently of all other nodes
+#'   and networks. Nothing correlates attributes with ties except the model
+#'   terms in the specification (for example `nodematch`).
 #'
 #' The density prior is not a nuisance. Each network gets a density drawn from
 #' it, which fixes the network's number of edges, and networks are simulated and
@@ -122,6 +176,10 @@ pow_dist_env <- function() {
 #' sampling fragile, and means effect sizes are interpreted given the density.
 #' The flip side is that `edges` is not a parameter of the model and cannot be
 #' given an effect size in [pow_spec()].
+#'
+#' Terms in a specification use a single nodal attribute (see [pow_spec()]).
+#' A prior may declare several; those a specification does not name are drawn
+#' and attached to the networks but play no part in the model.
 #'
 #' @param ... Two-sided formulas. The left-hand side must be `size`, `density`,
 #'   or `node('name')`; the right-hand side a distribution from
@@ -132,7 +190,8 @@ pow_dist_env <- function() {
 #' @return An object of class `pow_net_prior`, a list with elements `size`,
 #'   `density`, `nodes` (a named list, possibly empty) and `directed`.
 #'
-#' @seealso `pow_sim_networks()` to draw networks from the prior,
+#' @seealso [pow_distributions] for what can go on the right-hand side,
+#'   [pow_sim_networks()] to draw networks from the prior,
 #'   `pow_calc()` to run the power calculation.
 #'
 #' @examples

@@ -9,18 +9,42 @@ An object of class \code{pow_dist}.
 \description{
 These constructors are not exported as ordinary functions: they exist only
 inside the environment in which \code{pow_net_prior()} evaluates the right-hand
-side of its formulas.
+side of its formulas. They shadow base R on purpose (\code{binomial} is otherwise
+a GLM family), and a name that is not in this list is an error rather than a
+call to whatever function happens to share it.
 }
 \details{
+Each is a probability distribution to draw from. With \eqn{X} a draw:
+
 \describe{
-\item{\code{uniform(min, max)}}{Continuous uniform.}
-\item{\code{normal(mean, sd)}}{Gaussian.}
-\item{\code{binomial(n, p)}}{Binomial with \code{n} trials, so \code{binomial(n = 2, p = 0.5)}
-yields values in \{0, 1, 2\}. For a plain binary attribute use \code{bernoulli()}.}
-\item{\code{bernoulli(p)}}{Binary, values in \{0, 1\}.}
-\item{\code{poisson(lambda)}}{Poisson counts.}
-\item{\code{beta(shape1, shape2)}}{Beta on (0, 1); convenient for density priors.}
-\item{\code{categorical(probs)}}{Categorical on \code{seq_along(probs)}.}
-\item{\code{constant(value)}}{Degenerate; always returns \code{value}.}
+\item{\code{uniform(min, max)}}{Continuous uniform on \eqn{[a, b]}, with
+\eqn{a} = \code{min} and \eqn{b} = \code{max}; density \eqn{1/(b - a)}. Requires
+\eqn{b \ge a}.}
+\item{\code{normal(mean, sd)}}{Gaussian, \eqn{X \sim N(\mu, \sigma^2)} with
+\eqn{\mu} = \code{mean} and \eqn{\sigma} = \code{sd}, with \eqn{\sigma \ge 0}.}
+\item{\code{binomial(n, p)}}{Number of successes in \code{n} trials,
+\eqn{P(X = x) = \binom{n}{x} p^x (1 - p)^{n - x}}, so
+\code{binomial(n = 2, p = 0.5)} yields values in \{0, 1, 2\}. For a plain
+binary attribute use \code{bernoulli()}.}
+\item{\code{bernoulli(p)}}{Binary, \eqn{P(X = 1) = p} and \eqn{P(X = 0) = 1 - p}.}
+\item{\code{poisson(lambda)}}{Counts, \eqn{P(X = x) = e^{-\lambda}
+    \lambda^x / x!}, with \eqn{\lambda \ge 0}.}
+\item{\code{beta(shape1, shape2)}}{On \eqn{(0, 1)}, with density proportional to
+\eqn{x^{a - 1} (1 - x)^{b - 1}} where \eqn{a} = \code{shape1} and \eqn{b} =
+\code{shape2}, both positive. Convenient for density priors; its mean is
+\eqn{a / (a + b)}.}
+\item{\code{categorical(probs)}}{On \eqn{\{1, \dots, K\}} with
+\eqn{K} = \code{length(probs)}, \eqn{P(X = k) = p_k / \sum_j p_j}, so \code{probs}
+need not sum to one.}
+\item{\code{constant(value)}}{Degenerate: \eqn{X = } \code{value} always.}
 }
+}
+\examples{
+# A prior can use any of these on the right-hand side of a formula:
+pow_net_prior(
+  size           ~ poisson(40),
+  density        ~ beta(2, 20),
+  node('gender') ~ bernoulli(0.5),
+  node('group')  ~ categorical(c(0.5, 0.3, 0.2))
+)
 }

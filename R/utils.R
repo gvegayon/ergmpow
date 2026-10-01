@@ -84,7 +84,13 @@ pow_cores <- function() {
 #' tests are guarded on this so the package checks cleanly where libtorch is
 #' absent.
 #'
-#' @return `TRUE` or `FALSE`.
+#' The check is `torch::torch_is_installed()`, and any error from it (for
+#' instance \pkg{torch} itself not being installed) counts as `FALSE`. It only
+#' looks: it never downloads libtorch or has any other side effect, so it is safe
+#' to call anywhere. The simulation functions ([pow_sim_networks()], [pow_fit()],
+#' [pow_empirical()]) do not need it.
+#'
+#' @return `TRUE` if a working libtorch is installed, otherwise `FALSE`.
 #' @export
 #' @examples
 #' pow_torch_available()

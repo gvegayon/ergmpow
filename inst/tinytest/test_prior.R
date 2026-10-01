@@ -62,6 +62,20 @@ expect_error(
   "single attribute name"
 )
 
+# Arithmetic and c() work inside a prior, so negative means, ratios and
+# categorical probabilities can be written naturally...
+expect_silent(pow_net_prior(
+  size           ~ uniform(10 + 10, 40),
+  density        ~ uniform(1 / 10, 1 / 5),
+  node('score')  ~ normal(-1, 2),
+  node('group')  ~ categorical(c(0.5, 0.3, 0.2))
+))
+# ...but nothing else does: arbitrary functions are still not found.
+expect_error(
+  pow_net_prior(size ~ uniform(10, 20), density ~ uniform(0, sqrt(1))),
+  "Could not evaluate"
+)
+
 # The drawing helpers (pow_draw_sizes(), pow_draw_density(), pow_draw_attrs())
 # are internal machinery with no exported caller yet -- per AGENTS.md, they are
 # not tested directly here. They will be covered once pow_sim_networks() lands
