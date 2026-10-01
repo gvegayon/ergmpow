@@ -4,6 +4,17 @@
 
 ## New features
 
+* `pow_spec()` constructs a model specification from a one-sided formula, e.g.
+  `~ 2 * mutual + 1 * nodematch('gender')`. Public entry point for code that
+  calls `pow_sim_networks()`, `pow_fit()` or `pow_empirical()` directly.
+* `pow_sim_networks()` simulates a sample of networks from a prior and a set of
+  effect sizes, giving each network its own edges coefficient shifted by centred
+  log size (the Krivitsky size-adjustment generative model).
+* `pow_fit()` fits one multilevel ERGM through `ergm.multi` and returns tidied
+  coefficients with Wald tests against the true values.
+* `pow_empirical()` estimates empirical power per term over a grid of sample
+  sizes, in parallel and backed by a file cache so interrupted runs resume.
+* `pow_training_design()` and `pow_preset()` sample the training space.
 * `pow_net_prior()` describes the population of networks being sampled from,
   using a formula DSL (`size ~ uniform(20, 100)`, `node('gender') ~ bernoulli(0.5)`).
 * `pow_terms()` exposes the fixed dictionary of ERGM terms the model is trained
