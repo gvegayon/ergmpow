@@ -69,6 +69,22 @@ expect_equal(fit$key, "nodematch")
 expect_true(all(is.finite(fit$se)) && all(fit$se > 0))
 expect_equal(fit$truth, 1.0)
 
+# Fits are reproducible from the seed in force when they are asked for, even
+# though each one runs in its own R session, and whether or not it does.
+set.seed(5); fa <- pow_fit(nets, spec)
+set.seed(5); fb <- pow_fit(nets, spec)
+set.seed(5); fc <- pow_fit(nets, spec, timeout = Inf)
+expect_equal(fa$estimate, fb$estimate)
+expect_equal(fa$estimate, fc$estimate)
+
+# Estimation is by stochastic approximation unless asked otherwise, and the two
+# methods agree: they estimate the same model.
+expect_equal(pow_control()$main.method, "Stochastic-Approximation")
+fm <- pow_fit(nets, spec, control = pow_control("MCMLE"))
+expect_true(attr(fm, "converged"))
+expect_true(abs(fm$estimate - fit$estimate) < 0.15)
+expect_true(abs(fm$se - fit$se) < 0.05)
+
 # A failed fit returns a zero-row frame flagged as not converged, rather than
 # an error -- callers (notably pow_empirical()) rely on this to skip and move on.
 bad <- pow_fit(list(network::network.initialize(3)), spec)

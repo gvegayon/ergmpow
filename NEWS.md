@@ -8,13 +8,20 @@
   for a preset, resuming from the fit cache if interrupted.
 * `pow_control()` supplies the default `ergm` control, with `MCMLE.maxit` capped
   at 10 and `parallel = 0`.
-* `pow_fit()` has a best-effort `timeout` (default 120 s) and treats fits with
-  implausible coefficients (`|estimate| >= 30`) as not converged. `pow_empirical()`
-  does not fit samples that are still degenerate after redrawing.
+* `pow_fit()` has a hard `timeout` (default 120 s): the model is estimated in a
+  separate R session, which is killed when the time is up, so one model that will
+  not converge cannot stall a run. Fits with implausible coefficients
+  (`|estimate| >= 30`) count as not converged. `pow_empirical()` does not fit
+  samples that are still degenerate after redrawing.
+* `pow_empirical()` takes a `cl` argument: a cluster from
+  `parallel::makeCluster()` to run the replicates on, for instance on an HPC
+  system. Results do not depend on the number of workers. Without it, replicates
+  run in forked processes as before.
 * `pow_training_design()` draws terms from one clustering family per
-  configuration (`gwesp`/`gwdsp` or `kstar2`/`kstar3`), and the star and
-  `gwesp`/`gwdsp` effect-size ranges are narrowed, because positive values and
-  mixed families make fits slow and unreliable even with the edge count fixed.
+  configuration, with at most one geometrically weighted term (`gwesp` or
+  `gwdsp`, never both) or the two stars, and the star and `gwesp`/`gwdsp`
+  effect-size ranges are narrowed, because positive values and mixed families
+  make fits slow and unreliable even with the edge count fixed.
 * `pow_spec()` constructs a model specification from a one-sided formula, e.g.
   `~ 2 * mutual + 1 * nodematch('gender')`. Public entry point for code that
   calls `pow_sim_networks()`, `pow_fit()` or `pow_empirical()` directly.

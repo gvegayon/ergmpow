@@ -126,14 +126,14 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' is fitted anyway; [pow_sim_networks()] warns about this when called directly,
 #' but inside `pow_empirical()` the warning is suppressed.
 #'
-#' **2. Fit.** The pooled model is fitted to the whole sample by maximum
-#' likelihood through [ergm.multi::Networks()] and `ergm.multi::N()`, again
+#' **2. Fit.** The pooled model is fitted to the whole sample, by stochastic
+#' approximation unless `control` says otherwise, through [ergm.multi::Networks()] and `ergm.multi::N()`, again
 #' conditional on each network's edge count (`constraints = ~edges`), giving
 #' estimates \eqn{\hat\theta_k} and a variance matrix \eqn{\hat V}. The standard
 #' error of coefficient \eqn{k} is
 #' \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}. Fitting conditionally is
 #' what makes the fit consistent with the simulation; see [pow_fit()], which
-#' also explains why MCMLE and not MPLE.
+#' also explains the estimation method.
 #'
 #' **3. Test.** With \eqn{z_{1-\alpha/2}} the standard normal quantile, three
 #' indicators are computed for each coefficient:
@@ -191,13 +191,27 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' @section Reproducibility, caching and parallelism:
 #'
 #' Each task sets its own seed, `seed * 1000003 + n * 1009 + r`, so results do
-#' not depend on the order tasks complete in. Tasks run in parallel on
-#' `getOption("ergmpow.cores", 5)` cores (capped at the number available, and
-#' at two under `R CMD check`); on Windows they run sequentially. When
-#' `cache_dir` is not `NULL`, every task's result is stored under a key made of
-#' the prior, the specification, \eqn{n}, \eqn{r}, `seed`, `control` and
-#' `alpha`, so an interrupted run resumes where it stopped and a repeated call
-#' is free. Changing any of those inputs invalidates the entry.
+#' not depend on the order tasks complete in, or on how many workers there are:
+#' the same call gives the same answer on a laptop and on a cluster.
+#'
+#' The \eqn{|\texttt{n\_grid}| \times E} tasks are independent. By default they
+#' run in forked processes on `getOption("ergmpow.cores", 5)` cores (capped at
+#' the number available, and at two under `R CMD check`); that is limited to one
+#' machine and falls back to sequential on Windows. To use more machines, or any
+#' parallel backend, pass a cluster in `cl`: tasks are then handed out one at a
+#' time to whichever worker is free, so slow fits do not hold up the rest. Each
+#' worker needs \pkg{ergmpow} and its dependencies (\pkg{ergm}, \pkg{ergm.multi},
+#' \pkg{callr}) installed, not just loaded in the calling session, and `cache_dir`
+#' must be on a file system every worker can see if you want the cache to be
+#' shared.
+#'
+#' When `cache_dir` is not `NULL`, every task's result is stored under a key made
+#' of the prior, the specification, \eqn{n}, \eqn{r}, `seed`, `control`, `alpha`
+#' and `timeout`, so an interrupted run resumes where it stopped and a repeated
+#' call is free. Changing any of those inputs invalidates the entry.
+#'
+#' Each fit also runs under a time limit in its own R session (see
+#' [pow_fit()]), so a single model that will not converge cannot stall a worker.
 #'
 #' @section What the prior controls:
 #'
@@ -218,7 +232,14 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #'   coverage.
 #' @param cache_dir Directory for the fit cache, or `NULL` to disable caching.
 #' @param control An `ergm` control object, passed to `pow_fit()`. The default,
-#'   [pow_control()], runs `ergm` serially and caps its MCMLE iterations.
+#'   [pow_control()], runs `ergm` serially and estimates by stochastic
+#'   approximation.
+#' @param timeout Seconds allowed for fitting one model, passed to `pow_fit()`,
+#'   which kills the fit's R session at that point. A fit that times out counts
+#'   as failed. `Inf` disables the limit.
+#' @param cl Optional cluster made with [parallel::makeCluster()], to run the
+#'   replicates on instead of forked processes, for instance on an HPC system.
+#'   See "Reproducibility, caching and parallelism".
 #' @param seed Base seed. Each (sample size, replicate) task derives its own
 #'   seed from this, so results are reproducible and independent of the order
 #'   tasks happen to complete in under parallel execution.
@@ -253,11 +274,15 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' @export
 pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
                           cache_dir = pow_cache_dir(),
-                          control = pow_control(),
-                          seed = 1L, verbose = FALSE) {
+                          control = pow_control(), timeout = 120,
+                          cl = NULL, seed = 1L, verbose = FALSE) {
 
   stopifnot(inherits(prior, "pow_net_prior"), inherits(spec, "pow_spec"))
   pow_check_directed(prior, spec)
+  if (!is.null(cl) && !inherits(cl, "cluster")) {
+    stop("`cl` must be a cluster made with parallel::makeCluster(), or NULL.",
+         call. = FALSE)
+  }
   n_grid <- sort(unique(as.integer(n_grid)))
 
   tasks <- expand.grid(n = n_grid, rep = seq_len(E))
@@ -265,7 +290,7 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
 
   run_one <- function(i) {
     n <- tasks$n[i]; r <- tasks$rep[i]
-    key <- pow_hash(list(pow_sig(prior), pow_sig(spec), n, r, seed, ctl_sig, alpha))
+    key <- pow_hash(list(pow_sig(prior), pow_sig(spec), n, r, seed, ctl_sig, alpha, timeout))
 
     hit <- pow_cache_get(key, cache_dir)
     if (!is.null(hit)) return(hit)
@@ -287,7 +312,7 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
                     sizes = attr(nets, "sizes"), density = attr(nets, "density")))
       }
 
-      fit <- pow_fit(nets, spec, control = control, alpha = alpha)
+      fit <- pow_fit(nets, spec, control = control, alpha = alpha, timeout = timeout)
       list(n = n, rep = r,
            converged = isTRUE(attr(fit, "converged")),
            message = attr(fit, "message"),
@@ -305,9 +330,11 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
 
   if (verbose) {
     message("pow_empirical(): ", nrow(tasks), " fits over ",
-            length(n_grid), " sample sizes on ", pow_cores(), " cores")
+            length(n_grid), " sample sizes on ",
+            if (is.null(cl)) pow_cores() else length(cl),
+            if (is.null(cl)) " cores" else " cluster workers")
   }
-  res <- pow_lapply(seq_len(nrow(tasks)), run_one)
+  res <- pow_lapply(seq_len(nrow(tasks)), run_one, cl = cl)
 
   ok <- vapply(res, function(z) isTRUE(z$converged) && !is.null(z$fit) &&
                  nrow(z$fit) > 0L, logical(1))
@@ -361,16 +388,17 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
 #'
 #' @section Cost:
 #'
-#' Cost is dominated by the fits, and grows with the number of networks. For a
-#' dyad-dependent model (`gwesp` plus `nodematch`) on networks of 30 to 60
-#' nodes, simulating and fitting one replicate was measured at about 2 seconds
-#' for 5 networks, 6 seconds for 20, 8 for 40 and 22 for 80, on one core, so
-#' very roughly \eqn{1 + 0.25 n} seconds. Summed over each preset's grid that is
-#' on the order of half an hour of single-core time for `smoke`, 8 hours for
-#' `small` and 250 hours for `full`; divide by the number of cores
-#' (`getOption("ergmpow.cores")`, five by default) for wall-clock time. These
-#' are estimates: simpler models are faster, and larger networks and more terms
-#' are slower.
+#' Cost is dominated by the fits, and grows with the number of networks. The
+#' `smoke` preset was measured: with the default stochastic approximation
+#' ([pow_control()]) it took 7 minutes on five cores, about 35 minutes of
+#' single-core time, with no failed fits. The larger presets have not been run.
+#' Scaling by the number of fits and by sample size, which is what the cost
+#' follows, puts `small` at around 2 hours on five cores and `full` at around
+#' 65 hours. Treat those as rough: cost depends on the terms in each model and on
+#' network size, and a more demanding model can be several times slower.
+#' Divide single-core time by the number of cores (`getOption("ergmpow.cores")`,
+#' five by default), or by the number of workers if you pass a cluster to
+#' [pow_empirical()].
 #'
 #' @param preset One of `"smoke"`, `"small"` or `"full"`.
 #' @return A list with `n_configs` (configurations to sample), `E` (replicates
@@ -414,12 +442,15 @@ pow_preset <- function(preset = c("smoke", "small", "full")) {
 #'   how the training data covers sparse and moderately dense networks.
 #' * **Attribute prior.** One binary attribute, `gender`, with
 #'   \eqn{P(1) = 0.5}.
-#' * **Terms.** One clustering family is chosen with equal probability:
-#'   `gwesp`/`gwdsp` or `kstar2`/`kstar3`. Mixing the two is avoided because the
-#'   statistics overlap so much that fitting such a model is near-collinear, slow
-#'   and usually fails; a user would not specify one either. The candidate pool
-#'   is that family plus `nodematch` and `mutual`, restricted to the terms valid
-#'   for the chosen directedness, with \eqn{K} members. The number of terms
+#' * **Terms.** One clustering family is chosen with equal probability: a single
+#'   geometrically weighted term (`gwesp` or `gwdsp`, each equally likely, never
+#'   both) or the two stars `kstar2`/`kstar3`. Mixing families, or using both
+#'   geometrically weighted terms, is avoided because the statistics overlap so
+#'   much that fitting such a model is near-collinear, slow and usually fails.
+#'   Geometrically weighted terms are hard to estimate even on their own. The
+#'   candidate pool is the chosen term(s) plus `nodematch` and `mutual`,
+#'   restricted to the terms valid for the chosen directedness, with \eqn{K}
+#'   members. The number of terms
 #'   \eqn{k} is uniform on \eqn{1, \dots, \min(3, K)}, and the \eqn{k} terms are
 #'   chosen uniformly without replacement. The terms left out are the masked
 #'   ones.
@@ -465,13 +496,15 @@ pow_training_design <- function(preset = "smoke", seed = 1L) {
     d_lo <- runif(1L, 0.04, 0.12)
     d_hi <- d_lo + runif(1L, 0.02, 0.12)
 
-    # Draw terms from ONE clustering family, never both. gwesp/gwdsp and
-    # kstar2/kstar3 all measure degree concentration and clustering, and a
-    # specification holding terms from both is near-collinear. In a smoke run,
-    # the two configurations that mixed them hit the fit time limit in 87% and
-    # 90% of replicates, against 0-5% for most of the others. A user would not
-    # fit these together either.
-    family <- if (runif(1L) < 0.5) c("gwesp", "gwdsp") else c("kstar2", "kstar3")
+    # Draw terms from ONE clustering family, never both, and at most ONE
+    # geometrically weighted term. gwesp, gwdsp, kstar2 and kstar3 all measure
+    # degree concentration and clustering, and a specification holding terms
+    # from both families is near-collinear: in a smoke run, the two
+    # configurations that mixed them hit the fit time limit in 87% and 90% of
+    # replicates, against 0-5% for most of the others. Two geometrically
+    # weighted terms together (gwesp with gwdsp) were just as bad: 75%. These are
+    # hard to estimate even singly, and a user would not fit them together.
+    family <- if (runif(1L) < 0.5) sample(c("gwesp", "gwdsp"), 1L) else c("kstar2", "kstar3")
     plain <- c("nodematch", "mutual")
     pool <- intersect(c(family, plain), pow_valid_keys(directed))
     k <- sample.int(min(3L, length(pool)), 1L)

@@ -6,12 +6,22 @@
 # its exact inputs, so interrupting this script and re-running it costs only the
 # work not yet done. Delete the cache directory to force a clean run.
 #
-#   Rscript data-raw/01-generate-training-data.R [preset] [cores]
+#   Rscript data-raw/01-generate-training-data.R [preset] [cores] [cluster]
 #
-# Budgets (see ?pow_preset for how they were estimated), on 5 cores:
-#   smoke   6 configs x 15 reps x {5,10,20,40}           ~6 min
-#   small  30 configs x 30 reps x {5,10,15,20,30,50}     ~1.6 h
-#   full  150 configs x 60 reps x {5..100, 12 points}    ~50 h
+# By default replicates run in `cores` forked processes on this machine. With
+# the third argument `cluster` they run on a PSOCK cluster of `cores` workers
+# instead, which also works on Windows. To use an HPC system, replace the
+# `parallel::makeCluster()` call below with whatever builds your cluster (for
+# example `parallelly::makeClusterMPI()`, or `parallel::makePSOCKcluster()` over
+# the hosts of a job allocation) and pass `cluster`. Workers need the package
+# INSTALLED (`R CMD INSTALL .`), not just loaded here, plus ergm, ergm.multi
+# and callr; and `cache/` must be on a file system they all see. Results do not
+# depend on the number of workers.
+#
+# Budgets on 5 cores (smoke measured; the others extrapolated, see ?pow_preset):
+#   smoke   6 configs x 15 reps x {5,10,20,40}           ~7 min
+#   small  30 configs x 30 reps x {5,10,15,20,30,50}     ~2 h
+#   full  150 configs x 60 reps x {5..100, 12 points}    ~65 h
 
 suppressMessages(devtools::load_all(quiet = TRUE))
 
@@ -20,6 +30,18 @@ preset <- if (length(args) >= 1L) args[[1L]] else "smoke"
 cores  <- if (length(args) >= 2L) as.integer(args[[2L]]) else 5L
 
 options(ergmpow.cores = cores)
+
+cl <- NULL
+if (length(args) >= 3L && identical(args[[3L]], "cluster")) {
+  if (!requireNamespace("ergmpow", quietly = TRUE)) {
+    stop("A cluster needs ergmpow installed on the workers: R CMD INSTALL .")
+  }
+  cl <- parallel::makeCluster(cores)
+  # `.libPaths` is a closure, so shipping it would only change a copy; wrap it.
+  set_libs <- function(p) .libPaths(p)
+  environment(set_libs) <- globalenv()
+  parallel::clusterCall(cl, set_libs, .libPaths())
+}
 
 cache_dir <- file.path("cache", preset)
 out_rds   <- file.path("data-raw", sprintf("training-data-%s.rds", preset))
@@ -31,8 +53,9 @@ E      <- attr(design, "E")
 n_grid <- attr(design, "n_grid")
 
 message(sprintf(
-  "ergmpow | preset '%s': %d configs x %d reps x %d sample sizes = %d fits on %d cores",
-  preset, length(design), E, length(n_grid), length(design) * E * length(n_grid), cores))
+  "ergmpow | preset '%s': %d configs x %d reps x %d sample sizes = %d fits on %d %s",
+  preset, length(design), E, length(n_grid), length(design) * E * length(n_grid),
+  cores, if (is.null(cl)) "cores" else "cluster workers"))
 message("cache: ", normalizePath(cache_dir, mustWork = FALSE))
 
 t_start <- Sys.time()
@@ -44,7 +67,7 @@ for (cf in design) {
   t0 <- Sys.time()
   res <- tryCatch(
     pow_empirical(cf$prior, cf$spec, n_grid = n_grid, E = E,
-                  cache_dir = cache_dir, seed = 1000L + cf$id),
+                  cache_dir = cache_dir, cl = cl, seed = 1000L + cf$id),
     error = function(e) e
   )
   elapsed <- as.numeric(Sys.time() - t0, units = "secs")
@@ -116,6 +139,8 @@ if (identical(preset, "smoke")) {
             overwrite = TRUE)
   message("Copied to inst/extdata/training-data-smoke.rds for use in examples.")
 }
+
+if (!is.null(cl)) parallel::stopCluster(cl)
 
 total <- as.numeric(Sys.time() - t_start, units = "mins")
 message(sprintf("\nDone in %.1f min. %d configs, %d power estimates -> %s",

@@ -21,6 +21,7 @@ BugReports: https://github.com/gvegayon/ergmpow/issues
 Depends:
     R (>= 4.1.0)
 Imports:
+    callr,
     ergm,
     ergm.multi,
     network,

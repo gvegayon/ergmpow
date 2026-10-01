@@ -32,6 +32,17 @@ for (cf in d) {
   expect_equal(cf$prior$directed, cf$spec$directed)
 }
 
+# Specifications stay estimable: at most one geometrically weighted term, and
+# never one together with a star term. Both are hard to fit, and mixed they are
+# near-collinear. Checked over a large design, since the rule is about every
+# configuration, not the few in the smoke preset.
+big <- pow_training_design(list(n_configs = 400L, E = 1L, n_grid = 5L), seed = 7)
+gw    <- vapply(big, function(cf) sum(c("gwesp", "gwdsp") %in% names(cf$spec$theta)), 1L)
+stars <- vapply(big, function(cf) sum(c("kstar2", "kstar3") %in% names(cf$spec$theta)), 1L)
+expect_true(all(gw <= 1L))
+expect_true(all(gw == 0L | stars == 0L))
+expect_true(any(gw == 1L) && any(stars > 0L))   # both families do get sampled
+
 # Masking must actually vary the models sampled, or the network would only ever
 # see one specification and could not generalise.
 term_sets <- unique(vapply(d, function(cf) paste(sort(names(cf$spec$theta)), collapse = ","),
@@ -95,3 +106,44 @@ weak <- pow_spec(~ 0.45 * nodematch('gender'), directed = FALSE)
 rw <- pow_empirical(prior, weak, n_grid = c(3, 25), E = 40, cache_dir = NULL)
 pw <- rw[rw$key == "nodematch", ]
 expect_true(pw$power[pw$n == 25] > pw$power[pw$n == 3])
+
+# ---- a fit that runs out of time is killed, not waited for ---------------------
+#
+# Each fit runs in its own R session, so the limit holds even when ergm would
+# swallow an interrupt. A timeout this short cannot be met (starting the
+# session alone takes longer), so the fit must come back flagged as failed,
+# quickly, and say why.
+
+tn <- pow_sim_networks(prior, spec, n_networks = 3)
+t_out <- system.time(late <- pow_fit(tn, spec, timeout = 0.2))[["elapsed"]]
+expect_false(attr(late, "converged"))
+expect_equal(nrow(late), 0L)
+expect_true(grepl("time limit", attr(late, "message")))
+expect_true(t_out < 15)
+
+# ...and the same fit with room to finish succeeds, in-session or not.
+expect_true(attr(pow_fit(tn, spec, timeout = 120), "converged"))
+expect_true(attr(pow_fit(tn, spec, timeout = Inf), "converged"))
+
+# ---- running on a cluster -------------------------------------------------------
+#
+# A cluster replaces forked processes, and must give the same answer: each task
+# seeds itself, so nothing depends on which worker ran it. Workers need the
+# package installed, so this runs only when ergmpow is (as under R CMD check),
+# not when it is loaded from source with devtools.
+
+expect_error(
+  pow_empirical(prior, spec, n_grid = 4, E = 2, cache_dir = NULL, cl = "not a cluster"),
+  "cluster"
+)
+if (!is.null(utils::packageDescription("ergmpow")$Built) &&
+    requireNamespace("parallel", quietly = TRUE)) {
+  cl <- parallel::makeCluster(2L)
+  set_libs <- function(p) .libPaths(p)
+  environment(set_libs) <- globalenv()   # `.libPaths` itself is a closure: shipping it would change a copy
+  parallel::clusterCall(cl, set_libs, .libPaths())
+  rc <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = NULL, cl = cl)
+  parallel::stopCluster(cl)
+  expect_equal(rc$rejects, r3$rejects)
+  expect_equal(rc$mean_se, r3$mean_se)
+}
