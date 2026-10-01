@@ -9,7 +9,9 @@ pow_spec(formula, directed = FALSE)
 \arguments{
 \item{formula}{A one-sided formula giving effect sizes as
 \code{coefficient * term}, separated by \code{+}. A bare term (no coefficient) is
-given an effect size of 1. See \code{\link[=pow_terms]{pow_terms()}} for the supported terms.}
+given an effect size of 1. See \code{\link[=pow_terms]{pow_terms()}} for the supported terms.
+\code{edges} is not one of them: density is set by the prior, not by the
+specification.}
 
 \item{directed}{Logical. Must match the directedness of the networks the
 specification will be used with.}
@@ -24,6 +26,6 @@ code that calls \code{\link[=pow_sim_networks]{pow_sim_networks()}}, \code{\link
 directly, rather than through \code{pow_calc()}.
 }
 \examples{
-pow_spec(~ -2.2 * edges + 0.8 * nodematch('gender'), directed = FALSE)
+pow_spec(~ 0.8 * nodematch('gender') + 0.3 * gwesp, directed = FALSE)
 pow_spec(~ 2 * mutual + 1 * nodematch('gender'), directed = TRUE)
 }

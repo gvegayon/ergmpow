@@ -23,12 +23,12 @@ dictionary terms, which is what teaches the network to handle specifications
 it has not seen rather than memorising a fixed model.
 }
 \details{
-\code{theta_edges} is not sampled from the dictionary's range: it is derived from
-a density draw as \code{qlogis(d)}, which is how the density prior enters the
-generative model. Effect sizes for the remaining terms are drawn uniformly
-over the ranges in \code{\link[=pow_terms]{pow_terms()}}; those ranges straddle zero, so the training
-data covers the low-power region where the answer is "no achievable sample
-size" as well as the saturated region.
+Each configuration has its own size prior and density prior, which is how the
+training data covers networks of different sizes and densities even though
+density is not a model parameter. Effect sizes are drawn uniformly over the
+ranges in \code{\link[=pow_terms]{pow_terms()}}; those ranges straddle zero, so the training data
+covers the low-power region where the answer is "no achievable sample size"
+as well as the saturated region.
 }
 \examples{
 d <- pow_training_design("smoke", seed = 1)

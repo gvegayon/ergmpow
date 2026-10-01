@@ -26,6 +26,15 @@ Fits the pooled model implied by \code{spec} across a list of networks, using
 \code{\link[ergm.multi:Networks]{ergm.multi::Networks()}} to combine them and \code{N()} to evaluate terms on each.
 }
 \details{
+The model is fitted \strong{conditional on each network's edge count}
+(\code{constraints = ~edges}), matching how \code{\link[=pow_sim_networks]{pow_sim_networks()}} generates the
+data. There is therefore no \code{edges} coefficient: the edges statistic is
+constant under the constraint and density is not a parameter. Only the
+terms in \code{spec} are estimated. \code{ergm} warns that the number of observed
+dyads is ill-defined under this constraint; that affects only
+likelihood-based model comparison (AIC, BIC), not the Wald tests used here,
+so the warning is suppressed.
+
 The \code{ergm} control object is a parameter so the fitting procedure can be
 swapped without touching the rest of the pipeline; it also forms part of the
 cache key, so changing it invalidates cached fits rather than silently
@@ -43,7 +52,7 @@ them.
 \donttest{
 prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
                        node('gender') ~ bernoulli(p = 0.5))
-spec  <- pow_spec(~ -2.2 * edges + 0.8 * nodematch('gender'), directed = FALSE)
+spec  <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
 nets  <- pow_sim_networks(prior, spec, n_networks = 5)
 pow_fit(nets, spec)
 }

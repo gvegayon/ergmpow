@@ -2,26 +2,6 @@
 
 # Network generation ----------------------------------------------------------
 
-#' Per-network edges coefficients implied by a specification
-#'
-#' Each network gets its own baseline propensity for a tie:
-#'
-#' \deqn{\theta^{edges}_i = \theta_{edges} + \theta_{logn}(\log n_i - \overline{\log n})}
-#'
-#' This *is* the Krivitsky, Handcock and Morris (2011) generative model: the
-#' log-odds of a tie shifts with network size, so density falls as networks grow
-#' (for a negative size coefficient). Centring the log size means
-#' \eqn{\theta_{edges}} is the value at the average-size network.
-#'
-#' @param sizes Integer vector of network sizes.
-#' @param theta_edges Baseline edges coefficient.
-#' @param theta_logn Coefficient on centred log size. Zero means no size effect.
-#' @return A numeric vector of edges coefficients, one per network.
-#' @noRd
-pow_edges_coef <- function(sizes, theta_edges, theta_logn = 0) {
-  theta_edges + theta_logn * (log(sizes) - mean(log(sizes)))
-}
-
 #' Draw a random graph with an exact edge count
 #'
 #' The starting point for conditional simulation: a uniform random graph on
@@ -61,14 +41,11 @@ pow_random_graph <- function(size, m, directed = FALSE, attrs = list()) {
 
 #' Is a simulated network structurally degenerate?
 #'
-#' ERGMs sampled over a wide parameter range can collapse onto a near-empty or
-#' near-complete graph, or onto a dense core surrounded by isolates. Such a draw
-#' carries almost no information about the parameter that produced it and would
-#' contribute a meaningless fit, so it is rejected and redrawn.
-#'
-#' This check matters more than it would under edge-count-conditional
-#' simulation, where the density is pinned by construction. Simulation here is
-#' unconstrained (see `pow_sim_networks()`), so density is free to run away.
+#' Fixing the edge count rules out the usual ERGM failure, a collapse onto an
+#' empty or complete graph. What can still happen, for strongly clustered or
+#' star-heavy specifications, is that all the edges pack into a dense core
+#' surrounded by isolates. Such a draw carries almost no information about the
+#' parameters that produced it, so it is redrawn.
 #'
 #' @param net A `network` object.
 #' @return `TRUE` when the network should be rejected.
@@ -77,48 +54,47 @@ pow_is_degenerate <- function(net) {
   n <- network::network.size(net)
   if (n < 5L) return(TRUE)
 
-  d <- network::network.density(net)
-  if (!is.finite(d) || d < 0.002 || d > 0.6) return(TRUE)
-
   el <- network::as.edgelist(net)
   if (nrow(el) == 0L) return(TRUE)
 
   # Most of the graph isolated, or all edges packed into a handful of nodes.
-  active <- length(unique(as.vector(el)))
-  active / n < 0.1
+  length(unique(as.vector(el))) / n < 0.1
 }
 
 #' Simulate a sample of networks from a prior and a specification
 #'
-#' Draws `n_networks` network sizes and nodal attributes from `prior`, then
-#' simulates an ERGM from the specification's effect sizes. Each network gets
-#' its own edges coefficient, shifted by centred log size so that density
-#' changes with size exactly as the Krivitsky size adjustment describes.
+#' Draws, for each network, a size, a density and nodal attributes from `prior`,
+#' and then simulates an ERGM *conditional on the number of edges* that density
+#' implies.
 #'
-#' @section Why simulation is unconstrained:
+#' @section Conditioning on density:
 #'
-#' An earlier version simulated conditional on the edge count, with each
-#' network's density read off `plogis(theta_edges)`. That is inconsistent with
-#' fitting unconditionally, and it biases everything: the density implied by
-#' `theta_edges` alone ignores what the other terms contribute to the linear
-#' predictor. Measured on `theta_edges = -2.2` with
-#' `nodematch = 0.9` at a 50/50 binary attribute, the edges coefficient alone
-#' implies a density of 0.100 while the full model implies 0.157; fitting the
-#' resulting networks returned `edges = -2.60` and `nodematch = 0.70` against
-#' truths of -2.2 and 0.9, with confidence intervals missing both.
+#' Network \eqn{i} has \eqn{N_i} nodes and \eqn{m_i = \mathrm{round}(d_i D_i)}
+#' edges, where \eqn{d_i} is its density draw and \eqn{D_i} its number of
+#' dyads (\eqn{N_i(N_i-1)/2}, or \eqn{N_i(N_i-1)} if directed). It is then drawn
+#' from
 #'
-#' Under an edge-count constraint `theta_edges` is not part of the
-#' data-generating process at all, so it has no true value to recover and
-#' `edges_logn` would have a true effect of exactly zero. Simulating
-#' unconstrained makes every coefficient in the dictionary a genuine parameter
-#' that the fit recovers without bias.
+#' \deqn{P(Y_i = y \mid |y| = m_i) \propto
+#'   \exp\Big\{ \sum_k \theta_k\, s_k(y) \Big\}, \qquad |y| = m_i,}
 #'
-#' The density prior is therefore a prior on `theta_edges`, via
-#' `theta_edges = qlogis(d)`. The density actually realised also reflects the
-#' other terms and is returned as the `"density"` attribute for diagnosis.
+#' by MCMC over graphs with exactly \eqn{m_i} edges (`constraints = ~edges`).
+#' Consequences:
 #'
-#' @param prior A `pow_net_prior` object, from [pow_net_prior()].
-#' @param spec A model specification. Must include an `edges` effect size.
+#' * The density prior is respected exactly, network by network, up to rounding
+#'   to a whole number of edges.
+#' * The edges statistic is constant, so neither `edges` nor a size adjustment is
+#'   a parameter. Effect sizes are those of the *remaining* terms, interpreted
+#'   given the density.
+#' * Density-driven degeneracy cannot occur, because density cannot move.
+#'
+#' The model must be **fitted conditionally as well** (see [pow_fit()]). Fitting
+#' unconditionally to conditionally simulated networks estimates a different
+#' model and biases the remaining coefficients.
+#'
+#' @param prior A `pow_net_prior` object, from [pow_net_prior()]. Its size,
+#'   density and nodal-attribute distributions are all used, and its
+#'   directedness must match `spec`.
+#' @param spec A model specification, from [pow_spec()].
 #' @param n_networks Number of networks to simulate.
 #' @param sizes Optional integer vector of network sizes. When supplied it
 #'   overrides the prior's size distribution, which is how a design point holds
@@ -127,14 +103,10 @@ pow_is_degenerate <- function(net) {
 #' @param max_tries Redraws allowed per network before a degenerate draw is
 #'   accepted with a warning.
 #'
-#' @return A list of `network` objects, with attributes `"density"` (realised
-#'   densities), `"sizes"`, and `"degenerate"` (logical, whether each network
-#'   was still degenerate when accepted).
-#'
-#' @references
-#' Krivitsky PN, Handcock MS, Morris M (2011). "Adjusting for Network Size and
-#' Composition Effects in Exponential-Family Random Graph Models." *Statistical
-#' Methodology*, 8(4), 319-339. \doi{10.1016/j.stamet.2011.01.005}
+#' @return A list of `network` objects, with attributes `"density"` (the density
+#'   of each network, which matches its draw from the prior up to rounding),
+#'   `"sizes"`, and `"degenerate"` (logical, whether each network was still
+#'   degenerate when accepted).
 #'
 #' @examples
 #' \donttest{
@@ -143,7 +115,7 @@ pow_is_degenerate <- function(net) {
 #'   density        ~ uniform(0.08, 0.15),
 #'   node('gender') ~ bernoulli(p = 0.5)
 #' )
-#' spec <- pow_spec(~ -2.2 * edges + 0.8 * nodematch('gender'), directed = FALSE)
+#' spec <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
 #' nets <- pow_sim_networks(prior, spec, n_networks = 3)
 #' vapply(nets, network::network.size, numeric(1))
 #' }
@@ -152,22 +124,14 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
                              burnin = 20000, max_tries = 5L) {
 
   stopifnot(inherits(prior, "pow_net_prior"), inherits(spec, "pow_spec"))
-  if (!"edges" %in% names(spec$theta)) {
-    stop("The specification must include an `edges` effect size; it sets the ",
-         "baseline propensity for a tie.", call. = FALSE)
-  }
+  pow_check_directed(prior, spec)
 
   if (is.null(sizes)) sizes <- pow_draw_sizes(prior, n_networks)
   sizes <- as.integer(sizes)
   stopifnot(length(sizes) == n_networks)
 
-  edges_coef <- pow_edges_coef(
-    sizes,
-    theta_edges = spec$theta[["edges"]],
-    theta_logn  = if ("edges_logn" %in% names(spec$theta)) spec$theta[["edges_logn"]] else 0
-  )
-
-  sim <- pow_sim_formula(spec)          # everything except edges / edges_logn
+  dens <- pow_draw_density(prior, n_networks)
+  sim <- pow_sim_formula(spec)
   directed <- prior$directed
 
   nets <- vector("list", n_networks)
@@ -175,27 +139,24 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
 
   for (i in seq_len(n_networks)) {
     size <- sizes[i]
-    # Start the chain near the density the edges coefficient alone implies. The
-    # other terms move it from there; the burn-in carries that.
-    start_d <- stats::plogis(edges_coef[i])
     ndyads <- if (directed) size * (size - 1) else size * (size - 1) / 2
 
     ok <- FALSE
     for (attempt in seq_len(max_tries)) {
-      base <- pow_random_graph(size, round(start_d * ndyads), directed = directed,
+      # The starting graph fixes the edge count, and `constraints = ~edges`
+      # preserves it for the whole simulation.
+      base <- pow_random_graph(size, round(dens[i] * ndyads), directed = directed,
                                attrs = pow_draw_attrs(prior, size))
 
-      terms_txt <- c("edges", if (!is.null(sim$formula)) {
-        attr(terms(sim$formula), "term.labels")
-      })
-      frm_txt <- paste("base ~", paste(terms_txt, collapse = " + "))
       env <- new.env(parent = baseenv())
       env$base <- base
-      frm <- as.formula(frm_txt, env = env)
+      frm <- as.formula(
+        paste("base", paste(deparse(sim$formula), collapse = "")), env = env
+      )
 
       net <- suppressMessages(suppressWarnings(
         ergm::simulate_formula(
-          frm, coef = c(edges_coef[i], sim$coef), nsim = 1L,
+          frm, coef = sim$coef, nsim = 1L, constraints = ~edges,
           control = ergm::control.simulate.formula(MCMC.burnin = burnin),
           output = "network"
         )
@@ -218,23 +179,43 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
   nets
 }
 
+#' Check that a prior and a specification agree on directedness
+#'
+#' Networks are generated from the prior but terms are validated and fitted
+#' against the specification, so a mismatch (e.g. an undirected prior, the
+#' default, with a `mutual` term) would otherwise only surface deep inside
+#' `ergm`, as a failure of every fit.
+#'
+#' @param prior A `pow_net_prior`.
+#' @param spec A `pow_spec`.
+#' @return `NULL`, invisibly; errors on a mismatch.
+#' @noRd
+pow_check_directed <- function(prior, spec) {
+  if (!identical(isTRUE(prior$directed), isTRUE(spec$directed))) {
+    stop("The prior describes ",
+         if (isTRUE(prior$directed)) "directed" else "undirected",
+         " networks but the specification is ",
+         if (isTRUE(spec$directed)) "directed" else "undirected",
+         ". Set `directed = ", isTRUE(spec$directed),
+         "` in pow_net_prior() or `directed = ", isTRUE(prior$directed),
+         "` in pow_spec() so they match.", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
 # Fitting ---------------------------------------------------------------------
 
 #' Map ergm.multi coefficient names back onto dictionary keys
 #'
-#' `ergm.multi` labels coefficients as `N(<lm>)~<term>`, e.g. `N(1)~edges`,
-#' `N(1)~gwesp.fixed.0.5`, `N(I(log(n) - mean(log(n))))~edges`. The size
-#' adjustment is recognised first, because its `lm` part contains parentheses of
-#' its own and would otherwise confuse the prefix strip.
+#' `ergm.multi` labels coefficients as `N(<lm>)~<term>`, e.g.
+#' `N(1)~gwesp.fixed.0.5` or `N(1)~nodematch.gender`.
 #'
 #' @param nms Character vector of coefficient names.
 #' @return Character vector of dictionary keys; `NA` for anything unrecognised.
 #' @noRd
 pow_map_coef_names <- function(nms) {
   vapply(nms, function(x) {
-    if (grepl("log(n)", x, fixed = TRUE)) return("edges_logn")
     body <- sub("^N\\(1\\)~", "", x)
-    if (identical(body, "edges")) return("edges")
     if (identical(body, "mutual")) return("mutual")
     if (identical(body, "kstar2")) return("kstar2")
     if (identical(body, "kstar3")) return("kstar3")
@@ -249,6 +230,15 @@ pow_map_coef_names <- function(nms) {
 #'
 #' Fits the pooled model implied by `spec` across a list of networks, using
 #' [ergm.multi::Networks()] to combine them and `N()` to evaluate terms on each.
+#'
+#' The model is fitted **conditional on each network's edge count**
+#' (`constraints = ~edges`), matching how [pow_sim_networks()] generates the
+#' data. There is therefore no `edges` coefficient: the edges statistic is
+#' constant under the constraint and density is not a parameter. Only the
+#' terms in `spec` are estimated. `ergm` warns that the number of observed
+#' dyads is ill-defined under this constraint; that affects only
+#' likelihood-based model comparison (AIC, BIC), not the Wald tests used here,
+#' so the warning is suppressed.
 #'
 #' The `ergm` control object is a parameter so the fitting procedure can be
 #' swapped without touching the rest of the pipeline; it also forms part of the
@@ -277,7 +267,7 @@ pow_map_coef_names <- function(nms) {
 #' \donttest{
 #' prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
 #'                        node('gender') ~ bernoulli(p = 0.5))
-#' spec  <- pow_spec(~ -2.2 * edges + 0.8 * nodematch('gender'), directed = FALSE)
+#' spec  <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
 #' nets  <- pow_sim_networks(prior, spec, n_networks = 5)
 #' pow_fit(nets, spec)
 #' }
@@ -304,7 +294,9 @@ pow_fit <- function(nets, spec, control = ergm::control.ergm(parallel = 0),
       paste0("NN ", paste(deparse(pow_spec_formula(spec)), collapse = "")),
       env = env
     )
-    suppressMessages(suppressWarnings(ergm::ergm(frm, control = control)))
+    suppressMessages(suppressWarnings(
+      ergm::ergm(frm, constraints = ~edges, control = control)
+    ))
   }, error = function(e) e)
 
   if (inherits(fit, "error")) return(empty(conditionMessage(fit)))
