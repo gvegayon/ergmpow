@@ -62,31 +62,10 @@ expect_error(
   "single attribute name"
 )
 
-# ---- drawing ----------------------------------------------------------------
-
-sizes <- ergmpow:::pow_draw_sizes(p, 200)
-expect_true(is.integer(sizes))
-expect_equal(length(sizes), 200L)
-expect_true(all(sizes >= 20L & sizes <= 100L))
-
-# Sizes are floored at 5 even when the prior would allow smaller: an ERGM on 2
-# nodes is not estimable and must not reach the simulator.
-tiny <- pow_net_prior(size ~ uniform(1, 2), density ~ uniform(0.1, 0.2))
-expect_true(all(ergmpow:::pow_draw_sizes(tiny, 50) >= 5L))
-
-# Densities stay strictly inside (0, 1) even for a prior that touches the edges.
-extreme <- pow_net_prior(size ~ uniform(10, 20), density ~ uniform(0, 1))
-d <- ergmpow:::pow_draw_density(extreme, 500)
-expect_true(all(d > 0 & d < 1))
-
-a <- ergmpow:::pow_draw_attrs(p, 30)
-expect_equal(names(a), "gender")
-expect_equal(length(a$gender), 30L)
-expect_true(all(a$gender %in% c(0L, 1L)))
-
-# A prior with no attributes yields an empty list, not NULL.
-noattr <- pow_net_prior(size ~ uniform(10, 20), density ~ uniform(0.1, 0.2))
-expect_equal(length(ergmpow:::pow_draw_attrs(noattr, 10)), 0L)
+# The drawing helpers (pow_draw_sizes(), pow_draw_density(), pow_draw_attrs())
+# are internal machinery with no exported caller yet -- per AGENTS.md, they are
+# not tested directly here. They will be covered once pow_sim_networks() lands
+# and calls them.
 
 # ---- printing ---------------------------------------------------------------
 
