@@ -142,8 +142,7 @@ calculations can be performed in a fraction of a second. The training
 process consists of the following steps:
 
 1.  **Parameter Sampling**. We sample a large number of model parameters
-    that pertain to $K$ sufficient statistics, *e.g.*, `edges`,
-    `mutual`, `gwesp`, `gwdsp`, `nodefactor`, `nodematch`, and
+    that pertain to $K$ sufficient statistics, *e.g.*, `mutual`, `gwesp`, `gwdsp`, `nodefactor`, `nodematch`, and
     `absdiff`; denote this set as $\Theta \in \mathbb{R}^K$. The
     parameters are sampled from a uniform distribution over a wide range
     of values to ensure that the model is trained on a diverse set of

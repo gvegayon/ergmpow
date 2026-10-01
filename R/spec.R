@@ -8,36 +8,35 @@
 # term here invalidates previously trained weights, which is why the dictionary
 # carries a version stamp that trained models are checked against.
 
-POW_DICT_VERSION <- "1"
+#
+# `edges` and the size-adjusted `edges_logn` are deliberately absent. ergmpow
+# conditions on density: every network's edge count is fixed by a draw from the
+# density prior, and networks are simulated and fitted under `constraints =
+# ~edges`. Under that constraint the edges statistic is constant, so neither
+# term is identifiable, and neither is a parameter of the model.
+
+POW_DICT_VERSION <- "2"
 
 # `directed`: NA  -> valid for both directed and undirected networks
 #             TRUE -> directed only
 #             FALSE-> undirected only
-# `network_level`: enters the `lm=` side of ergm.multi::N() rather than the
-#             ergm formula itself.
 POW_TERMS_DF <- data.frame(
-  key = c("edges", "edges_logn", "gwesp", "gwdsp",
-          "nodematch", "mutual", "kstar2", "kstar3"),
-  ergm_term = c("edges", NA, "gwesp(0.5, fixed = TRUE)", "gwdsp(0.5, fixed = TRUE)",
+  key = c("gwesp", "gwdsp", "nodematch", "mutual", "kstar2", "kstar3"),
+  ergm_term = c("gwesp(0.5, fixed = TRUE)", "gwdsp(0.5, fixed = TRUE)",
                 "nodematch(\"%s\")", "mutual", "kstar(2)", "kstar(3)"),
-  directed = c(NA, NA, NA, NA, NA, TRUE, FALSE, FALSE),
-  network_level = c(FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE),
-  needs_attr = c(FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE),
+  directed = c(NA, NA, NA, TRUE, FALSE, FALSE),
+  needs_attr = c(FALSE, FALSE, TRUE, FALSE, FALSE, FALSE),
   # Ranges over which effect sizes are sampled for training data. They are not
-  # symmetric, because ERGM degeneracy is not symmetric.
+  # symmetric, because ERGM difficulty is not symmetric.
   #
-  # Positive star coefficients are the classic Strauss degeneracy: more edges
-  # produce more stars, which make further edges more attractive, and the chain
-  # runs away to the complete graph. Sampling gwesp = 0.76 alongside
-  # kstar2 = 0.09 and kstar3 = 0.08 drove every simulated network to density
-  # 1.000 and produced fitted coefficients of order 1e4. The star ranges are
+  # Positive star coefficients make hubs, and fitting such a model is slow and
+  # often fails to finish even with the edge count held fixed: in a smoke run,
+  # kstar2 = +0.11 on its own hit the fit time limit in 30% of replicates, and a
+  # model with gwesp = 0.77 and kstar2 = +0.10 in 87%. The star ranges are
   # therefore almost entirely negative, and gwesp/gwdsp are capped well below
-  # where that feedback takes over.
-  #
-  # `edges` is listed for reference only: it is derived from the density prior
-  # as qlogis(d) rather than sampled from this range.
-  theta_lo = c(-4.5, -0.6, -0.4, -0.3, -1.0, -1.0, -0.100, -0.015),
-  theta_hi = c(-1.0,  0.6,  0.6,  0.2,  1.5,  2.0,  0.010,  0.002),
+  # where the same trouble starts.
+  theta_lo = c(-0.4, -0.3, -1.0, -1.0, -0.100, -0.015),
+  theta_hi = c(0.6, 0.2, 1.5, 2.0, 0.010, 0.002),
   stringsAsFactors = FALSE
 )
 
@@ -47,16 +46,70 @@ POW_TERMS_DF <- data.frame(
 #' handed to `pow_calc()` is encoded against these slots, with absent terms
 #' padded with zeros.
 #'
-#' Two entries deserve comment.
+#' @section The model these terms define:
 #'
-#' `edges_logn` is the network-size adjustment of Krivitsky, Handcock and Morris
-#' (2011). It is fitted through the `lm=` side of `ergm.multi::N()` as
-#' `I(log(n) - mean(log(n)))`. The **mean-centred** form is used deliberately:
-#' uncentred, the `edges` main effect and the size slope correlate at about
-#' -0.99 and neither is separately identified, so the power estimate for `edges`
-#' would be meaningless. Centring also gives `edges` the interpretation
-#' "log-odds of a tie at the average-size network", which is what makes the
-#' coefficient comparable across priors with different size distributions.
+#' A specification assigns an effect size \eqn{\theta_k} to each term it uses.
+#' With \eqn{s_k(y)} the statistic of term \eqn{k} on a network \eqn{y}, the
+#' probability of a network, given that it has \eqn{m} edges, is
+#'
+#' \deqn{P(Y = y \mid |y| = m) = \frac{\exp\{\sum_k \theta_k\, s_k(y)\}}
+#'   {\sum_{y' : |y'| = m} \exp\{\sum_k \theta_k\, s_k(y')\}}.}
+#'
+#' Read \eqn{\theta_k} as the log of the factor by which a network's relative
+#' probability is multiplied for each extra unit of \eqn{s_k}, with the number
+#' of edges and every other statistic held fixed. A positive value makes
+#' networks that are rich in that statistic more likely than chance would, a
+#' negative value less likely, and zero means the statistic carries no
+#' information.
+#'
+#' @section The terms:
+#'
+#' With \eqn{y_{ij} = 1} when there is a tie from \eqn{i} to \eqn{j}:
+#'
+#' \describe{
+#'   \item{`nodematch`}{Ties between nodes that share a value of a nodal
+#'     attribute \eqn{x}: \eqn{\sum_{i<j} y_{ij}\, \mathbf{1}\{x_i = x_j\}}
+#'     (summed over all ordered pairs when directed). Positive values mean
+#'     homophily.}
+#'   \item{`mutual`}{Reciprocated ties, \eqn{\sum_{i<j} y_{ij}\, y_{ji}}.
+#'     Directed networks only.}
+#'   \item{`gwesp`}{Geometrically weighted edgewise shared partners, a smooth
+#'     measure of triadic closure:
+#'     \deqn{\mathrm{gwesp}(y) = e^{\alpha} \sum_{i=1}^{n-2}
+#'       \big\{1 - (1 - e^{-\alpha})^i\big\}\, \mathrm{ESP}_i(y),}
+#'     where \eqn{\mathrm{ESP}_i(y)} counts the *tied* pairs with exactly
+#'     \eqn{i} shared partners and the decay is fixed at \eqn{\alpha = 0.5}.
+#'     Directed networks use outgoing two-paths, the `ergm` default.}
+#'   \item{`gwdsp`}{Geometrically weighted dyadwise shared partners: the same
+#'     expression with \eqn{\mathrm{DSP}_i(y)}, which counts *all* pairs (tied
+#'     or not) with exactly \eqn{i} shared partners. It captures how many pairs
+#'     of nodes have common neighbours, whether or not they are themselves
+#'     tied.}
+#'   \item{`kstar2`, `kstar3`}{\eqn{k}-stars, \eqn{\sum_i \binom{d_i}{k}} with
+#'     \eqn{d_i} the degree of node \eqn{i} and \eqn{k} = 2 or 3. They measure
+#'     degree concentration. Undirected networks only.}
+#' }
+#'
+#' @section What is not here:
+#'
+#' There is no `edges` term, and no size adjustment. Density is not a parameter
+#' of the model: each network's density is drawn from the density prior in
+#' [pow_net_prior()], which fixes its number of edges, and networks are
+#' simulated and fitted *conditional* on that edge count. The edges statistic
+#' is then constant, so an `edges` coefficient (or the size-adjusted
+#' `edges_logn` of Krivitsky, Handcock and Morris, 2011) is not identifiable and
+#' cannot be given an effect size. What remains are the effects that act on how
+#' ties are arranged *given* the density, which are usually the ones a power
+#' calculation is about.
+#'
+#' @section Fixed slots:
+#'
+#' The model is trained once over this fixed set of slots, and a specification
+#' is encoded as, for each slot, whether the term is present, its effect size,
+#' and whether the slot is valid for the network's directedness; absent slots
+#' are zeroed. Adding, removing or changing a term therefore invalidates trained
+#' weights, which is why the dictionary carries a version stamp (currently
+#' `"2"`).
 #'
 #' `gwesp` and `gwdsp` are fixed at `decay = 0.5` in this version rather than
 #' being treated as free curved parameters. This keeps each slot down to a
@@ -66,8 +119,7 @@ POW_TERMS_DF <- data.frame(
 #'   directedness are returned.
 #'
 #' @return A data frame with one row per term slot, with columns `key`,
-#'   `ergm_term`, `directed`, `network_level`, `needs_attr`, `theta_lo` and
-#'   `theta_hi`. The `theta_*` columns give the range over which effect sizes
+#'   `ergm_term`, `directed`, `needs_attr`, `theta_lo` and `theta_hi`. The `theta_*` columns give the range over which effect sizes
 #'   are sampled when building training data.
 #'
 #' @references
@@ -139,16 +191,49 @@ print.pow_spec <- function(x, ...) {
 #' code that calls [pow_sim_networks()], [pow_fit()] or [pow_empirical()]
 #' directly, rather than through `pow_calc()`.
 #'
+#' @section What a specification means:
+#'
+#' Each `coefficient * term` pair says: the networks to be generated have
+#' effect size \eqn{\theta_k} = `coefficient` on the statistic \eqn{s_k} of that
+#' term, so that, given the number of edges,
+#'
+#' \deqn{P(Y = y) \propto \exp\Big\{\sum_k \theta_k\, s_k(y)\Big\}.}
+#'
+#' These are the *true* values: [pow_sim_networks()] generates data from them
+#' and [pow_empirical()] asks how often a sample of a given size detects each
+#' one. See [pow_terms()] for each statistic and how to read its coefficient.
+#'
+#' @section Rules for the formula:
+#'
+#' * Each addend is `coefficient * term` or `term * coefficient`. A bare term
+#'   has coefficient 1. Coefficients can be negative or fractional.
+#' * Terms are joined with `+`. Subtraction is rejected, because it is
+#'   ambiguous next to negative coefficients; write `+ -1 * term`.
+#' * A term may appear only once.
+#' * `nodematch('name')` names the nodal attribute, and one attribute is
+#'   supported per specification. `kstar(2)` and `kstar(3)` are the two stars
+#'   available. `gwesp` and `gwdsp` take no decay (it is fixed at 0.5), and a
+#'   different value is an error rather than being ignored.
+#' * Terms must be valid for the chosen directedness: `mutual` needs
+#'   `directed = TRUE`, `kstar` needs `directed = FALSE`.
+#' * `edges` is rejected with an explanation: density is set by the prior, not
+#'   by the specification.
+#'
 #' @param formula A one-sided formula giving effect sizes as
 #'   `coefficient * term`, separated by `+`. A bare term (no coefficient) is
 #'   given an effect size of 1. See [pow_terms()] for the supported terms.
+#'   `edges` is not one of them: density is set by the prior, not by the
+#'   specification.
 #' @param directed Logical. Must match the directedness of the networks the
-#'   specification will be used with.
+#'   specification will be used with; [pow_sim_networks()] and [pow_empirical()]
+#'   stop if the prior and the specification disagree.
 #'
-#' @return An object of class `pow_spec`.
+#' @return An object of class `pow_spec`: a list with `theta` (a named numeric
+#'   vector of effect sizes, named by term key), `directed` and `attr` (the
+#'   name of the nodal attribute, or `NULL`).
 #'
 #' @examples
-#' pow_spec(~ -2.2 * edges + 0.8 * nodematch('gender'), directed = FALSE)
+#' pow_spec(~ 0.8 * nodematch('gender') + 0.3 * gwesp, directed = FALSE)
 #' pow_spec(~ 2 * mutual + 1 * nodematch('gender'), directed = TRUE)
 #' @export
 pow_spec <- function(formula, directed = FALSE) {
@@ -182,11 +267,14 @@ pow_split_plus <- function(e) {
 pow_match_term <- function(e) {
   if (is.symbol(e)) {
     nm <- as.character(e)
-    if (nm %in% POW_TERMS_DF$key) return(list(key = nm, attr = NULL))
-    # Bare `gwesp` / `gwdsp` / `mutual` / `edges` without parentheses.
-    if (nm %in% c("gwesp", "gwdsp", "mutual", "edges")) {
-      return(list(key = nm, attr = NULL))
+    if (nm %in% c("edges", "edges_logn")) {
+      stop("`", nm, "` cannot be given an effect size: ergmpow conditions on ",
+           "density, so each network's number of edges is fixed by the density ",
+           "prior (`density ~ ...` in pow_net_prior()) and is not a model ",
+           "parameter. Remove it from the specification.", call. = FALSE)
     }
+    # Bare `gwesp` / `gwdsp` / `mutual` etc. without parentheses.
+    if (nm %in% POW_TERMS_DF$key) return(list(key = nm, attr = NULL))
     stop("Unknown model term `", nm, "`. Supported terms: ",
          paste(POW_TERMS_DF$key, collapse = ", "), ".", call. = FALSE)
   }
@@ -331,82 +419,51 @@ pow_decode_spec <- function(enc, directed = FALSE, attr = NULL) {
 
 #' Build the ergm.multi right-hand side for a specification
 #'
-#' Network-level slots (currently only `edges_logn`) go into the `lm=` side of
-#' `ergm.multi::N()`; everything else is summed across networks by a second
-#' `N()` term.
-#'
-#' `edges` is **always** included, whether or not the user named it. Fitting is
-#' unconstrained, so without an edges term the density of the observed networks
-#' has nowhere to go and leaks into the remaining coefficients. When the user
-#' did not ask about `edges`, it is still estimated, simply as a nuisance
-#' parameter for which no power is reported.
-#'
-#' The size adjustment is written as `I(log(n) - mean(log(n)))` rather than
-#' `log(n)`. See [pow_terms()] for why the centring is not cosmetic.
+#' Every term is summed across networks by a single `N()` term. There is no
+#' `edges` term: models are fitted with `constraints = ~edges`, under which the
+#' edge count of each network is held at its observed value (see [pow_fit()]).
 #'
 #' @param spec A `pow_spec`.
 #' @return A one-sided formula.
 #' @noRd
 pow_spec_formula <- function(spec) {
+  as.formula(paste0("~N(~", paste(pow_term_labels(spec), collapse = " + "), ")"),
+             env = baseenv())
+}
 
+#' ergm term labels for the terms of a specification, in specification order
+#' @noRd
+pow_term_labels <- function(spec) {
   keys <- names(spec$theta)
   if (!length(keys)) stop("The model specification is empty.", call. = FALSE)
 
-  idx <- match(keys, POW_TERMS_DF$key)
-  net_level <- POW_TERMS_DF$network_level[idx]
-
-  # --- baseline / network-level part -------------------------------------------
-  # `edges_logn` is not a term of its own: it is the `edges` term evaluated
-  # against a centred log-size predictor.
-  pieces <- if ("edges_logn" %in% keys) {
-    "N(~edges, ~I(log(n) - mean(log(n))))"
-  } else {
-    "N(~edges)"
-  }
-
-  # --- pooled part ------------------------------------------------------------
-  rest <- setdiff(keys[!net_level], "edges")
-  if (length(rest)) {
-    txt <- vapply(rest, function(k) {
-      tmpl <- POW_TERMS_DF$ergm_term[POW_TERMS_DF$key == k]
-      if (POW_TERMS_DF$needs_attr[POW_TERMS_DF$key == k]) {
-        if (is.null(spec$attr)) {
-          stop("Term `", k, "` needs a nodal attribute.", call. = FALSE)
-        }
-        sprintf(tmpl, spec$attr)
-      } else {
-        tmpl
+  vapply(keys, function(k) {
+    row <- POW_TERMS_DF[POW_TERMS_DF$key == k, ]
+    if (row$needs_attr) {
+      if (is.null(spec$attr)) {
+        stop("Term `", k, "` needs a nodal attribute.", call. = FALSE)
       }
-    }, character(1))
-    pieces <- c(pieces, paste0("N(~", paste(txt, collapse = " + "), ")"))
-  }
-
-  as.formula(paste("~", paste(pieces, collapse = " + ")), env = baseenv())
+      sprintf(row$ergm_term, spec$attr)
+    } else {
+      row$ergm_term
+    }
+  }, character(1), USE.NAMES = FALSE)
 }
 
 #' Single-network formula used for simulation
 #'
-#' Simulation happens one network at a time, so the `N()` wrappers are dropped.
-#' `edges` is excluded: networks are simulated conditional on the edge count, so
-#' the edges statistic is held fixed by the constraint and its coefficient is
-#' not identifiable within a single network. `edges_logn` is likewise a
-#' between-network effect and has no single-network counterpart.
+#' Simulation happens one network at a time, so the `N()` wrapper is dropped.
+#' The term order matches `coef`, which is what `simulate()` relies on to attach
+#' each effect size to the right term.
 #'
 #' @param spec A `pow_spec`.
-#' @return A list with `formula` (one-sided, may be `NULL` when no terms remain)
-#'   and `coef` (the matching numeric vector).
+#' @return A list with `formula` (one-sided) and `coef` (the matching numeric
+#'   vector).
 #' @noRd
 pow_sim_formula <- function(spec) {
-  keys <- setdiff(names(spec$theta), c("edges", "edges_logn"))
-  if (!length(keys)) return(list(formula = NULL, coef = numeric(0)))
-
-  txt <- vapply(keys, function(k) {
-    tmpl <- POW_TERMS_DF$ergm_term[POW_TERMS_DF$key == k]
-    if (POW_TERMS_DF$needs_attr[POW_TERMS_DF$key == k]) sprintf(tmpl, spec$attr) else tmpl
-  }, character(1))
-
   list(
-    formula = as.formula(paste("~", paste(txt, collapse = " + ")), env = baseenv()),
-    coef = unname(vapply(keys, function(k) spec$theta[[k]], numeric(1)))
+    formula = as.formula(paste("~", paste(pow_term_labels(spec), collapse = " + ")),
+                         env = baseenv()),
+    coef = unname(vapply(names(spec$theta), function(k) spec$theta[[k]], numeric(1)))
   )
 }

@@ -7,36 +7,117 @@
 pow_fit(nets, spec, control = pow_control(), alpha = 0.05, timeout = 120)
 }
 \arguments{
-\item{nets}{A list of \code{network} objects.}
+\item{nets}{A list of \code{network} objects, for instance from
+\code{\link[=pow_sim_networks]{pow_sim_networks()}}.}
 
-\item{spec}{A model specification.}
+\item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}. Its effect sizes are
+the true values the estimates are tested against.}
 
-\item{control}{An \code{ergm} control object.}
+\item{control}{An \code{ergm} control object; see \code{\link[=pow_control]{pow_control()}}.}
 
 \item{alpha}{Significance level for the Wald tests.}
 
 \item{timeout}{Wall-clock seconds after which a fit is abandoned. MCMLE on a
 badly-conditioned specification can grind for minutes and still not
 converge; such a fit is discarded anyway, so there is no reason to pay for
-it. \code{Inf} disables the guard.}
+it. \code{Inf} disables the guard. A fit abandoned this way is reported as not
+converged. The limit is best effort, not a guarantee: it is delivered as an
+R interrupt, which \code{ergm} can catch internally, so a fit may run well past
+it before it stops. In one smoke run a model with two positive clustering
+terms took about four times longer in total than the limit allows.}
 }
 \value{
-A data frame with one row per estimated coefficient: \code{key},
-\code{estimate}, \code{se}, \code{truth}, \code{reject}, \code{covered}. Carries attributes
-\code{"converged"} (logical) and \code{"message"} (character, \code{NA} on success).
-On failure, a zero-row data frame with \code{converged = FALSE}.
+A data frame with one row per estimated coefficient:
+\describe{
+\item{\code{key}}{Term key, see \code{\link[=pow_terms]{pow_terms()}}.}
+\item{\code{estimate}}{\eqn{\hat\theta_k}.}
+\item{\code{se}}{\eqn{\widehat{\mathrm{se}}_k}.}
+\item{\code{truth}}{The true value \eqn{\theta^*_k} from \code{spec}.}
+\item{\code{reject}}{Whether the test detected the effect with the correct
+sign (the power indicator).}
+\item{\code{covered}}{Whether the \eqn{1 - \alpha} interval contains \code{truth}.}
+}
+Carries attributes \code{"converged"} (logical) and \code{"message"} (character, \code{NA}
+on success). On failure, a zero-row data frame with \code{converged = FALSE} and
+the reason in \code{"message"}.
 }
 \description{
 Fits the pooled model implied by \code{spec} across a list of networks, using
-\code{\link[ergm.multi:Networks]{ergm.multi::Networks()}} to combine them and \code{N()} to evaluate terms on each.
+\code{\link[ergm.multi:Networks]{ergm.multi::Networks()}} to combine them and \code{N()} to evaluate terms on each,
+and tests each coefficient against the value the data were generated from.
 }
-\details{
-The \code{ergm} control object is a parameter so the fitting procedure can be
-swapped without touching the rest of the pipeline; it also forms part of the
-cache key, so changing it invalidates cached fits rather than silently
-reusing them. It defaults to \code{parallel = 0} because the surrounding
-replicate loop already saturates the available cores, and nested parallelism
-would only thrash.
+\section{The model}{
+
+
+The networks \eqn{y_1, \dots, y_n} are treated as independent draws sharing
+one parameter vector \eqn{\theta}. Network \eqn{i} has \eqn{m_i} edges, and
+the model is conditional on that count:
+
+\deqn{P(Y_i = y \mid |y| = m_i) = \frac{\exp\{\theta^\top s(y)\}}{\kappa_i(\theta)},
+  \qquad \kappa_i(\theta) = \sum_{y' : |y'| = m_i} \exp\{\theta^\top s(y')\},}
+
+so the log-likelihood is
+
+\deqn{\ell(\theta) = \sum_{i=1}^{n} \Big[\theta^\top s(y_i) - \log \kappa_i(\theta)\Big].}
+
+The normalising constants \eqn{\kappa_i} cannot be computed, so \eqn{\ell} is
+maximised by Monte Carlo maximum likelihood (MCMLE), as in \code{ergm}, giving
+\eqn{\hat\theta}. The variance of the estimate is approximated by the inverse
+of the information matrix,
+\eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid m_i\}\big]^{-1}},
+again estimated by simulation, and the standard error of coefficient \eqn{k}
+is \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}.
+
+The model is fitted \strong{conditional on each network's edge count}
+(\code{constraints = ~edges}), matching how \code{\link[=pow_sim_networks]{pow_sim_networks()}} generates the
+data. There is therefore no \code{edges} coefficient: the edges statistic is
+constant under the constraint and density is not a parameter. Only the
+terms in \code{spec} are estimated. \code{ergm} warns that the number of observed
+dyads is ill-defined under this constraint; that affects only
+likelihood-based model comparison (AIC, BIC), not the Wald tests used here,
+so the warning is suppressed.
+}
+
+\section{The tests}{
+
+
+Two indicators are computed per coefficient from \eqn{\hat\theta_k},
+\eqn{\widehat{\mathrm{se}}_k}, the true value \eqn{\theta^*_k} in \code{spec}, and
+\eqn{z = z_{1-\alpha/2}}, the standard normal quantile:
+
+\deqn{\mathrm{reject}_k = \mathbf{1}\big\{|\hat\theta_k / \widehat{\mathrm{se}}_k| > z\big\}
+  \cdot \mathbf{1}\big\{\mathrm{sign}(\hat\theta_k) = \mathrm{sign}(\theta^*_k)
+  \ \text{or}\ \theta^*_k = 0\big\}}
+
+\deqn{\mathrm{covered}_k = \mathbf{1}\big\{|\hat\theta_k - \theta^*_k| \le z\,\widehat{\mathrm{se}}_k\big\}}
+
+\code{reject} is the power indicator: the Wald test of \eqn{H_0: \theta_k = 0}
+rejects \emph{and} the estimate has the right sign, because "significant in the
+wrong direction" is not a success. The sign condition is dropped when the
+true value is zero, so a null effect yields the nominal type-I error rate
+\eqn{\alpha} rather than zero, which is what makes null calibration testable.
+\code{covered} says whether the \eqn{1 - \alpha} Wald interval contains the truth.
+Coverage is not power: it sits near \eqn{1 - \alpha} whatever the sample
+size, and is returned as a check on the simulator and the fit.
+}
+
+\section{Convergence}{
+
+
+A fit counts as converged when \code{ergm} reports no failure, every standard
+error is finite and positive, and every estimate is plausible, meaning
+finite and below 30 in absolute value (a collapsed sample can return
+coefficients of order \eqn{10^4}). Otherwise the result is still returned,
+flagged as not converged, with the reason in \code{"message"}.
+
+A fit that cannot be completed at all (an error inside \code{ergm}, no
+coefficients that match a term, or more than \code{timeout} seconds) returns a
+zero-row result flagged as not converged, never an error, so that callers
+such as \code{\link[=pow_empirical]{pow_empirical()}} can skip it and move on.
+}
+
+\section{Why MCMLE and not MPLE}{
+
 
 MPLE is deliberately \emph{not} used here despite being roughly a hundred times
 faster. Its point estimates are close to MCMLE's, but its standard errors for
@@ -44,11 +125,24 @@ dyad-dependent terms are far too small -- measured at roughly half the MCMLE
 value for \code{gwesp} -- which would inflate every power estimate that depends on
 them.
 }
+
+\section{The control object}{
+
+
+The \code{ergm} control object is a parameter so the fitting procedure can be
+swapped without touching the rest of the pipeline; it also forms part of the
+cache key in \code{\link[=pow_empirical]{pow_empirical()}}, so changing it invalidates cached fits rather
+than silently reusing them. It defaults to \code{\link[=pow_control]{pow_control()}}, which uses
+\code{parallel = 0} because the surrounding replicate loop already saturates the
+available cores (nested parallelism would only thrash) and caps the number of
+MCMLE iterations.
+}
+
 \examples{
 \donttest{
 prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
                        node('gender') ~ bernoulli(p = 0.5))
-spec  <- pow_spec(~ -2.2 * edges + 0.8 * nodematch('gender'), directed = FALSE)
+spec  <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
 nets  <- pow_sim_networks(prior, spec, n_networks = 5)
 pow_fit(nets, spec)
 }

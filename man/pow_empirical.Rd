@@ -17,19 +17,25 @@ pow_empirical(
 )
 }
 \arguments{
-\item{prior}{A \code{pow_net_prior} object.}
+\item{prior}{A \code{pow_net_prior} object. Its size, density and node-attribute
+distributions are all used; see "What the prior controls". Its directedness
+must match \code{spec}.}
 
-\item{spec}{A model specification.}
+\item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}. Its effect sizes are
+the true values the power is computed against.}
 
 \item{n_grid}{Integer vector of sample sizes (numbers of networks).}
 
-\item{E}{Replicates per sample size.}
+\item{E}{Replicates per sample size. Monte Carlo error in the power
+estimates falls with \eqn{\sqrt{E}}.}
 
-\item{alpha}{Significance level.}
+\item{alpha}{Significance level of the Wald tests, and one minus the nominal
+coverage.}
 
 \item{cache_dir}{Directory for the fit cache, or \code{NULL} to disable caching.}
 
-\item{control}{An \code{ergm} control object, passed to \code{pow_fit()}.}
+\item{control}{An \code{ergm} control object, passed to \code{pow_fit()}. The default,
+\code{\link[=pow_control]{pow_control()}}, runs \code{ergm} serially and caps its MCMLE iterations.}
 
 \item{seed}{Base seed. Each (sample size, replicate) task derives its own
 seed from this, so results are reproducible and independent of the order
@@ -38,14 +44,32 @@ tasks happen to complete in under parallel execution.}
 \item{verbose}{Print progress.}
 }
 \value{
-A data frame with one row per (sample size, term): \code{n}, \code{key},
-\code{truth}, \code{E_eff}, \code{rejects}, \code{power}, \code{coverage}, \code{mean_se}. Carries
-attribute \code{"fail_rate"}, the proportion of fits that did not converge.
+A data frame with one row per (sample size, fitted term), ordered by
+term then sample size:
+\describe{
+\item{\code{n}}{Sample size: the number of networks per replicate.}
+\item{\code{key}}{Term key (see \code{\link[=pow_terms]{pow_terms()}}): one per term in \code{spec}.}
+\item{\code{truth}}{True effect size from \code{spec}.}
+\item{\code{E_eff}}{Replicates that converged and so enter the averages.}
+\item{\code{rejects}}{Number of those replicates in which the term was
+detected, with the correct sign.}
+\item{\code{power}}{\code{rejects / E_eff}: estimated power. When \code{truth} is zero
+this is the type-I error rate instead.}
+\item{\code{coverage}}{Proportion of replicates whose \eqn{1-\alpha} Wald
+interval contains \code{truth}. Should sit near \eqn{1-\alpha}; it is a
+check on the simulator and fitter, not a measure of power.}
+\item{\code{mean_se}}{Mean estimated standard error of the coefficient.}
+}
+Carries attribute \code{"fail_rate"}, the proportion of all replicates whose fit
+did not converge.
 }
 \description{
-For each sample size in \code{n_grid}, simulates \code{E} independent samples of that
-many networks, fits the multilevel ERGM to each, and records how often the
-Wald test rejects \eqn{H_0: \theta = 0} with the correct sign.
+Monte Carlo estimate of statistical power, term by term, for a multilevel
+ERGM fitted to a sample of networks. For each sample size in \code{n_grid} it
+repeats \code{E} times: simulate a sample of that many networks from the
+specification, fit the model to it, and record whether each coefficient's
+Wald test detects its true effect. Power at that sample size is the
+proportion of replicates in which it does.
 }
 \details{
 Power is reported \strong{per term}: each coefficient has its own, and they can
@@ -53,11 +77,128 @@ differ widely within one model. Coverage is reported alongside it as a check
 on the simulator, not as a measure of power -- coverage sits near
 \eqn{1-\alpha} whatever the sample size.
 }
+\section{The algorithm}{
+
+
+Let \eqn{\theta^*} be the vector of true effect sizes in \code{spec}, \eqn{n} a
+sample size from \code{n_grid} (a number of \strong{networks}, not of nodes), and
+\eqn{r = 1, \dots, E} the replicate. Each (\eqn{n}, \eqn{r}) pair is an
+independent task that runs three steps.
+
+\strong{1. Simulate.} For each of the \eqn{n} networks draw a size \eqn{N_i}, a
+density \eqn{d_i} and nodal attributes from \code{prior}. The density fixes the
+network's number of edges, \eqn{m_i = \mathrm{round}(d_i D_i)}, with
+\eqn{D_i} the number of dyads. Network \eqn{i} is then drawn from the ERGM
+\emph{conditional on that edge count},
+
+\deqn{P(Y_i = y \mid |y| = m_i) \propto \exp\Big\{ \sum_k \theta^*_k\, s_k(y)
+  \Big\}, \qquad |y| = m_i,}
+
+where \eqn{s_k} are the statistics of the terms in \code{spec}. Sampling is by MCMC
+over graphs with exactly \eqn{m_i} edges (\code{\link[ergm:simulate_formula]{ergm::simulate_formula()}} with
+\code{constraints = ~edges}). Because density cannot move, the density prior is
+respected network by network, and the edge-count degeneracy that makes
+unconstrained ERGM sampling fragile cannot occur. A draw whose edges
+nevertheless pack into a dense core surrounded by isolates carries no
+information about the parameters that produced it and is redrawn (up to five
+times). A network that is still degenerate after that is kept, and the sample
+is fitted anyway; \code{\link[=pow_sim_networks]{pow_sim_networks()}} warns about this when called directly,
+but inside \code{pow_empirical()} the warning is suppressed.
+
+\strong{2. Fit.} The pooled model is fitted to the whole sample by maximum
+likelihood through \code{\link[ergm.multi:Networks]{ergm.multi::Networks()}} and \code{ergm.multi::N()}, again
+conditional on each network's edge count (\code{constraints = ~edges}), giving
+estimates \eqn{\hat\theta_k} and a variance matrix \eqn{\hat V}. The standard
+error of coefficient \eqn{k} is
+\eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}. Fitting conditionally is
+what makes the fit consistent with the simulation; see \code{\link[=pow_fit]{pow_fit()}}, which
+also explains why MCMLE and not MPLE.
+
+\strong{3. Test.} With \eqn{z_{1-\alpha/2}} the standard normal quantile, three
+indicators are computed for each coefficient:
+
+\deqn{\mathrm{reject}_k = \mathbf{1}\big\{ |\hat\theta_k / \widehat{\mathrm{se}}_k| >
+  z_{1-\alpha/2} \big\} \cdot
+  \mathbf{1}\big\{ \mathrm{sign}(\hat\theta_k) = \mathrm{sign}(\theta^*_k)
+  \ \text{or}\ \theta^*_k = 0 \big\}}
+
+\deqn{\mathrm{covered}_k = \mathbf{1}\big\{ |\hat\theta_k - \theta^*_k| \le
+  z_{1-\alpha/2}\, \widehat{\mathrm{se}}_k \big\}}
+
+\code{reject} is the power indicator: the Wald test of
+\eqn{H_0: \theta_k = 0} rejects \emph{and} the estimate has the correct sign. A
+coefficient that is "significant in the wrong direction" is not a success.
+The sign condition is waived when the true value is zero, so a null effect
+yields the nominal type-I error rate \eqn{\alpha} instead of zero.
+\code{covered} is whether the \eqn{1-\alpha} Wald interval contains the true value.
+}
+
+\section{Aggregation}{
+
+
+Let \eqn{C_n} be the set of replicates at sample size \eqn{n} whose fit
+converged, and \eqn{E_{\mathrm{eff}} = |C_n|}. For each term \eqn{k}:
+
+\deqn{\mathrm{power}_k(n) = \frac{1}{E_{\mathrm{eff}}} \sum_{r \in C_n}
+  \mathrm{reject}_{k,r}, \qquad
+  \mathrm{coverage}_k(n) = \frac{1}{E_{\mathrm{eff}}} \sum_{r \in C_n}
+  \mathrm{covered}_{k,r},}
+
+and \code{mean_se} is the average of \eqn{\widehat{\mathrm{se}}_k} over \eqn{C_n}.
+\code{rejects} is the unnormalised count \eqn{\sum_r \mathrm{reject}_{k,r}}.
+
+These are Monte Carlo estimates, so they carry sampling error. For a power of
+\eqn{p} the standard error is approximately
+\eqn{\sqrt{p(1-p)/E_{\mathrm{eff}}}}: with \code{E = 30} and a true power of 0.8
+that is about 0.07, so differences of a few percentage points between sample
+sizes are noise. Raise \code{E} to tighten them. The same applies to coverage,
+which should be read against \eqn{1-\alpha} with that error in mind.
+}
+
+\section{What a failed fit means}{
+
+
+A replicate counts as converged when \code{\link[=pow_fit]{pow_fit()}} says so: \code{ergm} reports no
+failure, every standard error is finite and positive, and the estimates are
+plausible. A replicate also counts as failed if simulation or fitting raises
+an error, if the fit exceeds \code{pow_fit()}'s time limit, or if the simulated
+sample is still degenerate after redrawing, in which case it is not fitted at
+all, because a collapsed sample says nothing about the parameters and is
+expensive to fit. Failed replicates are \strong{dropped from the
+denominator} rather than counted as non-rejections, so the reported power is
+power \emph{conditional on the model fitting}. When many fits fail, that
+conditioning can flatter the estimate, which is why the failure proportion is
+returned as the \code{"fail_rate"} attribute and should always be inspected. If no
+fit converges at all the function stops with the first failure message.
+}
+
+\section{Reproducibility, caching and parallelism}{
+
+
+Each task sets its own seed, \code{seed * 1000003 + n * 1009 + r}, so results do
+not depend on the order tasks complete in. Tasks run in parallel on
+\code{getOption("ergmpow.cores", 5)} cores (capped at the number available, and
+at two under \verb{R CMD check}); on Windows they run sequentially. When
+\code{cache_dir} is not \code{NULL}, every task's result is stored under a key made of
+the prior, the specification, \eqn{n}, \eqn{r}, \code{seed}, \code{control} and
+\code{alpha}, so an interrupted run resumes where it stopped and a repeated call
+is free. Changing any of those inputs invalidates the entry.
+}
+
+\section{What the prior controls}{
+
+
+All of it is used. The prior supplies the distribution of network sizes, of
+densities and of nodal attributes. Density enters by fixing each network's
+edge count, as described in step 1, so the specification contains no \code{edges}
+effect size and none can be given: see \code{\link[=pow_terms]{pow_terms()}}.
+}
+
 \examples{
 \donttest{
 prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
                        node('gender') ~ bernoulli(p = 0.5))
-spec  <- pow_spec(~ -2.2 * edges + 0.8 * nodematch('gender'), directed = FALSE)
+spec  <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
 pow_empirical(prior, spec, n_grid = c(5, 10), E = 5, cache_dir = NULL)
 }
 }

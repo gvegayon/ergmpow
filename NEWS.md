@@ -8,16 +8,33 @@
   for a preset, resuming from the fit cache if interrupted.
 * `pow_control()` supplies the default `ergm` control, with `MCMLE.maxit` capped
   at 10 and `parallel = 0`.
-* `pow_calibrate_edges()` brings the realised density of simulated networks back
-  onto the density prior, which the other model terms otherwise pull it away from.
+* `pow_fit()` has a best-effort `timeout` (default 120 s) and treats fits with
+  implausible coefficients (`|estimate| >= 30`) as not converged. `pow_empirical()`
+  does not fit samples that are still degenerate after redrawing.
+* `pow_training_design()` draws terms from one clustering family per
+  configuration (`gwesp`/`gwdsp` or `kstar2`/`kstar3`), and the star and
+  `gwesp`/`gwdsp` effect-size ranges are narrowed, because positive values and
+  mixed families make fits slow and unreliable even with the edge count fixed.
 * `pow_spec()` constructs a model specification from a one-sided formula, e.g.
   `~ 2 * mutual + 1 * nodematch('gender')`. Public entry point for code that
   calls `pow_sim_networks()`, `pow_fit()` or `pow_empirical()` directly.
-* `pow_sim_networks()` simulates a sample of networks from a prior and a set of
-  effect sizes, giving each network its own edges coefficient shifted by centred
-  log size (the Krivitsky size-adjustment generative model).
-* `pow_fit()` fits one multilevel ERGM through `ergm.multi` and returns tidied
-  coefficients with Wald tests against the true values.
+* **Models condition on density.** `pow_sim_networks()` draws a density for each
+  network from the prior, which fixes its number of edges, and simulates an ERGM
+  conditional on that edge count (`constraints = ~edges`). The density prior is
+  therefore respected exactly, and edge-count degeneracy cannot occur.
+  `pow_fit()` fits the matching conditional model through `ergm.multi` and
+  returns tidied coefficients with Wald tests against the true values.
+* `edges` and the size-adjusted `edges_logn` are not model terms and cannot be
+  given an effect size: under the edge-count constraint they are not
+  identifiable. `pow_spec()` explains this when asked for one. The term
+  dictionary has six slots and version `"2"`.
+* The formulas in `pow_net_prior()` can now use arithmetic and `c()`, so
+  `normal(-1, 2)`, `uniform(1/10, 1/5)` and `categorical(c(0.5, 0.3, 0.2))` work.
+  Previously every one of them failed with "could not find function", which made
+  `categorical()` unusable.
+* `pow_sim_networks()` and `pow_empirical()` stop with an actionable error when
+  the prior and the specification disagree on `directed`, instead of failing
+  every fit inside `ergm`.
 * `pow_empirical()` estimates empirical power per term over a grid of sample
   sizes, in parallel and backed by a file cache so interrupted runs resume.
 * `pow_training_design()` and `pow_preset()` sample the training space.

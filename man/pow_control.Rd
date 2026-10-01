@@ -19,11 +19,10 @@ An \code{ergm} control object.
 nested parallelism would only thrash.
 }
 \details{
-\code{MCMLE.maxit} is cut to 10 from the default 60. On a badly-conditioned
-specification MCMLE does not reliably improve with more iterations: on one
-five-network sample, 5 iterations converged in 3.9 seconds with sensible
-estimates, while 20 iterations spent 114 seconds and failed. Capping it
-bounds the cost of the fits that were never going to succeed.
+\code{MCMLE.maxit} is cut to 10 from the default 60. When MCMLE has not converged
+after a handful of iterations it rarely does with more, so the cap bounds the
+cost of the fits that were never going to succeed. Fits that do converge
+typically need only a few iterations.
 }
 \examples{
 str(pow_control(), max.level = 0)

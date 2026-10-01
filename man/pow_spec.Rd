@@ -9,13 +9,18 @@ pow_spec(formula, directed = FALSE)
 \arguments{
 \item{formula}{A one-sided formula giving effect sizes as
 \code{coefficient * term}, separated by \code{+}. A bare term (no coefficient) is
-given an effect size of 1. See \code{\link[=pow_terms]{pow_terms()}} for the supported terms.}
+given an effect size of 1. See \code{\link[=pow_terms]{pow_terms()}} for the supported terms.
+\code{edges} is not one of them: density is set by the prior, not by the
+specification.}
 
 \item{directed}{Logical. Must match the directedness of the networks the
-specification will be used with.}
+specification will be used with; \code{\link[=pow_sim_networks]{pow_sim_networks()}} and \code{\link[=pow_empirical]{pow_empirical()}}
+stop if the prior and the specification disagree.}
 }
 \value{
-An object of class \code{pow_spec}.
+An object of class \code{pow_spec}: a list with \code{theta} (a named numeric
+vector of effect sizes, named by term key), \code{directed} and \code{attr} (the
+name of the nodal attribute, or \code{NULL}).
 }
 \description{
 Builds a \code{pow_spec} object from a one-sided formula of effect sizes, e.g.
@@ -23,7 +28,40 @@ Builds a \code{pow_spec} object from a one-sided formula of effect sizes, e.g.
 code that calls \code{\link[=pow_sim_networks]{pow_sim_networks()}}, \code{\link[=pow_fit]{pow_fit()}} or \code{\link[=pow_empirical]{pow_empirical()}}
 directly, rather than through \code{pow_calc()}.
 }
+\section{What a specification means}{
+
+
+Each \code{coefficient * term} pair says: the networks to be generated have
+effect size \eqn{\theta_k} = \code{coefficient} on the statistic \eqn{s_k} of that
+term, so that, given the number of edges,
+
+\deqn{P(Y = y) \propto \exp\Big\{\sum_k \theta_k\, s_k(y)\Big\}.}
+
+These are the \emph{true} values: \code{\link[=pow_sim_networks]{pow_sim_networks()}} generates data from them
+and \code{\link[=pow_empirical]{pow_empirical()}} asks how often a sample of a given size detects each
+one. See \code{\link[=pow_terms]{pow_terms()}} for each statistic and how to read its coefficient.
+}
+
+\section{Rules for the formula}{
+
+\itemize{
+\item Each addend is \code{coefficient * term} or \code{term * coefficient}. A bare term
+has coefficient 1. Coefficients can be negative or fractional.
+\item Terms are joined with \code{+}. Subtraction is rejected, because it is
+ambiguous next to negative coefficients; write \code{+ -1 * term}.
+\item A term may appear only once.
+\item \code{nodematch('name')} names the nodal attribute, and one attribute is
+supported per specification. \code{kstar(2)} and \code{kstar(3)} are the two stars
+available. \code{gwesp} and \code{gwdsp} take no decay (it is fixed at 0.5), and a
+different value is an error rather than being ignored.
+\item Terms must be valid for the chosen directedness: \code{mutual} needs
+\code{directed = TRUE}, \code{kstar} needs \code{directed = FALSE}.
+\item \code{edges} is rejected with an explanation: density is set by the prior, not
+by the specification.
+}
+}
+
 \examples{
-pow_spec(~ -2.2 * edges + 0.8 * nodematch('gender'), directed = FALSE)
+pow_spec(~ 0.8 * nodematch('gender') + 0.3 * gwesp, directed = FALSE)
 pow_spec(~ 2 * mutual + 1 * nodematch('gender'), directed = TRUE)
 }

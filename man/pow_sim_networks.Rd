@@ -14,9 +14,11 @@ pow_sim_networks(
 )
 }
 \arguments{
-\item{prior}{A \code{pow_net_prior} object, from \code{\link[=pow_net_prior]{pow_net_prior()}}.}
+\item{prior}{A \code{pow_net_prior} object, from \code{\link[=pow_net_prior]{pow_net_prior()}}. Its size,
+density and nodal-attribute distributions are all used, and its
+directedness must match \code{spec}.}
 
-\item{spec}{A model specification. Must include an \code{edges} effect size.}
+\item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}.}
 
 \item{n_networks}{Number of networks to simulate.}
 
@@ -30,38 +32,63 @@ sizes fixed across replicates.}
 accepted with a warning.}
 }
 \value{
-A list of \code{network} objects, with attributes \code{"density"} (realised
-densities), \code{"sizes"}, and \code{"degenerate"} (logical, whether each network
-was still degenerate when accepted).
+A list of \code{network} objects, with attributes \code{"density"} (the density
+of each network, which matches its draw from the prior up to rounding),
+\code{"sizes"}, and \code{"degenerate"} (logical, whether each network was still
+degenerate when accepted).
 }
 \description{
-Draws \code{n_networks} network sizes and nodal attributes from \code{prior}, then
-simulates an ERGM from the specification's effect sizes. Each network gets
-its own edges coefficient, shifted by centred log size so that density
-changes with size exactly as the Krivitsky size adjustment describes.
+Draws, for each network, a size, a density and nodal attributes from \code{prior},
+and then simulates an ERGM \emph{conditional on the number of edges} that density
+implies.
 }
-\section{Why simulation is unconstrained}{
+\section{Conditioning on density}{
 
 
-An earlier version simulated conditional on the edge count, with each
-network's density read off \code{plogis(theta_edges)}. That is inconsistent with
-fitting unconditionally, and it biases everything: the density implied by
-\code{theta_edges} alone ignores what the other terms contribute to the linear
-predictor. Measured on \code{theta_edges = -2.2} with
-\code{nodematch = 0.9} at a 50/50 binary attribute, the edges coefficient alone
-implies a density of 0.100 while the full model implies 0.157; fitting the
-resulting networks returned \code{edges = -2.60} and \code{nodematch = 0.70} against
-truths of -2.2 and 0.9, with confidence intervals missing both.
+Network \eqn{i} has \eqn{N_i} nodes and \eqn{m_i = \mathrm{round}(d_i D_i)}
+edges, where \eqn{d_i} is its density draw and \eqn{D_i} its number of
+dyads (\eqn{N_i(N_i-1)/2}, or \eqn{N_i(N_i-1)} if directed). It is then drawn
+from
 
-Under an edge-count constraint \code{theta_edges} is not part of the
-data-generating process at all, so it has no true value to recover and
-\code{edges_logn} would have a true effect of exactly zero. Simulating
-unconstrained makes every coefficient in the dictionary a genuine parameter
-that the fit recovers without bias.
+\deqn{P(Y_i = y \mid |y| = m_i) \propto
+  \exp\Big\{ \sum_k \theta_k\, s_k(y) \Big\}, \qquad |y| = m_i,}
 
-The density prior is therefore a prior on \code{theta_edges}, via
-\code{theta_edges = qlogis(d)}. The density actually realised also reflects the
-other terms and is returned as the \code{"density"} attribute for diagnosis.
+by MCMC over graphs with exactly \eqn{m_i} edges (\code{constraints = ~edges}).
+Consequences:
+\itemize{
+\item The density prior is respected exactly, network by network, up to rounding
+to a whole number of edges.
+\item The edges statistic is constant, so neither \code{edges} nor a size adjustment is
+a parameter. Effect sizes are those of the \emph{remaining} terms, interpreted
+given the density.
+\item Density-driven degeneracy cannot occur, because density cannot move.
+}
+
+The model must be \strong{fitted conditionally as well} (see \code{\link[=pow_fit]{pow_fit()}}). Fitting
+unconditionally to conditionally simulated networks estimates a different
+model and biases the remaining coefficients.
+}
+
+\section{Procedure}{
+
+
+For each network \eqn{i = 1, \dots, n}:
+\enumerate{
+\item Take its size \eqn{N_i} from \code{sizes}, or draw it from the prior.
+\item Draw its density \eqn{d_i} from the prior and compute
+\eqn{m_i = \mathrm{round}(d_i D_i)}, kept between 1 and \eqn{D_i - 1}.
+\item Draw nodal attributes from the prior, and a starting graph with exactly
+\eqn{m_i} edges placed uniformly at random.
+\item Run the MCMC, which swaps ties between dyads and so never changes the edge
+count, for \code{burnin} steps and keep the final graph.
+\item Reject the graph if it is degenerate and go back to step 3 (new attributes,
+new starting graph), up to \code{max_tries} times. A graph is degenerate when it
+has fewer than five nodes, no ties, or ties touching under a tenth of its
+nodes, that is, a dense core surrounded by isolates.
+}
+
+Networks are independent of one another. The function uses R's random
+number generator throughout, so \code{set.seed()} makes a sample reproducible.
 }
 
 \examples{
@@ -71,13 +98,8 @@ prior <- pow_net_prior(
   density        ~ uniform(0.08, 0.15),
   node('gender') ~ bernoulli(p = 0.5)
 )
-spec <- pow_spec(~ -2.2 * edges + 0.8 * nodematch('gender'), directed = FALSE)
+spec <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
 nets <- pow_sim_networks(prior, spec, n_networks = 3)
 vapply(nets, network::network.size, numeric(1))
 }
-}
-\references{
-Krivitsky PN, Handcock MS, Morris M (2011). "Adjusting for Network Size and
-Composition Effects in Exponential-Family Random Graph Models." \emph{Statistical
-Methodology}, 8(4), 319-339. \doi{10.1016/j.stamet.2011.01.005}
 }

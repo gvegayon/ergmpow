@@ -8,10 +8,10 @@
 #
 #   Rscript data-raw/01-generate-training-data.R [preset] [cores]
 #
-# Budgets, measured on 5 cores:
-#   smoke   6 configs x 15 reps x {5,10,20,40}           ~15 min
-#   small  30 configs x 30 reps x {5,10,15,20,30,50}     ~4.3 h
-#   full  150 configs x 60 reps x {5..100, 12 points}    ~32 h
+# Budgets (see ?pow_preset for how they were estimated), on 5 cores:
+#   smoke   6 configs x 15 reps x {5,10,20,40}           ~6 min
+#   small  30 configs x 30 reps x {5,10,15,20,30,50}     ~1.6 h
+#   full  150 configs x 60 reps x {5..100, 12 points}    ~50 h
 
 suppressMessages(devtools::load_all(quiet = TRUE))
 
@@ -67,7 +67,6 @@ for (cf in design) {
     size_max    = cf$prior$size$args$max,
     density_min = cf$prior$density$args$min,
     density_max = cf$prior$density$args$max,
-    theta_edges = cf$spec$theta[["edges"]],
     terms       = paste(sort(names(cf$spec$theta)), collapse = "+"),
     fail_rate   = attr(res, "fail_rate"),
     secs        = elapsed,
@@ -125,6 +124,5 @@ message(sprintf("Overall convergence-failure rate: %.1f%%",
                 100 * mean(meta_tbl$fail_rate)))
 
 # A quick look at whether power behaves: it must rise with sample size.
-message("\nPower by sample size (mean over configs, excluding the edges baseline):")
-sub <- power_tbl[power_tbl$key != "edges", ]
-print(round(tapply(sub$power, sub$n, mean), 3))
+message("\nPower by sample size (mean over configs and terms):")
+print(round(tapply(power_tbl$power, power_tbl$n, mean), 3))
