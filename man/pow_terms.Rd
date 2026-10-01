@@ -12,8 +12,7 @@ directedness are returned.}
 }
 \value{
 A data frame with one row per term slot, with columns \code{key},
-\code{ergm_term}, \code{directed}, \code{network_level}, \code{needs_attr}, \code{theta_lo} and
-\code{theta_hi}. The \verb{theta_*} columns give the range over which effect sizes
+\code{ergm_term}, \code{directed}, \code{needs_attr}, \code{theta_lo} and \code{theta_hi}. The \verb{theta_*} columns give the range over which effect sizes
 are sampled when building training data.
 }
 \description{
@@ -22,16 +21,15 @@ handed to \code{pow_calc()} is encoded against these slots, with absent terms
 padded with zeros.
 }
 \details{
-Two entries deserve comment.
-
-\code{edges_logn} is the network-size adjustment of Krivitsky, Handcock and Morris
-(2011). It is fitted through the \verb{lm=} side of \code{ergm.multi::N()} as
-\code{I(log(n) - mean(log(n)))}. The \strong{mean-centred} form is used deliberately:
-uncentred, the \code{edges} main effect and the size slope correlate at about
--0.99 and neither is separately identified, so the power estimate for \code{edges}
-would be meaningless. Centring also gives \code{edges} the interpretation
-"log-odds of a tie at the average-size network", which is what makes the
-coefficient comparable across priors with different size distributions.
+There is no \code{edges} term, and no size adjustment. Density is not a parameter
+of the model: each network's density is drawn from the density prior in
+\code{\link[=pow_net_prior]{pow_net_prior()}}, which fixes its number of edges, and networks are
+simulated and fitted \emph{conditional} on that edge count. The edges statistic
+is then constant, so an \code{edges} coefficient (or the size-adjusted
+\code{edges_logn} of Krivitsky, Handcock and Morris, 2011) is not identifiable and
+cannot be given an effect size. What remains are the effects that act on how
+ties are arranged \emph{given} the density, which are usually the ones a power
+calculation is about.
 
 \code{gwesp} and \code{gwdsp} are fixed at \code{decay = 0.5} in this version rather than
 being treated as free curved parameters. This keeps each slot down to a

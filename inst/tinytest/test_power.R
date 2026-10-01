@@ -25,8 +25,10 @@ expect_equal(attr(d, "n_grid"), pow_preset("smoke")$n_grid)
 for (cf in d) {
   expect_inherits(cf$prior, "pow_net_prior")
   expect_inherits(cf$spec, "pow_spec")
-  # edges is always present: it is the baseline every other term is relative to.
-  expect_true("edges" %in% names(cf$spec$theta))
+  # Density is set by the prior, so a specification never carries edges terms,
+  # and every one has something to estimate.
+  expect_false(any(c("edges", "edges_logn") %in% names(cf$spec$theta)))
+  expect_true(length(cf$spec$theta) >= 1L)
   expect_equal(cf$prior$directed, cf$spec$directed)
 }
 
@@ -43,7 +45,7 @@ prior <- pow_net_prior(
   density        ~ uniform(0.10, 0.14),
   node('gender') ~ bernoulli(p = 0.5)
 )
-spec <- pow_spec(~ -2.1 * edges + 1.0 * nodematch('gender'), directed = FALSE)
+spec <- pow_spec(~ 1.0 * nodematch('gender'), directed = FALSE)
 
 cdir <- file.path(tempdir(), paste0("ergmpow-it-", as.integer(runif(1, 1e6, 1e7))))
 on.exit(unlink(cdir, recursive = TRUE), add = TRUE)
@@ -81,7 +83,7 @@ expect_equal(r$rejects, r3$rejects)
 # true effect of zero must be rejected at (approximately) the nominal alpha,
 # neither much more nor much less.
 
-null_spec <- pow_spec(~ -2.1 * edges + 0 * nodematch('gender'), directed = FALSE)
+null_spec <- pow_spec(~ 0 * nodematch('gender'), directed = FALSE)
 rn <- pow_empirical(prior, null_spec, n_grid = 15, E = 120, cache_dir = NULL)
 nm_n <- rn[rn$key == "nodematch", ]
 ci <- binom.test(nm_n$rejects, nm_n$E_eff, 0.05)$conf.int
@@ -89,7 +91,7 @@ expect_true(ci[1] <= 0.05 && ci[2] >= 0.05)
 
 # ---- power rises with sample size -----------------------------------------------
 
-weak <- pow_spec(~ -2.1 * edges + 0.45 * nodematch('gender'), directed = FALSE)
+weak <- pow_spec(~ 0.45 * nodematch('gender'), directed = FALSE)
 rw <- pow_empirical(prior, weak, n_grid = c(3, 25), E = 40, cache_dir = NULL)
 pw <- rw[rw$key == "nodematch", ]
 expect_true(pw$power[pw$n == 25] > pw$power[pw$n == 3])

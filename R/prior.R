@@ -115,11 +115,13 @@ pow_dist_env <- function() {
 #' information as a set of formulas: one for the number of nodes, one for the
 #' density, and optionally one per nodal attribute.
 #'
-#' The density prior matters more than it might appear. Density is strongly
-#' collinear with most ERGM terms, so `pow_sim_networks()` simulates
-#' *conditional* on the edge count. Besides making effect sizes interpretable
-#' independently of density, this removes edge-count degeneracy entirely, which
-#' is the usual failure mode when sampling ERGM parameters over a wide range.
+#' The density prior is not a nuisance. Each network gets a density drawn from
+#' it, which fixes the network's number of edges, and networks are simulated and
+#' fitted *conditional* on that edge count. This respects the density prior
+#' exactly, avoids the edge-count degeneracy that makes unconstrained ERGM
+#' sampling fragile, and means effect sizes are interpreted given the density.
+#' The flip side is that `edges` is not a parameter of the model and cannot be
+#' given an effect size in [pow_spec()].
 #'
 #' @param ... Two-sided formulas. The left-hand side must be `size`, `density`,
 #'   or `node('name')`; the right-hand side a distribution from

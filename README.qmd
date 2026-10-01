@@ -101,7 +101,7 @@ flowchart TB
 
 The training process of the described ML architecture can be computationally burdensome. While what we describe here consists of the ideal training process, the initial implementation holds a subset of the full training process. Particularly, we only explore a subset of the parameter space. The ultimate benefit of this procedure is that we only need to simulate and train the ML algorithm once; subsequent power calculations can be performed in a fraction of a second. The training process consists of the following steps:
 
-1. **Parameter Sampling**. We sample a large number of model parameters that pertain to $K$ sufficient statistics, *e.g.*, `edges`, `mutual`, `gwesp`, `gwdsp`, `nodefactor`, `nodematch`, and `absdiff`; denote this set as $\Theta \in \mathbb{R}^K$. The parameters are sampled from a uniform distribution over a wide range of values to ensure that the model is trained on a diverse set of networks. Furthermore, we can create combinations of parameters masking some terms to ensure that the model is trained on a wide range of scenarios. For instance:
+1. **Parameter Sampling**. We sample a large number of model parameters that pertain to $K$ sufficient statistics, *e.g.*, `mutual`, `gwesp`, `gwdsp`, `nodefactor`, `nodematch`, and `absdiff`; denote this set as $\Theta \in \mathbb{R}^K$. The parameters are sampled from a uniform distribution over a wide range of values to ensure that the model is trained on a diverse set of networks. Furthermore, we can create combinations of parameters masking some terms to ensure that the model is trained on a wide range of scenarios. For instance:
     
 ```math
 \Theta \equiv \left[\begin{array}{lccccc}

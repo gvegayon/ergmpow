@@ -106,38 +106,34 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' \eqn{r = 1, \dots, E} the replicate. Each (\eqn{n}, \eqn{r}) pair is an
 #' independent task that runs three steps.
 #'
-#' **1. Simulate.** Draw network sizes \eqn{N_1, \dots, N_n} and nodal
-#' attributes from `prior`. Network \eqn{i} is then drawn from the ERGM
+#' **1. Simulate.** For each of the \eqn{n} networks draw a size \eqn{N_i}, a
+#' density \eqn{d_i} and nodal attributes from `prior`. The density fixes the
+#' network's number of edges, \eqn{m_i = \mathrm{round}(d_i D_i)}, with
+#' \eqn{D_i} the number of dyads. Network \eqn{i} is then drawn from the ERGM
+#' *conditional on that edge count*,
 #'
-#' \deqn{P(Y_i = y) \propto \exp\Big\{ \sum_k \theta_{ik}\, s_k(y) \Big\},}
+#' \deqn{P(Y_i = y \mid |y| = m_i) \propto \exp\Big\{ \sum_k \theta^*_k\, s_k(y)
+#'   \Big\}, \qquad |y| = m_i,}
 #'
-#' where \eqn{s_k} are the statistics of the terms in `spec` and
-#' \eqn{\theta_{ik} = \theta^*_k} for every term except edges. The edges
-#' coefficient is shifted by centred log size, following the size adjustment of
-#' Krivitsky, Handcock and Morris (2011):
-#'
-#' \deqn{\theta_{i}^{\mathrm{edges}} = \theta^*_{\mathrm{edges}} +
-#'   \theta^*_{\mathrm{logn}} \big(\log N_i - \overline{\log N}\big).}
-#'
-#' With no `edges_logn` term in `spec` the shift is zero and every network
-#' shares the same edges coefficient; \eqn{\theta^*_{\mathrm{edges}}} is the
-#' value at the average-size network. Sampling is by MCMC
-#' ([ergm::simulate_formula()]) and is **unconstrained**, so the density you get
-#' reflects every term in the model, not the edges coefficient alone. A draw
-#' that collapses to a near-empty, near-complete or core-and-isolates graph
-#' carries no information about the parameters that produced it and is redrawn
-#' (up to five times). A network that is still degenerate after that is kept,
-#' and the sample is fitted anyway; [pow_sim_networks()] warns about this when
-#' called directly, but inside `pow_empirical()` the warning is suppressed.
+#' where \eqn{s_k} are the statistics of the terms in `spec`. Sampling is by MCMC
+#' over graphs with exactly \eqn{m_i} edges ([ergm::simulate_formula()] with
+#' `constraints = ~edges`). Because density cannot move, the density prior is
+#' respected network by network, and the edge-count degeneracy that makes
+#' unconstrained ERGM sampling fragile cannot occur. A draw whose edges
+#' nevertheless pack into a dense core surrounded by isolates carries no
+#' information about the parameters that produced it and is redrawn (up to five
+#' times). A network that is still degenerate after that is kept, and the sample
+#' is fitted anyway; [pow_sim_networks()] warns about this when called directly,
+#' but inside `pow_empirical()` the warning is suppressed.
 #'
 #' **2. Fit.** The pooled model is fitted to the whole sample by maximum
-#' likelihood through [ergm.multi::Networks()] and `ergm.multi::N()`, giving
+#' likelihood through [ergm.multi::Networks()] and `ergm.multi::N()`, again
+#' conditional on each network's edge count (`constraints = ~edges`), giving
 #' estimates \eqn{\hat\theta_k} and a variance matrix \eqn{\hat V}. The standard
 #' error of coefficient \eqn{k} is
-#' \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}. The fitted model always
-#' contains an edges term, even when `spec` does not name one, as a nuisance
-#' parameter for which no power is meant to be read off. See [pow_fit()] for why
-#' MCMLE and not MPLE.
+#' \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}. Fitting conditionally is
+#' what makes the fit consistent with the simulation; see [pow_fit()], which
+#' also explains why MCMLE and not MPLE.
 #'
 #' **3. Test.** With \eqn{z_{1-\alpha/2}} the standard normal quantile, three
 #' indicators are computed for each coefficient:
@@ -201,19 +197,14 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #'
 #' @section What the prior controls:
 #'
-#' The prior supplies the distribution of network sizes and of nodal attributes.
-#' Its density component is **not** consulted here: the baseline density comes
-#' from the `edges` (and `edges_logn`) effect size in `spec` together with the
-#' other terms, as described in step 1. Choose `edges` accordingly if you want a
-#' particular density.
+#' All of it is used. The prior supplies the distribution of network sizes, of
+#' densities and of nodal attributes. Density enters by fixing each network's
+#' edge count, as described in step 1, so the specification contains no `edges`
+#' effect size and none can be given: see [pow_terms()].
 #'
-#' @references
-#' Krivitsky PN, Handcock MS, Morris M (2011). "Adjusting for Network Size and
-#' Composition Effects in Exponential-Family Random Graph Models." *Statistical
-#' Methodology* 8(4), 319-339.
-#'
-#' @param prior A `pow_net_prior` object. Its size and node-attribute
-#'   distributions are used; see "What the prior controls".
+#' @param prior A `pow_net_prior` object. Its size, density and node-attribute
+#'   distributions are all used; see "What the prior controls". Its directedness
+#'   must match `spec`.
 #' @param spec A model specification, from [pow_spec()]. Its effect sizes are
 #'   the true values the power is computed against.
 #' @param n_grid Integer vector of sample sizes (numbers of networks).
@@ -232,8 +223,7 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #'   term then sample size:
 #'   \describe{
 #'     \item{`n`}{Sample size: the number of networks per replicate.}
-#'     \item{`key`}{Term key (see [pow_terms()]). Includes `edges`, and
-#'       `edges_logn` when it is in `spec`.}
+#'     \item{`key`}{Term key (see [pow_terms()]): one per term in `spec`.}
 #'     \item{`truth`}{True effect size from `spec`.}
 #'     \item{`E_eff`}{Replicates that converged and so enter the averages.}
 #'     \item{`rejects`}{Number of those replicates in which the term was
@@ -252,7 +242,7 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' \donttest{
 #' prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
 #'                        node('gender') ~ bernoulli(p = 0.5))
-#' spec  <- pow_spec(~ -2.2 * edges + 0.8 * nodematch('gender'), directed = FALSE)
+#' spec  <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
 #' pow_empirical(prior, spec, n_grid = c(5, 10), E = 5, cache_dir = NULL)
 #' }
 #' @export
@@ -262,6 +252,7 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
                           seed = 1L, verbose = FALSE) {
 
   stopifnot(inherits(prior, "pow_net_prior"), inherits(spec, "pow_spec"))
+  pow_check_directed(prior, spec)
   n_grid <- sort(unique(as.integer(n_grid)))
 
   tasks <- expand.grid(n = n_grid, rep = seq_len(E))
@@ -363,12 +354,12 @@ pow_preset <- function(preset = c("smoke", "small", "full")) {
 #' dictionary terms, which is what teaches the network to handle specifications
 #' it has not seen rather than memorising a fixed model.
 #'
-#' `theta_edges` is not sampled from the dictionary's range: it is derived from
-#' a density draw as `qlogis(d)`, which is how the density prior enters the
-#' generative model. Effect sizes for the remaining terms are drawn uniformly
-#' over the ranges in [pow_terms()]; those ranges straddle zero, so the training
-#' data covers the low-power region where the answer is "no achievable sample
-#' size" as well as the saturated region.
+#' Each configuration has its own size prior and density prior, which is how the
+#' training data covers networks of different sizes and densities even though
+#' density is not a model parameter. Effect sizes are drawn uniformly over the
+#' ranges in [pow_terms()]; those ranges straddle zero, so the training data
+#' covers the low-power region where the answer is "no achievable sample size"
+#' as well as the saturated region.
 #'
 #' @param preset One of `"smoke"`, `"small"`, `"full"`, or a list in the shape
 #'   returned by [pow_preset()].
@@ -387,8 +378,6 @@ pow_training_design <- function(preset = "smoke", seed = 1L) {
   cfg <- if (is.list(preset)) preset else pow_preset(preset)
   set.seed(seed)
 
-  optional <- setdiff(POW_TERMS_DF$key, c("edges", "edges_logn"))
-
   designs <- lapply(seq_len(cfg$n_configs), function(i) {
 
     directed <- sample(c(FALSE, TRUE), 1L, prob = c(0.6, 0.4))
@@ -398,23 +387,14 @@ pow_training_design <- function(preset = "smoke", seed = 1L) {
     lo <- sample(15:40, 1L)
     hi <- lo + sample(10:60, 1L)
 
-    # Density prior -> baseline edges coefficient. theta_edges is derived
-    # rather than sampled: this is how the density prior enters the generative
-    # model, since plogis(theta_edges) is the tie probability at the
-    # average-size network before the other terms act on it.
+    # Density prior: a lower bound and a width, as for size.
     d_lo <- runif(1L, 0.04, 0.12)
     d_hi <- d_lo + runif(1L, 0.02, 0.12)
-    theta <- c(edges = stats::qlogis((d_lo + d_hi) / 2))
 
-    if (runif(1L) < 0.6) {
-      rg <- POW_TERMS_DF[POW_TERMS_DF$key == "edges_logn", ]
-      theta[["edges_logn"]] <- runif(1L, rg$theta_lo, rg$theta_hi)
-    }
-
-    pool <- intersect(optional, pow_valid_keys(directed))
+    pool <- pow_valid_keys(directed)
     k <- sample.int(min(3L, length(pool)), 1L)
-    chosen <- sample(pool, k)
-    for (key in chosen) {
+    theta <- numeric(0)
+    for (key in sample(pool, k)) {
       rg <- POW_TERMS_DF[POW_TERMS_DF$key == key, ]
       theta[[key]] <- runif(1L, rg$theta_lo, rg$theta_hi)
     }

@@ -2,8 +2,8 @@
 #
 # Integration test of the simulation-and-fitting workflow: prior -> spec ->
 # pow_sim_networks() -> pow_fit(). See AGENTS.md -- internal helpers
-# (pow_edges_coef, pow_random_graph, pow_is_degenerate, pow_map_coef_names,
-# pow_wald) are covered indirectly through this workflow, not tested directly.
+# (pow_random_graph, pow_is_degenerate, pow_map_coef_names, pow_wald) are
+# covered indirectly through this workflow, not tested directly.
 
 set.seed(31415)
 
@@ -12,7 +12,7 @@ prior <- pow_net_prior(
   density        ~ uniform(0.10, 0.14),
   node('gender') ~ bernoulli(p = 0.5)
 )
-spec <- pow_spec(~ -2.1 * edges + 1.0 * nodematch('gender'), directed = FALSE)
+spec <- pow_spec(~ 1.0 * nodematch('gender'), directed = FALSE)
 
 # ---- pow_spec() --------------------------------------------------------------
 
@@ -24,31 +24,50 @@ expect_error(pow_spec(~ 2 * mutual, directed = FALSE), "not available")
 
 # ---- pow_sim_networks() ------------------------------------------------------
 
-nets <- pow_sim_networks(prior, spec, n_networks = 4)
-expect_equal(length(nets), 4L)
-expect_equal(length(attr(nets, "sizes")), 4L)
-expect_true(all(attr(nets, "sizes") >= 20L & attr(nets, "sizes") <= 35L))
+nets <- pow_sim_networks(prior, spec, n_networks = 6)
+expect_equal(length(nets), 6L)
+sz <- attr(nets, "sizes")
+expect_true(all(sz >= 20L & sz <= 35L))
 expect_false(any(attr(nets, "degenerate")))
+
+# The density prior is respected, network by network: simulation is conditional
+# on the edge count a density draw implies, so density cannot drift with the
+# other terms. Allow one edge of rounding.
+dens <- attr(nets, "density")
+slack <- 1 / (sz * (sz - 1) / 2)
+expect_true(all(dens >= 0.10 - slack & dens <= 0.14 + slack))
+
+# ...and it really is the prior doing that: a different prior moves it.
+dense_prior <- pow_net_prior(
+  size ~ uniform(20, 35), density ~ uniform(0.30, 0.34),
+  node('gender') ~ bernoulli(p = 0.5)
+)
+dn <- pow_sim_networks(dense_prior, spec, n_networks = 4)
+expect_true(all(attr(dn, "density") > 0.25))
 
 # Supplying sizes overrides the prior, which is how a design point holds sizes
 # fixed across replicates.
 fixed <- pow_sim_networks(prior, spec, n_networks = 3, sizes = c(25, 25, 25))
 expect_equal(vapply(fixed, network::network.size, numeric(1)), c(25, 25, 25))
 
-# A specification without `edges` has no baseline tie propensity.
+# A prior and a specification that disagree about directedness are caught up
+# front, with a message that says how to fix it, rather than failing every fit.
+dir_spec <- pow_spec(~ 1 * mutual + 1.0 * nodematch('gender'), directed = TRUE)
+expect_error(pow_sim_networks(prior, dir_spec, n_networks = 2),
+             "undirected networks but the specification is directed")
 expect_error(
-  pow_sim_networks(prior, pow_spec(~ 1.0 * nodematch('gender'), directed = FALSE),
-                   n_networks = 2),
-  "edges"
+  pow_empirical(prior, dir_spec, n_grid = c(5, 10), E = 2, cache_dir = NULL),
+  "directed = TRUE"
 )
 
 # ---- pow_fit() ----------------------------------------------------------------
 
 fit <- pow_fit(nets, spec)
 expect_true(attr(fit, "converged"))
-expect_equal(sort(fit$key), c("edges", "nodematch"))
+# Fitting is conditional on the edge count, so there is no edges coefficient.
+expect_equal(fit$key, "nodematch")
 expect_true(all(is.finite(fit$se)) && all(fit$se > 0))
-expect_equal(fit$truth[fit$key == "nodematch"], 1.0)
+expect_equal(fit$truth, 1.0)
 
 # A failed fit returns a zero-row frame flagged as not converged, rather than
 # an error -- callers (notably pow_empirical()) rely on this to skip and move on.
@@ -59,15 +78,20 @@ expect_false(attr(bad, "converged"))
 # ---- parameter recovery is unbiased -------------------------------------------
 #
 # This is the correctness property everything downstream depends on: the
-# simulator must recover the effect sizes it was given, not merely produce
-# networks that look plausible.
+# simulator and the fitter must agree, so that the effect sizes given are the
+# ones recovered. A dyad-dependent term is included because that is where a
+# mismatch between a conditional simulator and an unconditional fit shows up.
 
+rspec <- pow_spec(~ 1.0 * nodematch('gender') + 0.4 * gwesp, directed = FALSE)
 recovered <- do.call(rbind, lapply(1:8, function(i) {
   set.seed(1000 + i)
-  n <- pow_sim_networks(prior, spec, n_networks = 10)
-  f <- pow_fit(n, spec)
+  n <- pow_sim_networks(prior, rspec, n_networks = 10)
+  f <- pow_fit(n, rspec)
   if (!attr(f, "converged")) return(NULL)
   f
 }))
-bias <- mean(recovered$estimate[recovered$key == "nodematch"]) - 1.0
-expect_true(abs(bias) < 0.15)
+expect_true(nrow(recovered) >= 6L)
+for (k in c("nodematch", "gwesp")) {
+  bias <- mean(recovered$estimate[recovered$key == k]) - rspec$theta[[k]]
+  expect_true(abs(bias) < 0.15)
+}
