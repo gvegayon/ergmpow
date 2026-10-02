@@ -287,6 +287,10 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
 
   tasks <- expand.grid(n = n_grid, rep = seq_len(E))
   ctl_sig <- pow_sig(control)
+  # The caller's generator, shipped to wherever a task runs: a fresh worker
+  # starts from its own default, and the same seed means different draws under a
+  # different generator.
+  rng_kind <- RNGkind()
 
   run_one <- function(i) {
     n <- tasks$n[i]; r <- tasks$rep[i]
@@ -297,7 +301,9 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
 
     # A seed derived from the task, not from execution order, so that parallel
     # and sequential runs produce identical results.
-    set.seed(as.integer(seed) * 1000003L + n * 1009L + r)
+    set.seed(as.integer(seed) * 1000003L + n * 1009L + r,
+             kind = rng_kind[1L], normal.kind = rng_kind[2L],
+             sample.kind = rng_kind[3L])
 
     out <- tryCatch({
       nets <- suppressWarnings(pow_sim_networks(prior, spec, n))
@@ -306,19 +312,21 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
       # produced it, and fitting one is not merely useless but expensive: a
       # collapsed sample was measured taking 34 seconds to return coefficients
       # of order 1e4. Discard it before it reaches the fitter.
+      # (This is the value of the branch, not a return(): leaving run_one here
+      # would skip the cache write below, and a resumed run would redo the work.)
       if (any(attr(nets, "degenerate"))) {
-        return(list(n = n, rep = r, converged = FALSE,
-                    message = "degenerate simulated sample", fit = NULL,
-                    sizes = attr(nets, "sizes"), density = attr(nets, "density")))
+        list(n = n, rep = r, converged = FALSE,
+             message = "degenerate simulated sample", fit = NULL,
+             sizes = attr(nets, "sizes"), density = attr(nets, "density"))
+      } else {
+        fit <- pow_fit(nets, spec, control = control, alpha = alpha, timeout = timeout)
+        list(n = n, rep = r,
+             converged = isTRUE(attr(fit, "converged")),
+             message = attr(fit, "message"),
+             fit = fit,
+             sizes = attr(nets, "sizes"),
+             density = attr(nets, "density"))
       }
-
-      fit <- pow_fit(nets, spec, control = control, alpha = alpha, timeout = timeout)
-      list(n = n, rep = r,
-           converged = isTRUE(attr(fit, "converged")),
-           message = attr(fit, "message"),
-           fit = fit,
-           sizes = attr(nets, "sizes"),
-           density = attr(nets, "density"))
     }, error = function(e) {
       list(n = n, rep = r, converged = FALSE, message = conditionMessage(e),
            fit = NULL, sizes = NULL, density = NULL)

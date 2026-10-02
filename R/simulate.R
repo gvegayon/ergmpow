@@ -330,10 +330,14 @@ pow_control <- function(method = c("Stochastic-Approximation", "MCMLE"),
 #' @param seed Seed set before fitting. A fresh R session otherwise starts from a
 #'   random seed, so the fit would not follow from the seed of the task that
 #'   asked for it.
+#' @param rng_kind The caller's `RNGkind()`, as the three-element character
+#'   vector it returns. A fresh session starts with the default generator, which
+#'   would turn the same seed into different draws.
 #' @return A list with `coef`, `vcov` and `failure`.
 #' @noRd
-pow_ergm_worker <- function(nets, frm_txt, control, seed) {
-  set.seed(seed)
+pow_ergm_worker <- function(nets, frm_txt, control, seed, rng_kind) {
+  set.seed(seed, kind = rng_kind[1L], normal.kind = rng_kind[2L],
+           sample.kind = rng_kind[3L])
   env <- new.env(parent = baseenv())
   env$NN <- ergm.multi::Networks(nets)
   frm <- stats::as.formula(frm_txt, env = env)
@@ -496,6 +500,7 @@ pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
   # Drawn here, from the caller's stream, so that a fit is reproducible from the
   # seed of the task that asked for it whichever session ends up running it.
   seed <- sample.int(.Machine$integer.max, 1L)
+  rng_kind <- RNGkind()
 
   # MCMLE on a badly-conditioned specification can grind for minutes and still
   # not converge. Such a fit is discarded anyway, so there is no reason to pay
@@ -507,10 +512,10 @@ pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
     if (is.finite(timeout) && timeout > 0) {
       worker <- pow_ergm_worker
       environment(worker) <- globalenv()   # the child has no ergmpow to load
-      callr::r(worker, list(nets, frm_txt, control, seed), timeout = timeout,
+      callr::r(worker, list(nets, frm_txt, control, seed, rng_kind), timeout = timeout,
                stdout = NULL, stderr = NULL)
     } else {
-      pow_ergm_worker(nets, frm_txt, control, seed)
+      pow_ergm_worker(nets, frm_txt, control, seed, rng_kind)
     }
   }, callr_timeout_error = function(e) {
     structure(list(message = sprintf("fit exceeded the %g second time limit", timeout)),

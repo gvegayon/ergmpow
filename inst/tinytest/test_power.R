@@ -125,6 +125,24 @@ expect_true(t_out < 15)
 expect_true(attr(pow_fit(tn, spec, timeout = 120), "converged"))
 expect_true(attr(pow_fit(tn, spec, timeout = Inf), "converged"))
 
+# ---- degenerate samples are cached like any other outcome ---------------------
+#
+# A prior that can only produce empty networks fails every task as degenerate.
+# Those failures must be cached, or a resumed run repeats all the work.
+
+dprior <- pow_net_prior(size ~ uniform(30, 30), density ~ uniform(0.0001, 0.0001),
+                        node('gender') ~ bernoulli(p = 0.5))
+dspec <- pow_spec(~ 0.5 * nodematch('gender'), directed = FALSE)
+dd <- tempfile("ergmpow-degenerate-"); dir.create(dd)
+for (i in 1:2) {
+  expect_error(
+    pow_empirical(dprior, dspec, n_grid = 2, E = 1, cache_dir = dd),
+    "degenerate"
+  )
+}
+expect_true(length(list.files(dd, recursive = TRUE)) > 0L)
+unlink(dd, recursive = TRUE)
+
 # ---- running on a cluster -------------------------------------------------------
 #
 # A cluster replaces forked processes, and must give the same answer: each task
@@ -143,7 +161,14 @@ if (!is.null(utils::packageDescription("ergmpow")$Built) &&
   environment(set_libs) <- globalenv()   # `.libPaths` itself is a closure: shipping it would change a copy
   parallel::clusterCall(cl, set_libs, .libPaths())
   rc <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = NULL, cl = cl)
-  parallel::stopCluster(cl)
   expect_equal(rc$rejects, r3$rejects)
   expect_equal(rc$mean_se, r3$mean_se)
+
+  # ...also under a non-default generator, which workers must be told about.
+  old_kind <- RNGkind("L'Ecuyer-CMRG")
+  rs <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 3, cache_dir = NULL)
+  rcl <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 3, cache_dir = NULL, cl = cl)
+  RNGkind(old_kind[1L], old_kind[2L], old_kind[3L])
+  parallel::stopCluster(cl)
+  expect_equal(rcl$mean_se, rs$mean_se)
 }
