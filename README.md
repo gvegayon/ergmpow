@@ -100,7 +100,9 @@ predicting power.
     specifications. To ensure that the input to the model is consistent,
     we pad the input with zeros for any missing terms. This is a common
     practice in machine learning to ensure that the input dimensions are
-    consistent across different samples.
+    consistent across different samples, and the same device used to
+    train on inputs that are only partly present (Neverova et al. 2016;
+    Cheerla and Gevaert 2019).
 
 The final process can be summarized in the following diagram:
 
@@ -142,13 +144,14 @@ calculations can be performed in a fraction of a second. The training
 process consists of the following steps:
 
 1.  **Parameter Sampling**. We sample a large number of model parameters
-    that pertain to $K$ sufficient statistics, *e.g.*, `mutual`, `gwesp`, `gwdsp`, `nodefactor`, `nodematch`, and
-    `absdiff`; denote this set as $\Theta \in \mathbb{R}^K$. The
-    parameters are sampled from a uniform distribution over a wide range
-    of values to ensure that the model is trained on a diverse set of
-    networks. Furthermore, we can create combinations of parameters
-    masking some terms to ensure that the model is trained on a wide
-    range of scenarios. For instance:
+    that pertain to $K$ sufficient statistics, *e.g.*, `mutual`,
+    `gwesp`, `gwdsp`, `nodefactor`, `nodematch`, and `absdiff`; denote
+    this set as $\Theta \in \mathbb{R}^K$. The parameters are sampled
+    from a uniform distribution over a wide range of values to ensure
+    that the model is trained on a diverse set of networks. Furthermore,
+    we can create combinations of parameters masking some terms to
+    ensure that the model is trained on a wide range of scenarios, in
+    the spirit of modality dropout (Neverova et al. 2016). For instance:
 
 ``` math
 \Theta \equiv \left[\begin{array}{lccccc}
@@ -224,3 +227,25 @@ values of $n_b$.
 Undoublty, of the four steps, step number 2 is the most computationally
 intensive, which in principle may involve simulating millions of
 networks and fitting thousands of ERG models.
+
+<div id="refs" class="references csl-bib-body hanging-indent">
+
+<div id="ref-cheerlaDeepLearningMultimodal2019" class="csl-entry">
+
+Cheerla, Anika, and Olivier Gevaert. 2019. “Deep Learning with
+Multimodal Representation for Pancancer Prognosis Prediction.”
+*Bioinformatics* 35 (14): i446–54.
+<https://doi.org/10.1093/bioinformatics/btz342>.
+
+</div>
+
+<div id="ref-neverovaModDropAdaptiveMultiModal2016" class="csl-entry">
+
+Neverova, Natalia, Christian Wolf, Graham Taylor, and Florian Nebout.
+2016. “ModDrop: Adaptive Multi-Modal Gesture Recognition.” *IEEE
+Transactions on Pattern Analysis and Machine Intelligence* 38 (8):
+1692–706. <https://doi.org/10.1109/TPAMI.2015.2461544>.
+
+</div>
+
+</div>
