@@ -38,15 +38,25 @@ are therefore nearly homogeneous in size and others span a wide range.
 how the training data covers sparse and moderately dense networks.
 \item \strong{Attribute prior.} One binary attribute, \code{gender}, with
 \eqn{P(1) = 0.5}.
-\item \strong{Terms.} The number of terms \eqn{k} is uniform on
-\eqn{1, \dots, \min(3, K)}, where \eqn{K} is the number of dictionary terms
-valid for the chosen directedness; the \eqn{k} terms are then chosen
-uniformly without replacement. The terms left out are the masked ones.
+\item \strong{Terms.} One clustering family is chosen with equal probability: a single
+geometrically weighted term (\code{gwesp} or \code{gwdsp}, each equally likely, never
+both) or the two stars \code{kstar2}/\code{kstar3}. Mixing families, or using both
+geometrically weighted terms, is avoided because the statistics overlap so
+much that fitting such a model is near-collinear, slow and usually fails.
+Geometrically weighted terms are hard to estimate even on their own. The
+candidate pool is the chosen term(s) plus \code{nodematch} and \code{mutual},
+restricted to the terms valid for the chosen directedness, with \eqn{K}
+members. The number of terms
+\eqn{k} is uniform on \eqn{1, \dots, \min(3, K)}, and the \eqn{k} terms are
+chosen uniformly without replacement. The terms left out are the masked
+ones.
 \item \strong{Effect sizes.} For each chosen term, \eqn{\theta_k \sim
   U(\theta_k^{lo}, \theta_k^{hi})} over the range for that term in
-\code{\link[=pow_terms]{pow_terms()}}. Those ranges straddle zero, so the training data covers the
+\code{\link[=pow_terms]{pow_terms()}}. The ranges include zero, so the training data covers the
 low-power region where the answer is "no achievable sample size" as well as
-the saturated region.
+the saturated region. They are not symmetric: star coefficients are almost
+entirely negative and \code{gwesp}/\code{gwdsp} are capped, because positive values
+there make fitting slow and unreliable.
 }
 
 The function calls \code{set.seed(seed)}, so the design is reproducible and the

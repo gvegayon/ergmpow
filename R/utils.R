@@ -32,23 +32,32 @@ pow_hash <- function(x) {
   unname(tools::md5sum(f))
 }
 
-#' Parallel `lapply` with a sensible default core count
+#' Parallel `lapply` over forked processes or a user-supplied cluster
 #'
-#' Thin wrapper around [parallel::mclapply()]. ERGM fitting is the bottleneck in
-#' this package and each fit is single-threaded by design (the `ergm` control is
-#' set to `parallel = 0`), so parallelism is applied at the outer loop only.
+#' With no cluster this is a thin wrapper around [parallel::mclapply()], which
+#' forks the current session: cheap, but limited to one machine, and on Windows
+#' it silently falls back to a sequential `lapply`. ERGM fitting is the
+#' bottleneck in this package and each fit is single-threaded by design (the
+#' `ergm` control is set to `parallel = 0`), so parallelism is applied at the
+#' outer loop only.
 #'
-#' On Windows, `mclapply` silently falls back to a sequential `lapply`; this is
-#' accepted for the prototype rather than maintaining a PSOCK cluster path.
+#' With a cluster, work is handed out with [parallel::parLapplyLB()], one task at
+#' a time to whichever worker is free, so uneven task durations (fits range from
+#' a second to minutes) do not leave workers idle. This works with any cluster
+#' that `parallel` can drive, which is what makes it usable on an HPC system and
+#' on Windows.
 #'
 #' @param X A vector or list to iterate over.
 #' @param FUN Function applied to each element.
 #' @param ... Further arguments passed to `FUN`.
-#' @param mc.cores Number of cores. Defaults to the `ergmpow.cores` option,
-#'   which itself defaults to 5.
+#' @param cl Optional cluster from [parallel::makeCluster()] (or a compatible
+#'   one such as from \pkg{snow}). Overrides `mc.cores`.
+#' @param mc.cores Number of forked processes when `cl` is `NULL`. Defaults to
+#'   the `ergmpow.cores` option, which itself defaults to 5.
 #' @return A list of the same length as `X`.
 #' @noRd
-pow_lapply <- function(X, FUN, ..., mc.cores = pow_cores()) {
+pow_lapply <- function(X, FUN, ..., cl = NULL, mc.cores = pow_cores()) {
+  if (!is.null(cl)) return(parallel::parLapplyLB(cl, X, FUN, ...))
   if (mc.cores <= 1L || .Platform$OS.type == "windows") {
     return(lapply(X, FUN, ...))
   }

@@ -17,8 +17,10 @@ reference:
       Building blocks used to generate training data. Exported so the
       simulation study can be reproduced and extended.
     contents:
+      - pow_spec
       - pow_sim_networks
       - pow_fit
+      - pow_control
       - pow_empirical
       - pow_training_design
       - pow_preset

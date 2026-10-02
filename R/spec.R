@@ -26,8 +26,17 @@ POW_TERMS_DF <- data.frame(
                 "nodematch(\"%s\")", "mutual", "kstar(2)", "kstar(3)"),
   directed = c(NA, NA, NA, TRUE, FALSE, FALSE),
   needs_attr = c(FALSE, FALSE, TRUE, FALSE, FALSE, FALSE),
-  theta_lo = c(-0.3, -0.3, -1.0, -1.0, -0.15, -0.08),
-  theta_hi = c(0.9, 0.4, 1.5, 2.5, 0.15, 0.08),
+  # Ranges over which effect sizes are sampled for training data. They are not
+  # symmetric, because ERGM difficulty is not symmetric.
+  #
+  # Positive star coefficients make hubs, and fitting such a model is slow and
+  # often fails to finish even with the edge count held fixed: in a smoke run,
+  # kstar2 = +0.11 on its own hit the fit time limit in 30% of replicates, and a
+  # model with gwesp = 0.77 and kstar2 = +0.10 in 87%. The star ranges are
+  # therefore almost entirely negative, and gwesp/gwdsp are capped well below
+  # where the same trouble starts.
+  theta_lo = c(-0.4, -0.3, -1.0, -1.0, -0.100, -0.015),
+  theta_hi = c(0.6, 0.2, 1.5, 2.0, 0.010, 0.002),
   stringsAsFactors = FALSE
 )
 

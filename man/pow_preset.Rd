@@ -38,16 +38,17 @@ the first budget that could yield a usable calculator.
 \section{Cost}{
 
 
-Cost is dominated by the fits, and grows with the number of networks. For a
-dyad-dependent model (\code{gwesp} plus \code{nodematch}) on networks of 30 to 60
-nodes, simulating and fitting one replicate was measured at about 2 seconds
-for 5 networks, 6 seconds for 20, 8 for 40 and 22 for 80, on one core, so
-very roughly \eqn{1 + 0.25 n} seconds. Summed over each preset's grid that is
-on the order of half an hour of single-core time for \code{smoke}, 8 hours for
-\code{small} and 250 hours for \code{full}; divide by the number of cores
-(\code{getOption("ergmpow.cores")}, five by default) for wall-clock time. These
-are estimates: simpler models are faster, and larger networks and more terms
-are slower.
+Cost is dominated by the fits, and grows with the number of networks. The
+\code{smoke} preset was measured: with the default stochastic approximation
+(\code{\link[=pow_control]{pow_control()}}) it took 7 minutes on five cores, about 35 minutes of
+single-core time, with no failed fits. The larger presets have not been run.
+Scaling by the number of fits and by sample size, which is what the cost
+follows, puts \code{small} at around 2 hours on five cores and \code{full} at around
+65 hours. Treat those as rough: cost depends on the terms in each model and on
+network size, and a more demanding model can be several times slower.
+Divide single-core time by the number of cores (\code{getOption("ergmpow.cores")},
+five by default), or by the number of workers if you pass a cluster to
+\code{\link[=pow_empirical]{pow_empirical()}}.
 }
 
 \examples{

@@ -4,7 +4,7 @@
 \alias{pow_fit}
 \title{Fit one multilevel ERGM}
 \usage{
-pow_fit(nets, spec, control = ergm::control.ergm(parallel = 0), alpha = 0.05)
+pow_fit(nets, spec, control = pow_control(), alpha = 0.05, timeout = 120)
 }
 \arguments{
 \item{nets}{A list of \code{network} objects, for instance from
@@ -13,9 +13,19 @@ pow_fit(nets, spec, control = ergm::control.ergm(parallel = 0), alpha = 0.05)
 \item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}. Its effect sizes are
 the true values the estimates are tested against.}
 
-\item{control}{An \code{ergm} control object.}
+\item{control}{An \code{ergm} control object; see \code{\link[=pow_control]{pow_control()}}.}
 
 \item{alpha}{Significance level for the Wald tests.}
+
+\item{timeout}{Wall-clock seconds after which a fit is abandoned. MCMLE on a
+badly-conditioned specification can grind for minutes and still not
+converge; such a fit is discarded anyway, so there is no reason to pay for
+it. A finite \code{timeout} runs the estimation in a separate R session (via
+\pkg{callr}) while this session waits, and kills that session when the time
+is up, so the limit holds however \code{ergm} behaves. The cost is the start-up
+of a fresh session, about a second per fit. \code{Inf} estimates in this session
+instead, with no limit. A fit abandoned this way is reported as not
+converged.}
 }
 \value{
 A data frame with one row per estimated coefficient:
@@ -51,9 +61,12 @@ so the log-likelihood is
 
 \deqn{\ell(\theta) = \sum_{i=1}^{n} \Big[\theta^\top s(y_i) - \log \kappa_i(\theta)\Big].}
 
-The normalising constants \eqn{\kappa_i} cannot be computed, so \eqn{\ell} is
-maximised by Monte Carlo maximum likelihood (MCMLE), as in \code{ergm}, giving
-\eqn{\hat\theta}. The variance of the estimate is approximated by the inverse
+The normalising constants \eqn{\kappa_i} cannot be computed, so
+\eqn{\hat\theta}, the value at which the simulated statistics match the
+observed ones (the maximiser of \eqn{\ell}), is found by simulation: by
+stochastic approximation by default, or by Monte Carlo maximum likelihood
+(MCMLE) on request (see "The estimation method"). The variance of the estimate
+is approximated by the inverse
 of the information matrix,
 \eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid m_i\}\big]^{-1}},
 again estimated by simulation, and the standard error of coefficient \eqn{k}
@@ -96,20 +109,31 @@ size, and is returned as a check on the simulator and the fit.
 
 
 A fit counts as converged when \code{ergm} reports no failure, every standard
-error is finite and positive, and at least one coefficient could be matched
-to a term of the specification. Anything else (including an error raised
-inside \code{ergm}) returns a zero-row result flagged as not converged, never an
-error, so that callers such as \code{\link[=pow_empirical]{pow_empirical()}} can skip it and move on.
+error is finite and positive, and every estimate is plausible, meaning
+finite and below 30 in absolute value (a collapsed sample can return
+coefficients of order \eqn{10^4}). Otherwise the result is still returned,
+flagged as not converged, with the reason in \code{"message"}.
+
+A fit that cannot be completed at all (an error inside \code{ergm}, no
+coefficients that match a term, or more than \code{timeout} seconds) returns a
+zero-row result flagged as not converged, never an error, so that callers
+such as \code{\link[=pow_empirical]{pow_empirical()}} can skip it and move on.
 }
 
-\section{Why MCMLE and not MPLE}{
+\section{The estimation method}{
 
 
-MPLE is deliberately \emph{not} used here despite being roughly a hundred times
-faster. Its point estimates are close to MCMLE's, but its standard errors for
-dyad-dependent terms are far too small -- measured at roughly half the MCMLE
-value for \code{gwesp} -- which would inflate every power estimate that depends on
-them.
+The default control, \code{\link[=pow_control]{pow_control()}}, estimates by stochastic approximation,
+which converges on the models with geometrically weighted terms that MCMLE
+often cannot finish; \code{pow_control("MCMLE")} gives Monte Carlo maximum
+likelihood instead. See \code{\link[=pow_control]{pow_control()}} for the method, the evidence, and the
+settings.
+
+Maximum pseudolikelihood (MPLE) is deliberately \emph{not} used despite being
+roughly a hundred times faster. Its point estimates are close, but its
+standard errors for dyad-dependent terms are far too small -- measured at
+roughly half the MCMLE value for \code{gwesp} -- which would inflate every power
+estimate that depends on them.
 }
 
 \section{The control object}{
@@ -118,9 +142,7 @@ them.
 The \code{ergm} control object is a parameter so the fitting procedure can be
 swapped without touching the rest of the pipeline; it also forms part of the
 cache key in \code{\link[=pow_empirical]{pow_empirical()}}, so changing it invalidates cached fits rather
-than silently reusing them. It defaults to \code{parallel = 0} because the
-surrounding replicate loop already saturates the available cores, and nested
-parallelism would only thrash.
+than silently reusing them. It defaults to \code{\link[=pow_control]{pow_control()}}.
 }
 
 \examples{

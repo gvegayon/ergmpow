@@ -11,7 +11,9 @@ pow_empirical(
   E = 30,
   alpha = 0.05,
   cache_dir = pow_cache_dir(),
-  control = ergm::control.ergm(parallel = 0),
+  control = pow_control(),
+  timeout = 120,
+  cl = NULL,
   seed = 1L,
   verbose = FALSE
 )
@@ -34,7 +36,17 @@ coverage.}
 
 \item{cache_dir}{Directory for the fit cache, or \code{NULL} to disable caching.}
 
-\item{control}{An \code{ergm} control object, passed to \code{pow_fit()}.}
+\item{control}{An \code{ergm} control object, passed to \code{pow_fit()}. The default,
+\code{\link[=pow_control]{pow_control()}}, runs \code{ergm} serially and estimates by stochastic
+approximation.}
+
+\item{timeout}{Seconds allowed for fitting one model, passed to \code{pow_fit()},
+which kills the fit's R session at that point. A fit that times out counts
+as failed. \code{Inf} disables the limit.}
+
+\item{cl}{Optional cluster made with \code{\link[parallel:makeCluster]{parallel::makeCluster()}}, to run the
+replicates on instead of forked processes, for instance on an HPC system.
+See "Reproducibility, caching and parallelism".}
 
 \item{seed}{Base seed. Each (sample size, replicate) task derives its own
 seed from this, so results are reproducible and independent of the order
@@ -104,14 +116,14 @@ times). A network that is still degenerate after that is kept, and the sample
 is fitted anyway; \code{\link[=pow_sim_networks]{pow_sim_networks()}} warns about this when called directly,
 but inside \code{pow_empirical()} the warning is suppressed.
 
-\strong{2. Fit.} The pooled model is fitted to the whole sample by maximum
-likelihood through \code{\link[ergm.multi:Networks]{ergm.multi::Networks()}} and \code{ergm.multi::N()}, again
+\strong{2. Fit.} The pooled model is fitted to the whole sample, by stochastic
+approximation unless \code{control} says otherwise, through \code{\link[ergm.multi:Networks]{ergm.multi::Networks()}} and \code{ergm.multi::N()}, again
 conditional on each network's edge count (\code{constraints = ~edges}), giving
 estimates \eqn{\hat\theta_k} and a variance matrix \eqn{\hat V}. The standard
 error of coefficient \eqn{k} is
 \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}. Fitting conditionally is
 what makes the fit consistent with the simulation; see \code{\link[=pow_fit]{pow_fit()}}, which
-also explains why MCMLE and not MPLE.
+also explains the estimation method.
 
 \strong{3. Test.} With \eqn{z_{1-\alpha/2}} the standard normal quantile, three
 indicators are computed for each coefficient:
@@ -157,9 +169,13 @@ which should be read against \eqn{1-\alpha} with that error in mind.
 \section{What a failed fit means}{
 
 
-A replicate counts as converged when \code{ergm} reports no failure and every
-standard error is finite and positive; any error during simulation or
-fitting also marks it as failed. Failed replicates are \strong{dropped from the
+A replicate counts as converged when \code{\link[=pow_fit]{pow_fit()}} says so: \code{ergm} reports no
+failure, every standard error is finite and positive, and the estimates are
+plausible. A replicate also counts as failed if simulation or fitting raises
+an error, if the fit exceeds \code{pow_fit()}'s time limit, or if the simulated
+sample is still degenerate after redrawing, in which case it is not fitted at
+all, because a collapsed sample says nothing about the parameters and is
+expensive to fit. Failed replicates are \strong{dropped from the
 denominator} rather than counted as non-rejections, so the reported power is
 power \emph{conditional on the model fitting}. When many fits fail, that
 conditioning can flatter the estimate, which is why the failure proportion is
@@ -171,13 +187,27 @@ fit converges at all the function stops with the first failure message.
 
 
 Each task sets its own seed, \code{seed * 1000003 + n * 1009 + r}, so results do
-not depend on the order tasks complete in. Tasks run in parallel on
-\code{getOption("ergmpow.cores", 5)} cores (capped at the number available, and
-at two under \verb{R CMD check}); on Windows they run sequentially. When
-\code{cache_dir} is not \code{NULL}, every task's result is stored under a key made of
-the prior, the specification, \eqn{n}, \eqn{r}, \code{seed}, \code{control} and
-\code{alpha}, so an interrupted run resumes where it stopped and a repeated call
-is free. Changing any of those inputs invalidates the entry.
+not depend on the order tasks complete in, or on how many workers there are:
+the same call gives the same answer on a laptop and on a cluster.
+
+The \eqn{|\texttt{n\_grid}| \times E} tasks are independent. By default they
+run in forked processes on \code{getOption("ergmpow.cores", 5)} cores (capped at
+the number available, and at two under \verb{R CMD check}); that is limited to one
+machine and falls back to sequential on Windows. To use more machines, or any
+parallel backend, pass a cluster in \code{cl}: tasks are then handed out one at a
+time to whichever worker is free, so slow fits do not hold up the rest. Each
+worker needs \pkg{ergmpow} and its dependencies (\pkg{ergm}, \pkg{ergm.multi},
+\pkg{callr}) installed, not just loaded in the calling session, and \code{cache_dir}
+must be on a file system every worker can see if you want the cache to be
+shared.
+
+When \code{cache_dir} is not \code{NULL}, every task's result is stored under a key made
+of the prior, the specification, \eqn{n}, \eqn{r}, \code{seed}, \code{control}, \code{alpha}
+and \code{timeout}, so an interrupted run resumes where it stopped and a repeated
+call is free. Changing any of those inputs invalidates the entry.
+
+Each fit also runs under a time limit in its own R session (see
+\code{\link[=pow_fit]{pow_fit()}}), so a single model that will not converge cannot stall a worker.
 }
 
 \section{What the prior controls}{
