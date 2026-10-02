@@ -24,12 +24,20 @@ reference:
       - pow_empirical
       - pow_training_design
       - pow_preset
+  - title: Power model
+    desc: >
+      Learning the power curve from simulations, and using it to answer how
+      many networks are needed.
+    contents:
+      - pow_training_data
+      - pow_train
+      - pow_predict
+      - pow_calc
   - title: Utilities
     desc: Helpers available in this scaffold.
     contents:
       - pow_torch_available
 
-# NOTE: as functions land (pow_calc, the feature/embedding functions, and the
-# machine-learning training functions), add them here under their own
+# NOTE: as functions land (the embedding functions, for instance), add them here under their own
 # section. pkgdown fails the build if `contents` names an unexported or
 # not-yet-existing topic, so keep this list in sync with NAMESPACE.
