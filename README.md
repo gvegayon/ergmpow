@@ -130,6 +130,44 @@ flowchart TB
   model -->|Generates| sample_size[Required<br>sample size]
 ```
 
+## Roadmap: a model that does not depend on a fixed set of terms
+
+The architecture above pads every specification to a fixed dictionary of
+terms (step 3 of the architecture). The cost is that adding an ERGM term
+changes the input layout and invalidates a trained model. The current
+implementation works this way.
+
+The intended direction is to describe a model as a *set of terms*, each
+a row of a table, rather than as slots in a fixed vector:
+
+- Each term contributes one row: its effect size $\theta_k$, its
+  parameters (such as the `gwesp` decay or the $k$ of `kstar(k)`) as
+  columns, and a **descriptor** of what the statistic does under the
+  prior.
+- A shared encoder maps every row to an embedding, and a set encoder
+  (transformer or DeepSets layer) pools the rows into one model
+  embedding. Order does not matter and the number of terms can vary, so
+  “padding” reduces to having fewer rows.
+- The power head runs per term, so every term in the specification gets
+  its own prediction.
+- Descriptors are computed by simulating networks from the prior and
+  recording the behaviour of each statistic, e.g. its mean, variance,
+  and correlation with the other statistics in the model. ERGM
+  simulation is cheap, so this overhead is small, and it adapts the
+  descriptor to the problem at hand.
+
+This supports two ways of extending the set of terms:
+
+1.  **Fine-tuning (first target).** To add a term, simulate training
+    data for it and fine-tune the trained model. There is no slot limit
+    and no retraining from scratch.
+2.  **Zero-shot (the longer-term aim).** Predict power for a term that
+    was *never* seen in training, from its descriptor alone. This was
+    the original motivation for the approach, and it is the harder goal:
+    it depends on descriptors that capture what makes a term easy or
+    hard to detect, and it needs held-out *terms*, not only held-out
+    configurations, to validate. It is not implemented yet.
+
 ## Training process
 
 The training process of the described ML architecture can be
@@ -142,13 +180,14 @@ calculations can be performed in a fraction of a second. The training
 process consists of the following steps:
 
 1.  **Parameter Sampling**. We sample a large number of model parameters
-    that pertain to $K$ sufficient statistics, *e.g.*, `mutual`, `gwesp`, `gwdsp`, `nodefactor`, `nodematch`, and
-    `absdiff`; denote this set as $\Theta \in \mathbb{R}^K$. The
-    parameters are sampled from a uniform distribution over a wide range
-    of values to ensure that the model is trained on a diverse set of
-    networks. Furthermore, we can create combinations of parameters
-    masking some terms to ensure that the model is trained on a wide
-    range of scenarios. For instance:
+    that pertain to $K$ sufficient statistics, *e.g.*, `mutual`,
+    `gwesp`, `gwdsp`, `nodefactor`, `nodematch`, and `absdiff`; denote
+    this set as $\Theta \in \mathbb{R}^K$. The parameters are sampled
+    from a uniform distribution over a wide range of values to ensure
+    that the model is trained on a diverse set of networks. Furthermore,
+    we can create combinations of parameters masking some terms to
+    ensure that the model is trained on a wide range of scenarios. For
+    instance:
 
 ``` math
 \Theta \equiv \left[\begin{array}{lccccc}
