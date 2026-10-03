@@ -14,7 +14,7 @@
 # `parallel::makeCluster()` call below with whatever builds your cluster (for
 # example `parallelly::makeClusterMPI()`, or `parallel::makePSOCKcluster()` over
 # the hosts of a job allocation) and pass `cluster`. Workers need the package
-# INSTALLED (`R CMD INSTALL .`), not just loaded here, plus ergm, ergm.multi
+# INSTALLED (`R CMD INSTALL .`), not just loaded here, plus ergm
 # and callr; and `cache/` must be on a file system they all see. Results do not
 # depend on the number of workers.
 #

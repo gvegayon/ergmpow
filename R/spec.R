@@ -417,20 +417,6 @@ pow_decode_spec <- function(enc, directed = FALSE, attr = NULL) {
 
 # Formula construction --------------------------------------------------------
 
-#' Build the ergm.multi right-hand side for a specification
-#'
-#' Every term is summed across networks by a single `N()` term. There is no
-#' `edges` term: models are fitted with `constraints = ~edges`, under which the
-#' edge count of each network is held at its observed value (see [pow_fit()]).
-#'
-#' @param spec A `pow_spec`.
-#' @return A one-sided formula.
-#' @noRd
-pow_spec_formula <- function(spec) {
-  as.formula(paste0("~N(~", paste(pow_term_labels(spec), collapse = " + "), ")"),
-             env = baseenv())
-}
-
 #' ergm term labels for the terms of a specification, in specification order
 #' @noRd
 pow_term_labels <- function(spec) {

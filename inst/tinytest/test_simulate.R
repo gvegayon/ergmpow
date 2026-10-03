@@ -85,13 +85,34 @@ set.seed(5); fl2 <- pow_fit(nets, spec, timeout = Inf)
 RNGkind(old_kind[1L], old_kind[2L], old_kind[3L])
 expect_equal(fl1$estimate, fl2$estimate)
 
-# Estimation is by stochastic approximation unless asked otherwise, and the two
-# methods agree: they estimate the same model.
-expect_equal(pow_control()$main.method, "Stochastic-Approximation")
-fm <- pow_fit(nets, spec, control = pow_control("MCMLE"))
-expect_true(attr(fm, "converged"))
-expect_true(abs(fm$estimate - fit$estimate) < 0.15)
-expect_true(abs(fm$se - fit$se) < 0.05)
+# The estimator settings are a plain, printable object, and a fit under
+# different settings still estimates the same model.
+expect_inherits(pow_control(), "pow_control")
+expect_error(pow_fit(nets, spec, control = list(m = 12)), "pow_control")
+fh <- pow_fit(nets, spec, control = pow_control(m = 20L))
+expect_true(attr(fh, "converged"))
+expect_true(abs(fh$estimate - fit$estimate) < 0.2)
+expect_true(abs(fh$se - fit$se) < 0.05)
+
+# ---- the fit is conditional on each network's own edge count -------------------
+#
+# Regression: fitting through one combined network held only the TOTAL edge
+# count, let edges move between networks, and so estimated a different model
+# from the one that generated the data. For a kstar2 effect of -0.081 it returned
+# -0.016 with a standard error of 0.002, twenty standard errors off. A star term
+# is where it shows, because its statistic is tied to the edge count.
+
+kprior <- pow_net_prior(size ~ uniform(30, 50), density ~ uniform(0.08, 0.12))
+kspec <- pow_spec(~ -0.081 * kstar2, directed = FALSE)
+set.seed(7)
+knets <- suppressWarnings(pow_sim_networks(kprior, kspec, n_networks = 40))
+kfit <- pow_fit(knets, kspec)
+expect_true(attr(kfit, "converged"))
+expect_equal(kfit$key, "kstar2")
+expect_true(abs(kfit$estimate - kfit$truth) < 4 * kfit$se)
+# Standard errors are of the size the information matrix implies, not the
+# order-of-magnitude-too-small values of the combined fit.
+expect_true(kfit$se > 0.003)
 
 # A failed fit returns a zero-row frame flagged as not converged, rather than
 # an error -- callers (notably pow_empirical()) rely on this to skip and move on.

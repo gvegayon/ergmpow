@@ -23,7 +23,6 @@ Depends:
 Imports:
     callr,
     ergm,
-    ergm.multi,
     network,
     torch,
     parallel,

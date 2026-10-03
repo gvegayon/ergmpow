@@ -21,7 +21,7 @@ expect_true("gwesp" %in% pow_terms(directed = TRUE)$key)
 expect_true("gwesp" %in% pow_terms(directed = FALSE)$key)
 
 # Parsing (pow_parse_spec()), encoding (pow_encode_spec()/pow_decode_spec()),
-# and formula construction (pow_spec_formula()/pow_sim_formula()) are internal
+# and formula construction (pow_sim_formula()) are internal
 # machinery with no exported caller yet -- per AGENTS.md, they are not tested
 # directly here. They will be covered once pow_calc() lands and calls them.
 

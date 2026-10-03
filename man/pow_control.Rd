@@ -2,77 +2,96 @@
 % Please edit documentation in R/simulate.R
 \name{pow_control}
 \alias{pow_control}
-\title{Default \code{ergm} control for power simulation}
+\title{Settings for the conditional estimator}
 \usage{
-pow_control(method = c("Stochastic-Approximation", "MCMLE"), maxit = 10L, ...)
+pow_control(
+  m = 12L,
+  burnin = 3000L,
+  interval = 500L,
+  max_iter = 40L,
+  tol = 0.5
+)
 }
 \arguments{
-\item{method}{\code{"Stochastic-Approximation"} (the default) or \code{"MCMLE"}.}
+\item{m}{Networks drawn per observed network per iteration.}
 
-\item{maxit}{Maximum MCMLE iterations. Only used when \code{method = "MCMLE"}. It
-is cut to 10 from the default 60: when MCMLE has not converged after a
-handful of iterations it rarely does with more, so the cap bounds the cost
-of the fits that were never going to succeed.}
+\item{burnin}{MCMC steps before the first draw of each network.}
 
-\item{...}{Further arguments to \code{\link[ergm:control.ergm]{ergm::control.ergm()}}, for example the
-\verb{SA.*} tuning parameters.}
+\item{interval}{MCMC steps between draws.}
+
+\item{max_iter}{Maximum number of iterations.}
+
+\item{tol}{Step size, in standard errors, below which the iteration has
+settled.}
 }
 \value{
-An \code{ergm} control object.
+An object of class \code{pow_control}, a list of the settings. It forms
+part of the cache key in \code{\link[=pow_empirical]{pow_empirical()}}, so changing any setting
+invalidates cached fits instead of silently reusing them.
 }
 \description{
-Two estimation methods are available. The default, \strong{stochastic
-approximation}, is what \code{\link[=pow_fit]{pow_fit()}} uses unless told otherwise; \code{"MCMLE"}
-is the alternative.
+\code{\link[=pow_fit]{pow_fit()}} estimates the model by simulation, using the iteration described
+here. The settings control its cost and its precision.
 }
-\details{
-Stochastic approximation (Robbins-Monro, in the form Snijders (2002) gave for
-ERGMs) never evaluates the likelihood. It moves the parameter towards the
-point at which the \emph{simulated} statistics match the observed ones,
+\section{The iteration}{
 
-\deqn{\theta^{(t+1)} = \theta^{(t)} - a_t\, D^{-1}\big(\bar s^{(t)} - s_{\mathrm{obs}}\big),}
 
-where \eqn{\bar s^{(t)}} is the mean statistic of networks simulated at
-\eqn{\theta^{(t)}}, \eqn{s_{\mathrm{obs}}} is the observed statistic, \eqn{D}
-is an estimate of how the expected statistics respond to \eqn{\theta}, and
-the gain \eqn{a_t} shrinks as the iteration proceeds. A final phase simulates
-at the estimate to obtain its standard errors. The method is the same
-whether the model is conditional on the edge count or not.
+Write \eqn{s(y)} for the vector of statistics of the model's terms and
+\eqn{s_i} for the observed statistics of network \eqn{i}. Conditional on its
+edge count, network \eqn{i} has the distribution given in \code{\link[=pow_fit]{pow_fit()}}, and the
+score of the log-likelihood at \eqn{\theta} is
 
-It is the default because it copes with exactly the models that are hard for
-MCMLE, those with geometrically weighted terms. On specifications with
-\code{gwesp} and \code{gwdsp} together or a positive \code{kstar2}, where MCMLE reached the
-120 second limit in half of the fits tried, stochastic approximation
-converged in all of them, in about 9 seconds on average against 72, and
-recovered the effect sizes to within a few hundredths. On easy models it is
-slower (about 5 seconds against 2) and gives the same estimates and standard
-errors to two decimal places. It cannot rescue a specification that cannot be
-estimated: on \code{gwesp} = 0.77 with a positive \code{kstar2} it converged to
-absurd values, which is why \code{\link[=pow_terms]{pow_terms()}} keeps those effect sizes small.
+\deqn{U(\theta) = \sum_{i=1}^{n} \big[s_i - E_\theta\{s(Y_i) \mid m_i\}\big],}
 
-\code{parallel = 0} in both cases, because the replicate loop already saturates
-the cores and nested parallelism would only thrash.
+with derivative \eqn{-I(\theta)}, where
+\eqn{I(\theta) = \sum_i \mathrm{Cov}_\theta\{s(Y_i) \mid m_i\}}. Neither
+expectation can be computed, so each iteration estimates them by simulation:
+for every network, \code{m} networks are drawn at the current \eqn{\theta} by MCMC
+with that network's own edge count fixed (\code{constraints = ~edges}), starting
+from the observed network, after \code{burnin} steps and \code{interval} steps between
+draws. The sample mean and covariance stand in for the expectation and for
+\eqn{I}, and the parameter moves by a Fisher-scoring step,
+
+\deqn{\theta^{(t+1)} = \theta^{(t)} + \hat I^{-1}\, \hat U,}
+
+with each coordinate of the step limited to three standard errors, taken from
+\eqn{\hat I^{-1}}, so that a noisy early iteration cannot throw the estimate
+far away. Iteration starts at \eqn{\theta = 0} and stops after two
+consecutive steps smaller than \code{tol} standard errors in every coordinate, or
+after \code{max_iter} iterations, which is reported as not converged. The estimate
+is the mean of the last four iterates. A final pass with four times as many
+draws per network is made at the estimate, and its covariance gives the
+variance matrix \eqn{\hat V = \hat I^{-1}} and the standard errors.
 }
-\section{Heavier settings}{
+
+\section{Why not \code{ergm.multi}}{
 
 
-The defaults of \code{ergm} are used for the stochastic approximation tuning
-parameters. Larger values buy a more precise estimate on large networks at a
-large cost on small ones: \code{SA.samplesize = 1024 * 8}, \code{SA.burnin = 1024 * 64},
-\code{SA.interval = 1024 * 8} and \code{SA.phase3_n = 1024 * 4} took about 100 seconds
-on a ten-network sample for which the defaults took 5, with estimates equal to
-two decimals. They can be passed through \code{...}.
+The conditional model fixes the edge count of \emph{each} network. \code{ergm.multi}
+fits the networks as one combined block-diagonal network, and
+\code{constraints = ~edges} fixes the edge count of that combined network, so edges
+move between networks during sampling: in a test with 150 networks the edge
+count changed in 149 of them, by up to 105 edges. The fitted model then is not
+the model that generated the data. The effect was large for terms whose
+statistics are strongly related to the edge count: for a \code{kstar2} effect of
+-0.081 the combined fit returned -0.016 with a standard error of 0.002, and
+the score at that value was 17 standard deviations from zero. This estimator
+simulates each network separately, so the constraint is the right one. On the
+same specification, with 30 networks, four fits gave -0.079, -0.075, -0.090 and
+-0.079, with standard errors near 0.009.
+}
 
-Do not set \code{MCMC.return.stats = FALSE} here. It saves memory but removes the
-sample from which the standard errors are computed, and every fit then fails
-with non-finite standard errors.
+\section{Cost}{
+
+
+Cost is proportional to the number of networks, the number of iterations, and
+\code{m * interval + burnin} MCMC steps per network per iteration. With the defaults
+a fit of 30 networks took from 3 to 20 seconds in the tests. Larger \code{m}
+reduces the noise in each step and so the number of iterations needed, but
+costs more per iteration.
 }
 
 \examples{
-str(pow_control(), max.level = 0)
-str(pow_control("MCMLE"), max.level = 0)
-}
-\references{
-Snijders TAB (2002). "Markov Chain Monte Carlo Estimation of Exponential
-Random Graph Models." \emph{Journal of Social Structure} 3(2).
+pow_control()
+pow_control(m = 20L, max_iter = 60L)
 }

@@ -40,8 +40,9 @@ the first budget that could yield a usable calculator.
 
 Cost is dominated by the fits, and grows with the number of networks. The
 \code{smoke} preset was measured: with the default stochastic approximation
-(\code{\link[=pow_control]{pow_control()}}) it took 7 minutes on five cores, about 35 minutes of
-single-core time, with no failed fits. The larger presets have not been run.
+it took 7 minutes on five cores, about 35 minutes of single-core time, with no
+failed fits, using the estimator that \code{\link[=pow_fit]{pow_fit()}} has since replaced (see
+\code{\link[=pow_control]{pow_control()}}); the new one has not been timed on this preset. The larger presets have not been run.
 Scaling by the number of fits and by sample size, which is what the cost
 follows, puts \code{small} at around 2 hours on five cores and \code{full} at around
 65 hours. Treat those as rough: cost depends on the terms in each model and on

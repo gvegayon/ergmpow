@@ -36,9 +36,8 @@ coverage.}
 
 \item{cache_dir}{Directory for the fit cache, or \code{NULL} to disable caching.}
 
-\item{control}{An \code{ergm} control object, passed to \code{pow_fit()}. The default,
-\code{\link[=pow_control]{pow_control()}}, runs \code{ergm} serially and estimates by stochastic
-approximation.}
+\item{control}{Estimator settings, passed to \code{pow_fit()}; see
+\code{\link[=pow_control]{pow_control()}}.}
 
 \item{timeout}{Seconds allowed for fitting one model, passed to \code{pow_fit()},
 which kills the fit's R session at that point. A fit that times out counts
@@ -116,9 +115,8 @@ times). A network that is still degenerate after that is kept, and the sample
 is fitted anyway; \code{\link[=pow_sim_networks]{pow_sim_networks()}} warns about this when called directly,
 but inside \code{pow_empirical()} the warning is suppressed.
 
-\strong{2. Fit.} The pooled model is fitted to the whole sample, by stochastic
-approximation unless \code{control} says otherwise, through \code{\link[ergm.multi:Networks]{ergm.multi::Networks()}} and \code{ergm.multi::N()}, again
-conditional on each network's edge count (\code{constraints = ~edges}), giving
+\strong{2. Fit.} The pooled model is fitted to the whole sample by simulation, with
+each network conditioned on its own edge count (see \code{\link[=pow_control]{pow_control()}}), giving
 estimates \eqn{\hat\theta_k} and a variance matrix \eqn{\hat V}. The standard
 error of coefficient \eqn{k} is
 \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}. Fitting conditionally is
@@ -196,7 +194,7 @@ the number available, and at two under \verb{R CMD check}); that is limited to o
 machine and falls back to sequential on Windows. To use more machines, or any
 parallel backend, pass a cluster in \code{cl}: tasks are then handed out one at a
 time to whichever worker is free, so slow fits do not hold up the rest. Each
-worker needs \pkg{ergmpow} and its dependencies (\pkg{ergm}, \pkg{ergm.multi},
+worker needs \pkg{ergmpow} and its dependencies (\pkg{ergm},
 \pkg{callr}) installed, not just loaded in the calling session, and \code{cache_dir}
 must be on a file system every worker can see if you want the cache to be
 shared.

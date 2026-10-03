@@ -2,12 +2,33 @@
 
 # ergmpow 0.0.0.9000
 
+## Bug fixes
+
+* **`pow_fit()` now conditions on each network's own edge count.** It used to fit
+  the networks as one combined network through `ergm.multi`, where
+  `constraints = ~edges` holds only the *total* edge count, so edges moved
+  between networks and the fitted model was not the model that generated the
+  data. Estimates for terms tied to the edge count (`kstar2`, `kstar3`, `gwdsp`,
+  and to a lesser degree `gwesp`) were biased towards zero with standard errors
+  far too small: a `kstar2` effect of -0.081 was estimated as -0.016 with a
+  standard error of 0.002. `nodematch` and `mutual` were barely affected.
+  **Empirical power computed before this change, and anything trained on it, is
+  unreliable for those terms and should be regenerated.** The estimator is a
+  Fisher-scoring iteration on moments simulated network by network; see
+  `pow_control()`. `ergm.multi` is no longer needed.
+
+## Breaking changes
+
+* `pow_control()` now returns the settings of that estimator (`m`, `burnin`,
+  `interval`, `max_iter`, `tol`). It no longer takes `method` or `maxit`, nor
+  accepts `ergm` control arguments, and `pow_fit()` and `pow_empirical()` no
+  longer take an `ergm` control object. Cached fits made with the old settings
+  are not reused.
+
 ## New features
 
 * `data-raw/01-generate-training-data.R` generates empirical-power training data
   for a preset, resuming from the fit cache if interrupted.
-* `pow_control()` supplies the default `ergm` control, with `MCMLE.maxit` capped
-  at 10 and `parallel = 0`.
 * `pow_fit()` has a hard `timeout` (default 120 s): the model is estimated in a
   separate R session, which is killed when the time is up, so one model that will
   not converge cannot stall a run. Fits with implausible coefficients
@@ -29,7 +50,7 @@
   network from the prior, which fixes its number of edges, and simulates an ERGM
   conditional on that edge count (`constraints = ~edges`). The density prior is
   therefore respected exactly, and edge-count degeneracy cannot occur.
-  `pow_fit()` fits the matching conditional model through `ergm.multi` and
+  `pow_fit()` fits the matching conditional model and
   returns tidied coefficients with Wald tests against the true values.
 * `edges` and the size-adjusted `edges_logn` are not model terms and cannot be
   given an effect size: under the edge-count constraint they are not
@@ -51,7 +72,7 @@
   over, together with the effect-size ranges used when generating training data.
 * Internal machinery for parsing effect-size specifications such as
   `2 * mutual + 1 * nodematch('gender')`, padding them against the dictionary,
-  and turning them into `ergm.multi` formulas.
+  and turning them into `ergm` formulas.
 * Initial package scaffolding: `DESCRIPTION`, MIT license, roxygen2-based
   documentation, `pkgdown` configuration, and a `Makefile` wrapping the usual
   `devtools` targets.

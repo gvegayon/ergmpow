@@ -13,12 +13,12 @@ pow_fit(nets, spec, control = pow_control(), alpha = 0.05, timeout = 120)
 \item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}. Its effect sizes are
 the true values the estimates are tested against.}
 
-\item{control}{An \code{ergm} control object; see \code{\link[=pow_control]{pow_control()}}.}
+\item{control}{Estimator settings, from \code{\link[=pow_control]{pow_control()}}.}
 
 \item{alpha}{Significance level for the Wald tests.}
 
-\item{timeout}{Wall-clock seconds after which a fit is abandoned. MCMLE on a
-badly-conditioned specification can grind for minutes and still not
+\item{timeout}{Wall-clock seconds after which a fit is abandoned. Estimation on
+a badly-conditioned specification can grind for minutes and still not
 converge; such a fit is discarded anyway, so there is no reason to pay for
 it. A finite \code{timeout} runs the estimation in a separate R session (via
 \pkg{callr}) while this session waits, and kills that session when the time
@@ -43,9 +43,9 @@ on success). On failure, a zero-row data frame with \code{converged = FALSE} and
 the reason in \code{"message"}.
 }
 \description{
-Fits the pooled model implied by \code{spec} across a list of networks, using
-\code{\link[ergm.multi:Networks]{ergm.multi::Networks()}} to combine them and \code{N()} to evaluate terms on each,
-and tests each coefficient against the value the data were generated from.
+Fits the pooled model implied by \code{spec} across a list of networks, each
+conditional on its own edge count, and tests each coefficient against the
+value the data were generated from.
 }
 \section{The model}{
 
@@ -64,9 +64,8 @@ so the log-likelihood is
 The normalising constants \eqn{\kappa_i} cannot be computed, so
 \eqn{\hat\theta}, the value at which the simulated statistics match the
 observed ones (the maximiser of \eqn{\ell}), is found by simulation: by
-stochastic approximation by default, or by Monte Carlo maximum likelihood
-(MCMLE) on request (see "The estimation method"). The variance of the estimate
-is approximated by the inverse
+Fisher scoring on simulated moments (see "The estimation method"). The
+variance of the estimate is approximated by the inverse
 of the information matrix,
 \eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid m_i\}\big]^{-1}},
 again estimated by simulation, and the standard error of coefficient \eqn{k}
@@ -123,26 +122,12 @@ such as \code{\link[=pow_empirical]{pow_empirical()}} can skip it and move on.
 \section{The estimation method}{
 
 
-The default control, \code{\link[=pow_control]{pow_control()}}, estimates by stochastic approximation,
-which converges on the models with geometrically weighted terms that MCMLE
-often cannot finish; \code{pow_control("MCMLE")} gives Monte Carlo maximum
-likelihood instead. See \code{\link[=pow_control]{pow_control()}} for the method, the evidence, and the
-settings.
-
-Maximum pseudolikelihood (MPLE) is deliberately \emph{not} used despite being
-roughly a hundred times faster. Its point estimates are close, but its
-standard errors for dyad-dependent terms are far too small -- measured at
-roughly half the MCMLE value for \code{gwesp} -- which would inflate every power
-estimate that depends on them.
-}
-
-\section{The control object}{
-
-
-The \code{ergm} control object is a parameter so the fitting procedure can be
-swapped without touching the rest of the pipeline; it also forms part of the
-cache key in \code{\link[=pow_empirical]{pow_empirical()}}, so changing it invalidates cached fits rather
-than silently reusing them. It defaults to \code{\link[=pow_control]{pow_control()}}.
+The model is estimated by an iteration that simulates each network separately
+with its own edge count fixed; see \code{\link[=pow_control]{pow_control()}} for the method and for why
+the combined fit offered by \code{ergm.multi} is not used. Maximum pseudolikelihood
+(MPLE) is also deliberately \emph{not} used despite being much faster: its point
+estimates are close, but its standard errors for dyad-dependent terms are far
+too small, which would inflate every power estimate that depends on them.
 }
 
 \examples{
