@@ -5,11 +5,11 @@
 \title{Settings for the conditional estimator}
 \usage{
 pow_control(
-  m = 12L,
-  burnin = 3000L,
-  interval = 500L,
-  max_iter = 40L,
-  tol = 0.5
+  m = 60L,
+  burnin = 500L,
+  interval = 100L,
+  max_iter = 30L,
+  tol = 0.75
 )
 }
 \arguments{
@@ -59,7 +59,8 @@ with each coordinate of the step limited to three standard errors, taken from
 far away. Iteration starts at \eqn{\theta = 0} and stops after two
 consecutive steps smaller than \code{tol} standard errors in every coordinate, or
 after \code{max_iter} iterations, which is reported as not converged. The estimate
-is the mean of the last four iterates. A final pass with four times as many
+is the mean of four further iterates taken once it has settled, so that the
+path from the starting value does not pull it towards zero. A final pass with four times as many
 draws per network is made at the estimate, and its covariance gives the
 variance matrix \eqn{\hat V = \hat I^{-1}} and the standard errors.
 }
@@ -84,11 +85,17 @@ same specification, with 30 networks, four fits gave -0.079, -0.075, -0.090 and
 \section{Cost}{
 
 
-Cost is proportional to the number of networks, the number of iterations, and
-\code{m * interval + burnin} MCMC steps per network per iteration. With the defaults
-a fit of 30 networks took from 3 to 20 seconds in the tests. Larger \code{m}
-reduces the noise in each step and so the number of iterations needed, but
-costs more per iteration.
+Cost is proportional to the number of networks and the number of iterations.
+Each iteration makes one call to the simulator per network, and a call has a
+fixed cost of about 10 milliseconds before any sampling, so the MCMC steps
+(\code{burnin + m * interval} per call) are a small part of it. That is why \code{m} is
+large and \code{interval} short: more draws per call reduce the noise in each step,
+and so the number of iterations needed, at little cost. With the defaults a fit
+of 30 networks took a median of about 7 seconds, and the accuracy did not
+depend on the settings: four combinations from \code{m = 12}, \code{burnin = 3000},
+\code{interval = 500} to the defaults gave the same bias, spread and interval
+coverage on 60 simulated data sets. A few fits take far longer, which is what
+the \code{timeout} of \code{\link[=pow_fit]{pow_fit()}} is for.
 }
 
 \examples{

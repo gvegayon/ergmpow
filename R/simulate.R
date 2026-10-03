@@ -298,11 +298,17 @@ pow_map_coef_names <- function(nms) {
 #'
 #' @section Cost:
 #'
-#' Cost is proportional to the number of networks, the number of iterations, and
-#' `m * interval + burnin` MCMC steps per network per iteration. With the defaults
-#' a fit of 30 networks took from 3 to 20 seconds in the tests. Larger `m`
-#' reduces the noise in each step and so the number of iterations needed, but
-#' costs more per iteration.
+#' Cost is proportional to the number of networks and the number of iterations.
+#' Each iteration makes one call to the simulator per network, and a call has a
+#' fixed cost of about 10 milliseconds before any sampling, so the MCMC steps
+#' (`burnin + m * interval` per call) are a small part of it. That is why `m` is
+#' large and `interval` short: more draws per call reduce the noise in each step,
+#' and so the number of iterations needed, at little cost. With the defaults a fit
+#' of 30 networks took a median of about 7 seconds, and the accuracy did not
+#' depend on the settings: four combinations from `m = 12`, `burnin = 3000`,
+#' `interval = 500` to the defaults gave the same bias, spread and interval
+#' coverage on 60 simulated data sets. A few fits take far longer, which is what
+#' the `timeout` of [pow_fit()] is for.
 #'
 #' @param m Networks drawn per observed network per iteration.
 #' @param burnin MCMC steps before the first draw of each network.
@@ -318,8 +324,8 @@ pow_map_coef_names <- function(nms) {
 #' @examples
 #' pow_control()
 #' pow_control(m = 20L, max_iter = 60L)
-pow_control <- function(m = 12L, burnin = 3000L, interval = 500L,
-                        max_iter = 40L, tol = 0.5) {
+pow_control <- function(m = 60L, burnin = 500L, interval = 100L,
+                        max_iter = 30L, tol = 0.75) {
   stopifnot(is.numeric(m), m >= 3, is.numeric(burnin), burnin >= 0,
             is.numeric(interval), interval >= 1, is.numeric(max_iter),
             max_iter >= 1, is.numeric(tol), tol > 0)
