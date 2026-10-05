@@ -93,6 +93,7 @@ they correlate 0.914, and the gap was concentrated in `gwdsp` and `kstar2`.
 | `04-ergm-comparison.R` | The ERGM comparison above |
 | `05-null-vs-alternative-information.R` | Logit: information at the truth against null information in the critical value |
 | `06-large-effect-null-vs-truth.R` | Same, with a large effect where the two informations differ (ratio 1.36) |
+| `07-delta-method-correction.R` | Delta-method correction for the dependence of the SE on the estimate |
 | `data/logit_power_10x.rds` | Logit results |
 | `data/ergm_information_baseline.rds` | Information-matrix SE and power per cell |
 | `data/small_v1_pooled_fit.rds` | Empirical power, earlier estimator |
@@ -100,3 +101,4 @@ they correlate 0.914, and the gap was concentrated in `gwdsp` and `kstar2`.
 | `data/ergm_comparison.rds` | Merged comparison table |
 | `data/null_vs_alternative.rds` | Results of `05` |
 | `data/large_effect_null_vs_truth.rds` | Results of `06` |
+| `data/delta_method_correction.rds` | Results of `07` |
