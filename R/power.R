@@ -126,9 +126,8 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' is fitted anyway; [pow_sim_networks()] warns about this when called directly,
 #' but inside `pow_empirical()` the warning is suppressed.
 #'
-#' **2. Fit.** The pooled model is fitted to the whole sample, by stochastic
-#' approximation unless `control` says otherwise, through [ergm.multi::Networks()] and `ergm.multi::N()`, again
-#' conditional on each network's edge count (`constraints = ~edges`), giving
+#' **2. Fit.** The pooled model is fitted to the whole sample by simulation, with
+#' each network conditioned on its own edge count (see [pow_control()]), giving
 #' estimates \eqn{\hat\theta_k} and a variance matrix \eqn{\hat V}. The standard
 #' error of coefficient \eqn{k} is
 #' \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}. Fitting conditionally is
@@ -200,7 +199,7 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' machine and falls back to sequential on Windows. To use more machines, or any
 #' parallel backend, pass a cluster in `cl`: tasks are then handed out one at a
 #' time to whichever worker is free, so slow fits do not hold up the rest. Each
-#' worker needs \pkg{ergmpow} and its dependencies (\pkg{ergm}, \pkg{ergm.multi},
+#' worker needs \pkg{ergmpow} and its dependencies (\pkg{ergm},
 #' \pkg{callr}) installed, not just loaded in the calling session, and `cache_dir`
 #' must be on a file system every worker can see if you want the cache to be
 #' shared.
@@ -231,9 +230,8 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' @param alpha Significance level of the Wald tests, and one minus the nominal
 #'   coverage.
 #' @param cache_dir Directory for the fit cache, or `NULL` to disable caching.
-#' @param control An `ergm` control object, passed to `pow_fit()`. The default,
-#'   [pow_control()], runs `ergm` serially and estimates by stochastic
-#'   approximation.
+#' @param control Estimator settings, passed to `pow_fit()`; see
+#'   [pow_control()].
 #' @param timeout Seconds allowed for fitting one model, passed to `pow_fit()`,
 #'   which kills the fit's R session at that point. A fit that times out counts
 #'   as failed. `Inf` disables the limit.
@@ -398,8 +396,9 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
 #'
 #' Cost is dominated by the fits, and grows with the number of networks. The
 #' `smoke` preset was measured: with the default stochastic approximation
-#' ([pow_control()]) it took 7 minutes on five cores, about 35 minutes of
-#' single-core time, with no failed fits. The larger presets have not been run.
+#' it took 7 minutes on five cores, about 35 minutes of single-core time, with no
+#' failed fits, using the estimator that [pow_fit()] has since replaced (see
+#' [pow_control()]); the new one has not been timed on this preset. The larger presets have not been run.
 #' Scaling by the number of fits and by sample size, which is what the cost
 #' follows, puts `small` at around 2 hours on five cores and `full` at around
 #' 65 hours. Treat those as rough: cost depends on the terms in each model and on

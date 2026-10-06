@@ -224,10 +224,11 @@ pow_check_directed <- function(prior, spec) {
 
 # Fitting ---------------------------------------------------------------------
 
-#' Map ergm.multi coefficient names back onto dictionary keys
+#' Map statistic names back onto dictionary keys
 #'
-#' `ergm.multi` labels coefficients as `N(<lm>)~<term>`, e.g.
-#' `N(1)~gwesp.fixed.0.5` or `N(1)~nodematch.gender`.
+#' `ergm` names a statistic after its term, e.g. `gwesp.fixed.0.5` or
+#' `nodematch.gender`. A prefix of the form `N(1)~`, as `ergm.multi` used to
+#' add, is ignored.
 #'
 #' @param nms Character vector of coefficient names.
 #' @return Character vector of dictionary keys; `NA` for anything unrecognised.
@@ -245,88 +246,113 @@ pow_map_coef_names <- function(nms) {
   }, character(1), USE.NAMES = FALSE)
 }
 
-#' Default `ergm` control for power simulation
+#' Settings for the conditional estimator
 #'
-#' Two estimation methods are available. The default, **stochastic
-#' approximation**, is what [pow_fit()] uses unless told otherwise; `"MCMLE"`
-#' is the alternative.
+#' [pow_fit()] estimates the model by simulation, using the iteration described
+#' here. The settings control its cost and its precision.
 #'
-#' Stochastic approximation (Robbins-Monro, in the form Snijders (2002) gave for
-#' ERGMs) never evaluates the likelihood. It moves the parameter towards the
-#' point at which the *simulated* statistics match the observed ones,
+#' @section The iteration:
 #'
-#' \deqn{\theta^{(t+1)} = \theta^{(t)} - a_t\, D^{-1}\big(\bar s^{(t)} - s_{\mathrm{obs}}\big),}
+#' Write \eqn{s(y)} for the vector of statistics of the model's terms and
+#' \eqn{s_i} for the observed statistics of network \eqn{i}. Conditional on its
+#' edge count, network \eqn{i} has the distribution given in [pow_fit()], and the
+#' score of the log-likelihood at \eqn{\theta} is
 #'
-#' where \eqn{\bar s^{(t)}} is the mean statistic of networks simulated at
-#' \eqn{\theta^{(t)}}, \eqn{s_{\mathrm{obs}}} is the observed statistic, \eqn{D}
-#' is an estimate of how the expected statistics respond to \eqn{\theta}, and
-#' the gain \eqn{a_t} shrinks as the iteration proceeds. A final phase simulates
-#' at the estimate to obtain its standard errors. The method is the same
-#' whether the model is conditional on the edge count or not.
+#' \deqn{U(\theta) = \sum_{i=1}^{n} \big[s_i - E_\theta\{s(Y_i) \mid m_i\}\big],}
 #'
-#' It is the default because it copes with exactly the models that are hard for
-#' MCMLE, those with geometrically weighted terms. On specifications with
-#' `gwesp` and `gwdsp` together or a positive `kstar2`, where MCMLE reached the
-#' 120 second limit in half of the fits tried, stochastic approximation
-#' converged in all of them, in about 9 seconds on average against 72, and
-#' recovered the effect sizes to within a few hundredths. On easy models it is
-#' slower (about 5 seconds against 2) and gives the same estimates and standard
-#' errors to two decimal places. It cannot rescue a specification that cannot be
-#' estimated: on `gwesp` = 0.77 with a positive `kstar2` it converged to
-#' absurd values, which is why [pow_terms()] keeps those effect sizes small.
+#' with derivative \eqn{-I(\theta)}, where
+#' \eqn{I(\theta) = \sum_i \mathrm{Cov}_\theta\{s(Y_i) \mid m_i\}}. Neither
+#' expectation can be computed, so each iteration estimates them by simulation:
+#' for every network, `m` networks are drawn at the current \eqn{\theta} by MCMC
+#' with that network's own edge count fixed (`constraints = ~edges`), starting
+#' from the observed network, after `burnin` steps and `interval` steps between
+#' draws. The sample mean and covariance stand in for the expectation and for
+#' \eqn{I}, and the parameter moves by a Fisher-scoring step,
 #'
-#' `parallel = 0` in both cases, because the replicate loop already saturates
-#' the cores and nested parallelism would only thrash.
+#' \deqn{\theta^{(t+1)} = \theta^{(t)} + \hat I^{-1}\, \hat U,}
 #'
-#' @section Heavier settings:
+#' with each coordinate of the step limited to three standard errors, taken from
+#' \eqn{\hat I^{-1}}, so that a noisy early iteration cannot throw the estimate
+#' far away. Iteration starts at \eqn{\theta = 0} and stops after two
+#' consecutive steps smaller than `tol` standard errors in every coordinate, or
+#' after `max_iter` iterations, which is reported as not converged. The estimate
+#' is the mean of four further iterates taken once it has settled, so that the
+#' path from the starting value does not pull it towards zero. A final pass with four times as many
+#' draws per network is made at the estimate, and its covariance gives the
+#' variance matrix \eqn{\hat V = \hat I^{-1}} and the standard errors.
 #'
-#' The defaults of `ergm` are used for the stochastic approximation tuning
-#' parameters. Larger values buy a more precise estimate on large networks at a
-#' large cost on small ones: `SA.samplesize = 1024 * 8`, `SA.burnin = 1024 * 64`,
-#' `SA.interval = 1024 * 8` and `SA.phase3_n = 1024 * 4` took about 100 seconds
-#' on a ten-network sample for which the defaults took 5, with estimates equal to
-#' two decimals. They can be passed through `...`.
+#' @section Why not `ergm.multi`:
 #'
-#' Do not set `MCMC.return.stats = FALSE` here. It saves memory but removes the
-#' sample from which the standard errors are computed, and every fit then fails
-#' with non-finite standard errors.
+#' The conditional model fixes the edge count of *each* network. `ergm.multi`
+#' fits the networks as one combined block-diagonal network, and
+#' `constraints = ~edges` fixes the edge count of that combined network, so edges
+#' move between networks during sampling: in a test with 150 networks the edge
+#' count changed in 149 of them, by up to 105 edges. The fitted model then is not
+#' the model that generated the data. The effect was large for terms whose
+#' statistics are strongly related to the edge count: for a `kstar2` effect of
+#' -0.081 the combined fit returned -0.016 with a standard error of 0.002, and
+#' the score at that value was 17 standard deviations from zero. This estimator
+#' simulates each network separately, so the constraint is the right one. On the
+#' same specification, with 30 networks, four fits gave -0.079, -0.075, -0.090 and
+#' -0.079, with standard errors near 0.009.
 #'
-#' @param method `"Stochastic-Approximation"` (the default) or `"MCMLE"`.
-#' @param maxit Maximum MCMLE iterations. Only used when `method = "MCMLE"`. It
-#'   is cut to 10 from the default 60: when MCMLE has not converged after a
-#'   handful of iterations it rarely does with more, so the cap bounds the cost
-#'   of the fits that were never going to succeed.
-#' @param ... Further arguments to [ergm::control.ergm()], for example the
-#'   `SA.*` tuning parameters.
-#' @return An `ergm` control object.
+#' @section Cost:
 #'
-#' @references
-#' Snijders TAB (2002). "Markov Chain Monte Carlo Estimation of Exponential
-#' Random Graph Models." *Journal of Social Structure* 3(2).
+#' Cost is proportional to the number of networks and the number of iterations.
+#' Each iteration makes one call to the simulator per network, and a call has a
+#' fixed cost of about 10 milliseconds before any sampling, so the MCMC steps
+#' (`burnin + m * interval` per call) are a small part of it. That is why `m` is
+#' large and `interval` short: more draws per call reduce the noise in each step,
+#' and so the number of iterations needed, at little cost. With the defaults a fit
+#' of 30 networks took a median of about 7 seconds, and the accuracy did not
+#' depend on the settings: four combinations from `m = 12`, `burnin = 3000`,
+#' `interval = 500` to the defaults gave the same bias, spread and interval
+#' coverage on 60 simulated data sets. A few fits take far longer, which is what
+#' the `timeout` of [pow_fit()] is for.
+#'
+#' @param m Networks drawn per observed network per iteration.
+#' @param burnin MCMC steps before the first draw of each network.
+#' @param interval MCMC steps between draws.
+#' @param max_iter Maximum number of iterations.
+#' @param tol Step size, in standard errors, below which the iteration has
+#'   settled.
+#' @return An object of class `pow_control`, a list of the settings. It forms
+#'   part of the cache key in [pow_empirical()], so changing any setting
+#'   invalidates cached fits instead of silently reusing them.
 #'
 #' @export
 #' @examples
-#' str(pow_control(), max.level = 0)
-#' str(pow_control("MCMLE"), max.level = 0)
-pow_control <- function(method = c("Stochastic-Approximation", "MCMLE"),
-                        maxit = 10L, ...) {
-  method <- match.arg(method)
-  if (method == "MCMLE") {
-    ergm::control.ergm(parallel = 0, MCMLE.maxit = maxit, ...)
-  } else {
-    ergm::control.ergm(parallel = 0, main.method = "Stochastic-Approximation", ...)
-  }
+#' pow_control()
+#' pow_control(m = 20L, max_iter = 60L)
+pow_control <- function(m = 60L, burnin = 500L, interval = 100L,
+                        max_iter = 30L, tol = 0.75) {
+  stopifnot(is.numeric(m), m >= 3, is.numeric(burnin), burnin >= 0,
+            is.numeric(interval), interval >= 1, is.numeric(max_iter),
+            max_iter >= 1, is.numeric(tol), tol > 0)
+  structure(list(m = as.integer(m), burnin = as.integer(burnin),
+                 interval = as.integer(interval), max_iter = as.integer(max_iter),
+                 tol = tol), class = "pow_control")
 }
 
-#' Estimate one conditional multilevel ERGM
+#' @export
+print.pow_control <- function(x, ...) {
+  cat("ergmpow estimator settings: m = ", x$m, ", burnin = ", x$burnin,
+      ", interval = ", x$interval, ", max_iter = ", x$max_iter,
+      ", tol = ", x$tol, "\n", sep = "")
+  invisible(x)
+}
+
+#' Estimate the conditional model by simulation
 #'
-#' The part of [pow_fit()] that runs `ergm`. It is kept free of any reference to
-#' this package's internals, using only `::` calls, so that it can be sent to a
-#' fresh R session that has `ergm` and `ergm.multi` but not `ergmpow` itself.
+#' The part of [pow_fit()] that does the work (see [pow_control()] for the
+#' iteration). It is kept free of any reference to this package's internals,
+#' using only `::` calls, so that it can be sent to a fresh R session that has
+#' `ergm` but not `ergmpow` itself.
 #'
 #' @param nets A list of `network` objects.
-#' @param frm_txt The model formula as text, with the left-hand side `NN`.
-#' @param control An `ergm` control object.
+#' @param rhs_txt The right-hand side of the model formula as text, for
+#'   example `kstar(2) + nodematch("gender")`.
+#' @param control A `pow_control` object.
 #' @param seed Seed set before fitting. A fresh R session otherwise starts from a
 #'   random seed, so the fit would not follow from the seed of the task that
 #'   asked for it.
@@ -335,25 +361,82 @@ pow_control <- function(method = c("Stochastic-Approximation", "MCMLE"),
 #'   would turn the same seed into different draws.
 #' @return A list with `coef`, `vcov` and `failure`.
 #' @noRd
-pow_ergm_worker <- function(nets, frm_txt, control, seed, rng_kind) {
+pow_cmle_worker <- function(nets, rhs_txt, control, seed, rng_kind) {
   set.seed(seed, kind = rng_kind[1L], normal.kind = rng_kind[2L],
            sample.kind = rng_kind[3L])
-  env <- new.env(parent = baseenv())
-  env$NN <- ergm.multi::Networks(nets)
-  frm <- stats::as.formula(frm_txt, env = env)
-  fit <- suppressMessages(suppressWarnings(
-    ergm::ergm(frm, constraints = ~edges, control = control)
-  ))
-  list(coef = stats::coef(fit),
-       vcov = tryCatch(stats::vcov(fit), error = function(e) NULL),
-       failure = isTRUE(fit$failure))
+
+  frms <- lapply(nets, function(net) {
+    env <- new.env(parent = baseenv())
+    env$net <- net
+    stats::as.formula(paste("net ~", rhs_txt), env = env)
+  })
+  obs <- lapply(frms, function(f) ergm::summary_formula(f))
+  nms <- names(obs[[1L]])
+  k <- length(nms)
+  s_obs <- Reduce(`+`, lapply(obs, as.numeric))
+
+  # Expected statistics and their covariance at `theta`, summed over networks.
+  moments <- function(theta, m) {
+    e <- numeric(k)
+    info <- matrix(0, k, k)
+    for (f in frms) {
+      st <- suppressMessages(suppressWarnings(ergm::simulate_formula(
+        f, coef = theta, nsim = m, constraints = ~edges, output = "stats",
+        control = ergm::control.simulate.formula(
+          MCMC.burnin = control$burnin, MCMC.interval = control$interval))))
+      st <- as.matrix(st)[, nms, drop = FALSE]
+      e <- e + colMeans(st)
+      info <- info + stats::cov(st)
+    }
+    list(e = e, info = info)
+  }
+
+  inv <- function(a) tryCatch(solve(a), error = function(e) NULL)
+
+  step_once <- function(theta, m) {
+    mo <- moments(theta, m)
+    vc <- inv(mo$info)
+    if (is.null(vc) || any(!is.finite(vc))) return(NULL)
+    se <- sqrt(pmax(diag(vc), 0))
+    step <- as.numeric(vc %*% (s_obs - mo$e))
+    step <- sign(step) * pmin(abs(step), 3 * se)
+    list(theta = theta + step, z = abs(step) / se)
+  }
+
+  theta <- numeric(k)
+  calm <- 0L
+  for (it in seq_len(control$max_iter)) {
+    nx <- step_once(theta, control$m)
+    if (is.null(nx)) {
+      return(list(coef = stats::setNames(theta, nms), vcov = NULL, failure = TRUE))
+    }
+    theta <- nx$theta
+    calm <- if (all(nx$z < control$tol)) calm + 1L else 0L
+    if (calm >= 2L) break
+  }
+  converged <- calm >= 2L
+
+  # Average the iterates taken once the iteration has settled, not the path that
+  # led there: those early iterates still carry the pull of the starting value.
+  post <- list()
+  for (j in seq_len(4L)) {
+    nx <- step_once(theta, control$m)
+    if (is.null(nx)) break
+    theta <- nx$theta
+    post[[j]] <- theta
+  }
+  if (length(post)) theta <- colMeans(do.call(rbind, post))
+  final <- moments(theta, 4L * control$m)
+  vc <- inv(final$info)
+  if (!is.null(vc)) dimnames(vc) <- list(nms, nms)
+  list(coef = stats::setNames(theta, nms), vcov = vc, failure = !converged)
 }
 
 #' Fit one multilevel ERGM
 #'
-#' Fits the pooled model implied by `spec` across a list of networks, using
-#' [ergm.multi::Networks()] to combine them and `N()` to evaluate terms on each,
-#' and tests each coefficient against the value the data were generated from.
+#' Fits the pooled model implied by `spec` across a list of networks, each
+#' conditional on its own edge count, and tests each coefficient against the
+#' value the data were generated from.
 #'
 #' @section The model:
 #'
@@ -371,9 +454,8 @@ pow_ergm_worker <- function(nets, frm_txt, control, seed, rng_kind) {
 #' The normalising constants \eqn{\kappa_i} cannot be computed, so
 #' \eqn{\hat\theta}, the value at which the simulated statistics match the
 #' observed ones (the maximiser of \eqn{\ell}), is found by simulation: by
-#' stochastic approximation by default, or by Monte Carlo maximum likelihood
-#' (MCMLE) on request (see "The estimation method"). The variance of the estimate
-#' is approximated by the inverse
+#' Fisher scoring on simulated moments (see "The estimation method"). The
+#' variance of the estimate is approximated by the inverse
 #' of the information matrix,
 #' \eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid m_i\}\big]^{-1}},
 #' again estimated by simulation, and the standard error of coefficient \eqn{k}
@@ -424,33 +506,21 @@ pow_ergm_worker <- function(nets, frm_txt, control, seed, rng_kind) {
 #'
 #' @section The estimation method:
 #'
-#' The default control, [pow_control()], estimates by stochastic approximation,
-#' which converges on the models with geometrically weighted terms that MCMLE
-#' often cannot finish; `pow_control("MCMLE")` gives Monte Carlo maximum
-#' likelihood instead. See [pow_control()] for the method, the evidence, and the
-#' settings.
-#'
-#' Maximum pseudolikelihood (MPLE) is deliberately *not* used despite being
-#' roughly a hundred times faster. Its point estimates are close, but its
-#' standard errors for dyad-dependent terms are far too small -- measured at
-#' roughly half the MCMLE value for `gwesp` -- which would inflate every power
-#' estimate that depends on them.
-#'
-#' @section The control object:
-#'
-#' The `ergm` control object is a parameter so the fitting procedure can be
-#' swapped without touching the rest of the pipeline; it also forms part of the
-#' cache key in [pow_empirical()], so changing it invalidates cached fits rather
-#' than silently reusing them. It defaults to [pow_control()].
+#' The model is estimated by an iteration that simulates each network separately
+#' with its own edge count fixed; see [pow_control()] for the method and for why
+#' the combined fit offered by `ergm.multi` is not used. Maximum pseudolikelihood
+#' (MPLE) is also deliberately *not* used despite being much faster: its point
+#' estimates are close, but its standard errors for dyad-dependent terms are far
+#' too small, which would inflate every power estimate that depends on them.
 #'
 #' @param nets A list of `network` objects, for instance from
 #'   [pow_sim_networks()].
 #' @param spec A model specification, from [pow_spec()]. Its effect sizes are
 #'   the true values the estimates are tested against.
-#' @param control An `ergm` control object; see [pow_control()].
+#' @param control Estimator settings, from [pow_control()].
 #' @param alpha Significance level for the Wald tests.
-#' @param timeout Wall-clock seconds after which a fit is abandoned. MCMLE on a
-#'   badly-conditioned specification can grind for minutes and still not
+#' @param timeout Wall-clock seconds after which a fit is abandoned. Estimation on
+#'   a badly-conditioned specification can grind for minutes and still not
 #'   converge; such a fit is discarded anyway, so there is no reason to pay for
 #'   it. A finite `timeout` runs the estimation in a separate R session (via
 #'   \pkg{callr}) while this session waits, and kills that session when the time
@@ -496,13 +566,14 @@ pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
     out
   }
 
-  frm_txt <- paste0("NN ", paste(deparse(pow_spec_formula(spec)), collapse = ""))
+  stopifnot(inherits(control, "pow_control"))
+  rhs_txt <- paste(deparse(pow_sim_formula(spec)$formula[[2L]]), collapse = "")
   # Drawn here, from the caller's stream, so that a fit is reproducible from the
   # seed of the task that asked for it whichever session ends up running it.
   seed <- sample.int(.Machine$integer.max, 1L)
   rng_kind <- RNGkind()
 
-  # MCMLE on a badly-conditioned specification can grind for minutes and still
+  # Estimation on a badly-conditioned specification can grind for minutes and still
   # not converge. Such a fit is discarded anyway, so there is no reason to pay
   # for it. The only reliable way to stop one is from outside: the model is
   # estimated in a separate R session while this one waits, and the session is
@@ -510,12 +581,12 @@ pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
   # interrupt, which ergm can catch itself and carry on past.
   fit <- tryCatch({
     if (is.finite(timeout) && timeout > 0) {
-      worker <- pow_ergm_worker
+      worker <- pow_cmle_worker
       environment(worker) <- globalenv()   # the child has no ergmpow to load
-      callr::r(worker, list(nets, frm_txt, control, seed, rng_kind), timeout = timeout,
+      callr::r(worker, list(nets, rhs_txt, control, seed, rng_kind), timeout = timeout,
                stdout = NULL, stderr = NULL)
     } else {
-      pow_ergm_worker(nets, frm_txt, control, seed, rng_kind)
+      pow_cmle_worker(nets, rhs_txt, control, seed, rng_kind)
     }
   }, callr_timeout_error = function(e) {
     structure(list(message = sprintf("fit exceeded the %g second time limit", timeout)),
