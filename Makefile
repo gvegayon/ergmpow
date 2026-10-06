@@ -33,5 +33,8 @@ site:
 README.md: README.qmd
 	quarto render README.qmd
 
+notes/model-architecture.md: notes/model-architecture.qmd
+	quarto render notes/model-architecture.qmd
+
 clean:
 	rm -rf docs/ *.Rcheck/ ergmpow_*.tar.gz

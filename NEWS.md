@@ -27,6 +27,14 @@
 
 ## New features
 
+* **A power model.** `pow_training_data()` runs the simulations of a training
+  design, `pow_train()` fits a small network (libtorch) to the resulting power
+  curves, `pow_predict()` gives the predicted power of each term at any number
+  of networks, and `pow_calc()` returns the smallest number of networks that
+  reaches a target power. A trained model is plain R data, so it can be saved
+  with `saveRDS()` and used without libtorch. This first version summarises the
+  prior with a few numbers; the graph and sufficient-statistic embeddings in
+  the README are not implemented yet.
 * `data-raw/01-generate-training-data.R` generates empirical-power training data
   for a preset, resuming from the fit cache if interrupted.
 * `pow_fit()` has a hard `timeout` (default 120 s): the model is estimated in a
