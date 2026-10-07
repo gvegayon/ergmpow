@@ -73,15 +73,15 @@ I(\theta \mid N_i, m_i, x_i) = \mathrm{Cov}_\theta\left[s(Y) \mid |Y| = m_i\righ
 
 $\bar I$ is estimated by Monte Carlo. We draw network setups (size, density, node attributes) from the prior and simulate from the conditional ERGM at the fixed $\theta$ for each one. We then take the covariance of the statistics within each setup and average across setups.
 
-**3. Power and sample size.** The Wald test of $H_0: \theta_k = 0$ at level $\alpha$ has standard error $\mathrm{SE}_k(n) = \sqrt{[\bar I^{-1}]_{kk}/n}$, so
+**3. Power and sample size.** Write $v_k$ for the $k$-th diagonal element of $\bar I^{-1}$. The Wald test of $H_0: \theta_k = 0$ at level $\alpha$ has standard error $\mathrm{SE}_k(n) = \sqrt{v_k / n}$, so
 
 ```math
 \text{power}_k(n) = \Phi\left(\frac{|\theta_k|}{\mathrm{SE}_k(n)} - z_{1-\alpha/2}\right),
 \qquad
-n^*_k = \frac{(z_{1-\alpha/2} + z_{\text{power}})^2\,[\bar I^{-1}]_{kk}}{\theta_k^2}
+n^{\ast}_k = \frac{(z_{1-\alpha/2} + z_{\text{power}})^2\, v_k}{\theta_k^2}
 ```
 
-The required number of networks is $\max_k n^*_k$. Using the full inverse $[\bar I^{-1}]_{kk}$, rather than $1/\bar I_{kk}$, accounts for correlation between terms. That correlation (for example between `gwesp` and `kstar`) is what makes some specifications expensive.
+The required number of networks is the largest of these, $\max_k n_k^{\ast}$. Taking $v_k$ from the full inverse, rather than using $1/\bar I_{kk}$, accounts for correlation between terms. That correlation (for example between `gwesp` and `kstar`) is what makes some specifications expensive.
 
 ```mermaid
 flowchart LR

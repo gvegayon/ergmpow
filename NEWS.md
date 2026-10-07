@@ -6,9 +6,8 @@
 
 * **Power now comes from the information matrix, not from a trained model.**
   `pow_calc()` takes a design formula, `prior ~ effect sizes`, and returns the
-  required number of networks for each term in closed form,
-  $n^*_k = (z_{1-\alpha/2} + z_p)^2 [\bar I^{-1}]_{kk} / \theta_k^2$, with
-  $\bar I$ the information per network. No ERGM is fitted, and a
+  required number of networks for each term in closed form from $\bar I$, the
+  information per network. No ERGM is fitted, and a
   calculation takes seconds. The old `pow_calc(model, prior, spec, power)`
   signature is gone. The output has a `binding` flag for the term that sets the
   study's sample size and a jackknife Monte Carlo standard error, `n_mcse`.
