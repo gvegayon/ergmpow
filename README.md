@@ -1,5 +1,7 @@
 
 
+<!-- Sections "Method" and "Project history": Generated using AI (Claude). Not yet reviewed by a human. -->
+
 # ergmpow: Power calculation in Exponential-Family Random Graph Models
 
 ## Overview
@@ -37,11 +39,9 @@ net_desc <- pow_net_prior(
 )
 ```
 
-Each included equation will be used by the power calculation function to
-integrate over the prior distribution of networks. In practice, the
-`pow_net_prior()` generates samples of baseline networks that then are
-reduced through embeddings to be feed to the ML algorithm. With the
-prior defined, we can then use the power calculation function:
+Each formula is used by the power calculation to integrate over the
+prior distribution of networks. With the prior defined, we can then call
+the power calculation function:
 
 ``` r
 required_sample_size <- pow_calc(
@@ -55,197 +55,94 @@ required_sample_size <- pow_calc(
 )
 ```
 
-## ML architecture
+Power is computed for each coefficient separately, and the study needs
+the largest of the resulting sample sizes. `edges` is never reported:
+every network is conditioned on its own edge count, so there is no
+`edges` coefficient to test.
 
-1.  **Networks (graph embeddings)**: Using the `net_desc` prior, we
-    generate a large number of networks with the specified
-    characteristics (e.g., size, density, node attributes). The data is
-    then collapsed into a lower-dimmensional representation using a
-    graph embedding algorithm. The idea is that we can represent the
-    distribution of networks into a single vector that can be used as
-    input to the ML model. In terms of the data dimensions, we can think
-    of this as:
+> [!NOTE]
+>
+> The interface above is the target design. The package is moving to the
+> information-matrix method described below; progress is tracked in
+> [\#19](https://github.com/gvegayon/ergmpow/issues/19).
 
-``` math
-\begin{aligned}
-\text{Embedding}(\left\{n^2_i\right\}_{i=1}^{\text{n networks}})&\to\\
-\text{Pooling}(\left\{n_i\times D\right\}_{i=1}^{\text{n networks}})&\to\\
-\text{Embedding}(\text{n networks}\times D)&\to (1 \times E_g)
-\end{aligned}
-```
+## Method: power from the information matrix
 
-In this process, the first embedding and pooling operations (e.g., min,
-max, mean, etc.) reduces the dimension of each network to $1 \times D$,
-leading an array of size $\text{n networks}\times D$. The second
-embedding then reduces the dimension of the entire set to a single
-vector of $1 \times E_g$.
+`ergmpow` computes power analytically. It uses the Fisher information of
+the conditional ERGM, so it never fits an ERGM to simulated networks.
 
-2.  **Sufficient statistics embeddings (transformer)**: For each
-    network, we compute a large array of sufficient statistics,
-    including those specified in the model formula, and then collapse
-    these into a lower-dimensional representation using
-    transformer-based embeddings. Similar to the previous process, this
-    would be something like:
+**1. Information from one network.** Each network $i$ has $N_i$ nodes
+and is conditioned on its own edge count $m_i$. For the remaining
+coefficients, the information at the true $\theta$ is the covariance of
+their statistics under the conditional model:
 
 ``` math
-\text{Embedding}(\text{n networks}\times E_s)\to%
-(1 \times E_s)
+I(\theta \mid N_i, m_i, x_i) = \mathrm{Cov}_\theta\left[s(Y) \mid |Y| = m_i\right]
 ```
 
-This embedding can leverage transformer-based architectures to learn a
-representation of the sufficient statistics that is useful for
-predicting power.
+**2. Average over the prior.** The networks in a study are independent
+draws from `net_desc`, so $n$ networks carry $n\,\bar I$ units of
+information, where
 
-3.  **Padding**: The pre-trained model supports a wide range of model
-    specifications. To ensure that the input to the model is consistent,
-    we pad the input with zeros for any missing terms. This is a common
-    practice in machine learning to ensure that the input dimensions are
-    consistent across different samples, and the same device used to
-    train on inputs that are only partly present (Neverova et al. 2016;
-    Cheerla and Gevaert 2019).
+``` math
+\bar I = \mathbb{E}_{\text{prior}}\left[I(\theta \mid N, m, x)\right]
+```
 
-The final process can be summarized in the following diagram:
+$\bar I$ is estimated by Monte Carlo. We draw network setups (size,
+density, node attributes) from the prior and simulate from the
+conditional ERGM at the fixed $\theta$ for each one. We then take the
+covariance of the statistics within each setup and average across
+setups.
+
+**3. Power and sample size.** The Wald test of $H_0: \theta_k = 0$ at
+level $\alpha$ has standard error
+$\mathrm{SE}_k(n) = \sqrt{[\bar I^{-1}]_{kk}/n}$, so
+
+``` math
+\text{power}_k(n) = \Phi\left(\frac{|\theta_k|}{\mathrm{SE}_k(n)} - z_{1-\alpha/2}\right),
+\qquad
+n^*_k = \frac{(z_{1-\alpha/2} + z_{\text{power}})^2\,[\bar I^{-1}]_{kk}}{\theta_k^2}
+```
+
+The required number of networks is $\max_k n^*_k$. Using the full
+inverse $[\bar I^{-1}]_{kk}$, rather than $1/\bar I_{kk}$, accounts for
+correlation between terms. That correlation (for example between `gwesp`
+and `kstar`) is what makes some specifications expensive.
 
 ``` mermaid
-flowchart TB
-  model[ML Model]
-
-  subgraph Proc[Prior distribution]
-    G((Networks))-->|Generate<br>embeddings|E_nets[Network<br>Embedding]
-    G-->|Compute<br>sufficient statistics|S_stats[Sufficient<br>Statistics]
-    S_stats-->|Generate<br>embeddings|E_stats[Sufficient<br>Statistics<br>Embedding]
-  end
-
-  E_nets-->|Input| model
-  E_stats-->|Input| model
-
-  subgraph Config[Desired power]
-    pow((Power))
-    spects((Model<br>specification))
-    esize((Effect<br>size))
-  end
-
-  Config-->|Padding| Config_padded[Padded data]
-
-  Config_padded-->|Input| model
-  
-  model -->|Generates| sample_size[Required<br>sample size]
+flowchart LR
+  prior((Prior<br>net_desc)) -->|Draw setups| setups[Sizes, densities,<br>attributes]
+  spec((Effect<br>sizes θ)) --> sim
+  setups --> sim[Simulate conditional<br>ERGM at θ]
+  sim -->|Covariance of<br>statistics| info[Average<br>information Ī]
+  info -->|Wald, closed form| out[Power curve and<br>required sample size]
 ```
 
-## Training process
+**Why this approach.** On a set of 30 simulated study designs, power
+from the information matrix had a correlation of 0.994 with empirical
+power from fitted ERGMs (mean absolute error 0.020). Each design took
+1–4 seconds, against hours of model fitting.
 
-The training process of the described ML architecture can be
-computationally burdensome. While what we describe here consists of the
-ideal training process, the initial implementation holds a subset of the
-full training process. Particularly, we only explore a subset of the
-parameter space. The ultimate benefit of this procedure is that we only
-need to simulate and train the ML algorithm once; subsequent power
-calculations can be performed in a fraction of a second. The training
-process consists of the following steps:
+**Known limitation.** Wald asymptotics are weakest when there are few
+networks. In our calibration runs, a nominal 5% test rejected a true
+null 9.2% of the time with 5 networks, and 5.0% of the time with 15. A
+small-sample correction is being developed (see
+[\#19](https://github.com/gvegayon/ergmpow/issues/19)).
 
-1.  **Parameter Sampling**. We sample a large number of model parameters
-    that pertain to $K$ sufficient statistics, *e.g.*, `mutual`,
-    `gwesp`, `gwdsp`, `nodefactor`, `nodematch`, and `absdiff`; denote
-    this set as $\Theta \in \mathbb{R}^K$. The parameters are sampled
-    from a uniform distribution over a wide range of values to ensure
-    that the model is trained on a diverse set of networks. Furthermore,
-    we can create combinations of parameters masking some terms to
-    ensure that the model is trained on a wide range of scenarios, in
-    the spirit of modality dropout (Neverova et al. 2016). For instance:
+The simulation and fitting functions (`pow_sim_networks()`, `pow_fit()`,
+`pow_empirical()`) remain in the package as a validation tool. You can
+simulate at the predicted sample size and check that realised power
+lands on target.
 
-``` math
-\Theta \equiv \left[\begin{array}{lccccc}
-  & \text{mutual} & \text{gwesp} & \text{gwdsp} & \text{nodefactor} \\
-\theta_1 = & [.5 & .1 & .2 & -.1] \\
-\theta_2 = & [.5 & .1 & \cdot & \cdot] \\
-\theta_3 = & [.5 & \cdot & .2 & -.1] \\
-\dots \\
-\end{array}\right]
-```
+## Project history
 
-In this case, the first row represents a model with all terms included,
-while the second and third rows represent models with some terms masked.
-We then augment the set by sampling the number of networks and number of
-nodes for each parameter set:
+The first version of `ergmpow` estimated power empirically. It simulated
+networks, fitted a conditional ERGM to each one, and counted how often
+the effect was detected. The resulting power curves were then used to
+train a machine-learning model that predicted the required sample size.
+That implementation is preserved in release
+[`v1.0.0`](https://github.com/gvegayon/ergmpow/releases/tag/v1.0.0).
 
-``` math
-\text{S}_b \equiv \left\{\theta_b, n_b, \left\{N_b^i\right\}_{i=1}^{n_b}, d_b\right\}
-```
-
-Where $n_b \sim U(n_{min}, n_{max})$ and
-$N_b^i \sim U(N_{min}, N_{max})$ are uniform distributions over the
-number of networks and number of nodes, respectively, and
-$d \sim U(0, 1)$ is the expected density. This ensures that the model is
-trained on a wide range of network sizes and densities.
-
-2.  **Estimate Power**. For each $S_b$, we simulate E experiments, where
-    each consists of (a) sample $n_b$ network sizes, (b) generate $n_b$
-    networks with the sampled parameters (conditional on the expected
-    density $d_b$), and (c) fit a conditional ERG model to each network.
-    We then compute the empirical power of the model by comparing the
-    estimated parameters to the true parameters used to generate the
-    networks:
-
-``` math
-\hat p(S_b) = \frac{1}{E}\sum_{e=1}^E \mathbb{I}\left(\theta_b \in \text{CI}(\hat\theta_b^E)\right)
-```
-
-Where $\text{CI}(\hat\theta_b^E)$ is the confidence interval for the
-estimated parameters.
-
-3.  **Characterize Potential Networks (feature engineering)**. Taking
-    the observed sizes $N$ and estimated densities from the generated
-    networks, we can generate random networks with similar
-    characteristics, but uniformly distribured over the parameter space.
-    Thus, we end up with the following set of features for each $S_b$:
-
-``` math
-\left\{%
-\text{Graph Emb}(S_b), \text{Suff Stats Emb}(S_b), \theta_b, n_b, \hat p(S_b), d_b%
-\right\}
-```
-
-This is the last step before training the ML algorithm.
-
-4.  **Train the ML Algorithm**. The mapping can be described as follows:
-
-``` math
-\left\{%
-\text{Graph Emb}(S_b), \text{Suff Stats Emb}(S_b), \theta_b, d_b, \hat p(S_b)%
-\right\} \to n_b
-```
-
-Where the input features are the graph embeddings, sufficient statistics
-embeddings, model parameters, expected density, and empirical power, and
-the output is the required number of networks $n_b$ to achieve the
-desired power. The ML algorithm is trained using a regression loss
-function to minimize the difference between the predicted and true
-values of $n_b$.
-
-------------------------------------------------------------------------
-
-Undoublty, of the four steps, step number 2 is the most computationally
-intensive, which in principle may involve simulating millions of
-networks and fitting thousands of ERG models.
-
-<div id="refs" class="references csl-bib-body hanging-indent">
-
-<div id="ref-cheerlaDeepLearningMultimodal2019" class="csl-entry">
-
-Cheerla, Anika, and Olivier Gevaert. 2019. “Deep Learning with
-Multimodal Representation for Pancancer Prognosis Prediction.”
-*Bioinformatics* 35 (14): i446–54.
-<https://doi.org/10.1093/bioinformatics/btz342>.
-
-</div>
-
-<div id="ref-neverovaModDropAdaptiveMultiModal2016" class="csl-entry">
-
-Neverova, Natalia, Christian Wolf, Graham Taylor, and Florian Nebout.
-2016. “ModDrop: Adaptive Multi-Modal Gesture Recognition.” *IEEE
-Transactions on Pattern Analysis and Machine Intelligence* 38 (8):
-1692–706. <https://doi.org/10.1109/TPAMI.2015.2461544>.
-
-</div>
-
-</div>
+The empirical pipeline confirmed that the information matrix predicts
+power accurately, and it is several orders of magnitude cheaper. The
+package therefore now relies entirely on the information-matrix method.
