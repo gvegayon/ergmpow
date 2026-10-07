@@ -1,5 +1,26 @@
 <!-- Generated using AI (Claude). Not yet reviewed by a human. -->
 
+# ergmpow 1.0.0.9000
+
+## Breaking changes
+
+* **Power now comes from the information matrix, not from a trained model.**
+  `pow_calc()` takes a design formula, `prior ~ effect sizes`, and returns the
+  required number of networks for each term in closed form,
+  $n^*_k = (z_{1-\alpha/2} + z_p)^2 [\bar I^{-1}]_{kk} / \theta_k^2$, with
+  $\bar I$ the information per network. No ERGM is fitted, and a
+  calculation takes seconds. The old `pow_calc(model, prior, spec, power)`
+  signature is gone. The output has a `binding` flag for the term that sets the
+  study's sample size and a jackknife Monte Carlo standard error, `n_mcse`.
+
+## New features
+
+* `pow_information()` estimates $\bar I$: the covariance of the model's
+  statistics under the conditional ERGM, averaged over setups drawn from the
+  prior.
+* `pow_curve()` gives each term's power at chosen sample sizes, in the same
+  shape as `pow_empirical()` so the two can be compared.
+
 # ergmpow 0.0.0.9000
 
 ## Bug fixes

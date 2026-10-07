@@ -16,9 +16,8 @@ A data frame with one row per term slot, with columns \code{key},
 are sampled when building training data.
 }
 \description{
-The trained model covers a fixed dictionary of ERGM terms. Any specification
-handed to \code{pow_calc()} is encoded against these slots, with absent terms
-padded with zeros.
+The ERGM terms a specification can use, in \code{\link[=pow_spec]{pow_spec()}}, \code{\link[=pow_calc]{pow_calc()}} and
+the rest of the package.
 }
 \section{The model these terms define}{
 

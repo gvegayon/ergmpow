@@ -12,10 +12,18 @@ reference:
       - pow_net_prior
       - pow_distributions
       - pow_terms
+  - title: Power calculation
+    desc: >
+      How many networks a study needs, and the power at a given sample size,
+      computed from the information matrix of the conditional ERGM.
+    contents:
+      - pow_calc
+      - pow_curve
+      - pow_information
   - title: Simulation engine
     desc: >
-      Building blocks used to generate training data. Exported so the
-      simulation study can be reproduced and extended.
+      Simulating networks and fitting the model to them: the brute-force
+      check on the power calculation.
     contents:
       - pow_spec
       - pow_sim_networks
@@ -24,15 +32,14 @@ reference:
       - pow_empirical
       - pow_training_design
       - pow_preset
-  - title: Power model
+  - title: Power model (to be removed)
     desc: >
-      Learning the power curve from simulations, and using it to answer how
-      many networks are needed.
+      The machine-learning approach of ergmpow 1.0.0, superseded by the
+      information-matrix calculation.
     contents:
       - pow_training_data
       - pow_train
       - pow_predict
-      - pow_calc
   - title: Utilities
     desc: Helpers available in this scaffold.
     contents:

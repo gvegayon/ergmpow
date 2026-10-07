@@ -35,7 +35,9 @@ net_desc <- pow_net_prior(
   density        ~ uniform(0.05, 0.2),
   # Additional parameters
   node('gender') ~ binomial(n = 2, p = 0.5),
-  node('age')    ~ normal(mean = 30, sd = 5)
+  node('age')    ~ normal(mean = 30, sd = 5),
+  # `mutual` below needs directed networks
+  directed       = TRUE
 )
 ```
 
@@ -60,10 +62,18 @@ the largest of the resulting sample sizes. `edges` is never reported:
 every network is conditioned on its own edge count, so there is no
 `edges` coefficient to test.
 
+`pow_calc()` returns, for each term and target power, the required
+number of networks (`n`), its Monte Carlo standard error (`n_mcse`), and
+a `binding` flag marking the term that sets the study’s sample size.
+`pow_curve()` gives power at chosen sample sizes instead. Both simulate
+the information once; `pow_information()` does that step on its own so
+the result can be reused.
+
 > [!NOTE]
 >
-> The interface above is the target design. The package is moving to the
-> information-matrix method described below; progress is tracked in
+> The machine-learning functions from the previous approach
+> (`pow_train()`, `pow_predict()`, `pow_training_data()`) are still
+> exported but will be removed; see
 > [\#19](https://github.com/gvegayon/ergmpow/issues/19).
 
 ## Method: power from the information matrix

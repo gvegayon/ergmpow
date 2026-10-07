@@ -7,8 +7,8 @@
 # simulations, so that a new question costs a matrix product instead of hours.
 #
 # What it learns is the power curve: for a network prior, a specification and a
-# number of networks n, the power of each term's test. The required sample size
-# is read off the curve afterwards (pow_calc()).
+# number of networks n, the power of each term's test. pow_curve() now computes
+# the same quantity in closed form from the information matrix.
 #
 # This first version summarises the prior with a handful of numbers and feeds a
 # multilayer perceptron. It does not (yet) use the graph or sufficient-statistic
@@ -185,7 +185,7 @@ pow_design_matrices <- function(data) {
 #' Fits a small multilayer perceptron that maps a network prior, a model
 #' specification and a number of networks \eqn{n} to the power of the test of each
 #' term. Requires libtorch ([pow_torch_available()]); the result does not, and
-#' [pow_predict()] and [pow_calc()] run in base R.
+#' [pow_predict()] runs in base R.
 #'
 #' @section The model:
 #'
@@ -225,7 +225,7 @@ pow_design_matrices <- function(data) {
 #' @param seed Seed for the hold-out split and the weight initialisation.
 #' @param verbose Print the losses every 100 epochs.
 #'
-#' @return An object of class `pow_model`, for [pow_predict()] and [pow_calc()].
+#' @return An object of class `pow_model`, for [pow_predict()].
 #'   It is plain R data, so it can be saved with [saveRDS()].
 #'
 #' @examples
@@ -381,58 +381,6 @@ pow_predict <- function(model, prior, spec, n) {
     data.frame(key = k, n = n, power = p[, match(k, POW_TERMS_DF$key)],
                stringsAsFactors = FALSE)
   }))
-  rownames(out) <- NULL
-  out
-}
-
-#' Required number of networks for a target power
-#'
-#' For each term in a specification, the smallest number of networks at which the
-#' model predicts at least the target power. This is the question the package
-#' exists to answer.
-#'
-#' The search is over whole numbers of networks from 1 to `n_max`, which by
-#' default is the largest sample size in the model's training grid: the model is
-#' not asked to extrapolate. A term whose predicted power does not reach the
-#' target within that range gets `NA`, which means "not achievable with the
-#' sample sizes the model knows about", not "impossible". A term with an effect
-#' of zero has no power beyond the test's size, so it should come back `NA`.
-#'
-#' @param model A `pow_model` from [pow_train()].
-#' @param prior A `pow_net_prior`.
-#' @param spec A `pow_spec`.
-#' @param power Target power, between 0 and 1.
-#' @param n_max Largest number of networks to consider. Defaults to the largest
-#'   in the training grid.
-#'
-#' @return A data frame with one row per term: `key`, `power` (the target) and
-#'   `n` (the required number of networks, or `NA`).
-#'
-#' @examples
-#' \donttest{
-#' if (pow_torch_available()) {
-#'   design <- pow_training_design(list(n_configs = 3L, E = 3L, n_grid = c(4L, 10L)),
-#'                                 seed = 1)
-#'   model <- pow_train(pow_training_data(design, cache_dir = NULL), epochs = 100)
-#'   prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
-#'                          node('gender') ~ bernoulli(p = 0.5))
-#'   spec  <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
-#'   pow_calc(model, prior, spec, power = 0.8)
-#' }
-#' }
-#' @export
-pow_calc <- function(model, prior, spec, power = 0.8, n_max = NULL) {
-  stopifnot(is.numeric(power), length(power) == 1L, power > 0, power < 1)
-  if (is.null(n_max)) n_max <- model$n_range[2L]
-  grid <- seq.int(model$n_range[1L], as.integer(n_max))
-  curve <- pow_predict(model, prior, spec, grid)
-  out <- do.call(rbind, lapply(split(curve, curve$key), function(d) {
-    hit <- d$n[d$power >= power]
-    data.frame(key = d$key[1L], power = power,
-               n = if (length(hit)) min(hit) else NA_integer_,
-               stringsAsFactors = FALSE)
-  }))
-  out <- out[match(names(spec$theta), out$key), , drop = FALSE]
   rownames(out) <- NULL
   out
 }

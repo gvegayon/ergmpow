@@ -192,7 +192,7 @@ pow_dist_env <- function() {
 #'
 #' @seealso [pow_distributions] for what can go on the right-hand side,
 #'   [pow_sim_networks()] to draw networks from the prior,
-#'   `pow_calc()` to run the power calculation.
+#'   [pow_calc()] to run the power calculation.
 #'
 #' @examples
 #' pow_net_prior(
