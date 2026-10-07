@@ -6,15 +6,18 @@ Authors@R: c(
     person(given = "George", family = "Vega Yon",
            role = c("aut", "cre"),
            email = "g.vegayon@gmail.com",
-           comment = c(ORCID = "0000-0002-3171-0844")))
-Description: Machine-learning assisted power and sample size calculation for
-    multilevel Exponential-Family Random Graph Models (ERGMs). Given a prior
-    distribution over network sizes, density and nodal attributes, together with
-    a model specification and target effect sizes, 'ergmpow' estimates the
-    number of networks required to achieve a desired level of statistical power.
-    The approach amortizes the cost of simulation: a neural network is trained
-    once on simulated multilevel ERGMs, after which power calculations are
-    nearly instantaneous.
+           comment = c(ORCID = "0000-0002-3171-0844")),
+    person(given = "Scott", family = "Duxbury",
+           role = "aut",
+           comment = c(ORCID = "0000-0002-2071-8357")))
+Description: Power and sample size calculation for multilevel
+    Exponential-Family Random Graph Models (ERGMs). Given a prior distribution
+    over network sizes, density and nodal attributes, together with a model
+    specification and target effect sizes, 'ergmpow' estimates the number of
+    networks required to achieve a desired level of statistical power. Power is
+    computed in closed form from the Fisher information of the ERGM conditional
+    on each network's edge count, estimated by simulation, so no model has to be
+    fitted to simulated data.
 License: MIT + file LICENSE
 URL: https://gvegayon.github.io/ergmpow, https://github.com/gvegayon/ergmpow
 BugReports: https://github.com/gvegayon/ergmpow/issues
@@ -24,7 +27,6 @@ Imports:
     callr,
     ergm,
     network,
-    torch,
     parallel,
     stats,
     tools,

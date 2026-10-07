@@ -267,9 +267,9 @@ pow_net_prior <- function(..., directed = FALSE) {
 
 #' Build a prior from distribution objects directly
 #'
-#' The formula DSL is the user-facing entry point; internal code that samples
-#' priors programmatically (notably [pow_training_design()]) builds them here
-#' instead, rather than assembling formulas only to parse them again.
+#' The formula DSL is the user-facing entry point; internal code that builds
+#' priors programmatically does it here instead, rather than assembling
+#' formulas only to parse them again.
 #'
 #' @param size,density `pow_dist` objects.
 #' @param nodes Named list of `pow_dist` objects.

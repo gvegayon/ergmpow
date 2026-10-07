@@ -4,13 +4,17 @@ url: https://gvegayon.github.io/ergmpow
 
 template:
   bootstrap: 5
+  # Rd \eqn{} / \deqn{} and the README's $...$ need a renderer; KaTeX handles
+  # both (the MathML default leaves Rd math as raw TeX).
+  math-rendering: katex
 
 reference:
-  - title: Specifying the prior
-    desc: Describing the population of networks being sampled from.
+  - title: Describing the study
+    desc: The population of networks being sampled from, and the effects to detect.
     contents:
       - pow_net_prior
       - pow_distributions
+      - pow_spec
       - pow_terms
   - title: Power calculation
     desc: >
@@ -20,31 +24,16 @@ reference:
       - pow_calc
       - pow_curve
       - pow_information
-  - title: Simulation engine
+  - title: Simulation and fitting
     desc: >
       Simulating networks and fitting the model to them: the brute-force
       check on the power calculation.
     contents:
-      - pow_spec
       - pow_sim_networks
       - pow_fit
       - pow_control
       - pow_empirical
-      - pow_training_design
-      - pow_preset
-  - title: Power model (to be removed)
-    desc: >
-      The machine-learning approach of ergmpow 0.0.1, superseded by the
-      information-matrix calculation.
-    contents:
-      - pow_training_data
-      - pow_train
-      - pow_predict
-  - title: Utilities
-    desc: Helpers available in this scaffold.
-    contents:
-      - pow_torch_available
 
-# NOTE: as functions land (the embedding functions, for instance), add them here under their own
-# section. pkgdown fails the build if `contents` names an unexported or
-# not-yet-existing topic, so keep this list in sync with NAMESPACE.
+# pkgdown fails the build if `contents` names an unexported or not-yet-existing
+# topic, or if an exported topic is missing here, so keep this list in sync
+# with NAMESPACE.

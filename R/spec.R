@@ -2,20 +2,11 @@
 
 # Term dictionary -------------------------------------------------------------
 #
-# The ML model is trained once over a FIXED set of term slots. Any model the
-# user asks about is encoded as a (present, theta) pair per slot, with absent
-# slots zeroed out -- this is the "padding" step of the architecture. Adding a
-# term here invalidates previously trained weights, which is why the dictionary
-# carries a version stamp that trained models are checked against.
-
-#
 # `edges` and the size-adjusted `edges_logn` are deliberately absent. ergmpow
 # conditions on density: every network's edge count is fixed by a draw from the
-# density prior, and networks are simulated and fitted under `constraints =
-# ~edges`. Under that constraint the edges statistic is constant, so neither
-# term is identifiable, and neither is a parameter of the model.
-
-POW_DICT_VERSION <- "2"
+# density prior, and networks are simulated under `constraints = ~edges`. Under
+# that constraint the edges statistic is constant, so neither term is
+# identifiable, and neither is a parameter of the model.
 
 # `directed`: NA  -> valid for both directed and undirected networks
 #             TRUE -> directed only
@@ -26,17 +17,6 @@ POW_TERMS_DF <- data.frame(
                 "nodematch(\"%s\")", "mutual", "kstar(2)", "kstar(3)"),
   directed = c(NA, NA, NA, TRUE, FALSE, FALSE),
   needs_attr = c(FALSE, FALSE, TRUE, FALSE, FALSE, FALSE),
-  # Ranges over which effect sizes are sampled for training data. They are not
-  # symmetric, because ERGM difficulty is not symmetric.
-  #
-  # Positive star coefficients make hubs, and fitting such a model is slow and
-  # often fails to finish even with the edge count held fixed: in a smoke run,
-  # kstar2 = +0.11 on its own hit the fit time limit in 30% of replicates, and a
-  # model with gwesp = 0.77 and kstar2 = +0.10 in 87%. The star ranges are
-  # therefore almost entirely negative, and gwesp/gwdsp are capped well below
-  # where the same trouble starts.
-  theta_lo = c(-0.4, -0.3, -1.0, -1.0, -0.100, -0.015),
-  theta_hi = c(0.6, 0.2, 1.5, 2.0, 0.010, 0.002),
   stringsAsFactors = FALSE
 )
 
@@ -101,25 +81,18 @@ POW_TERMS_DF <- data.frame(
 #' ties are arranged *given* the density, which are usually the ones a power
 #' calculation is about.
 #'
-#' @section Fixed slots:
-#'
-#' The model is trained once over this fixed set of slots, and a specification
-#' is encoded as, for each slot, whether the term is present, its effect size,
-#' and whether the slot is valid for the network's directedness; absent slots
-#' are zeroed. Adding, removing or changing a term therefore invalidates trained
-#' weights, which is why the dictionary carries a version stamp (currently
-#' `"2"`).
+#' @section Decay:
 #'
 #' `gwesp` and `gwdsp` are fixed at `decay = 0.5` in this version rather than
-#' being treated as free curved parameters. This keeps each slot down to a
-#' single `(present, theta)` pair.
+#' being treated as free curved parameters.
 #'
 #' @param directed Optional logical. When supplied, only terms valid for that
 #'   directedness are returned.
 #'
-#' @return A data frame with one row per term slot, with columns `key`,
-#'   `ergm_term`, `directed`, `needs_attr`, `theta_lo` and `theta_hi`. The `theta_*` columns give the range over which effect sizes
-#'   are sampled when building training data.
+#' @return A data frame with one row per term, with columns `key` (the name
+#'   used in a specification), `ergm_term` (the `ergm` term it maps to),
+#'   `directed` (`TRUE` for directed only, `FALSE` for undirected only, `NA` for
+#'   both) and `needs_attr` (whether the term needs a nodal attribute).
 #'
 #' @references
 #' Krivitsky PN, Handcock MS, Morris M (2011). "Adjusting for Network Size and
@@ -375,45 +348,6 @@ pow_parse_spec <- function(e, directed = FALSE) {
   }
 
   new_pow_spec(theta, directed = directed, attr = attr_name)
-}
-
-# Encoding (padding) ----------------------------------------------------------
-
-#' Encode a specification against the fixed term dictionary
-#'
-#' Produces the padded representation consumed by the neural network: one row
-#' per dictionary slot, in dictionary order, regardless of which terms the model
-#' actually uses. Absent slots carry `present = 0` and `theta = 0`.
-#'
-#' Keeping the layout fixed is what lets one trained model serve arbitrary model
-#' specifications without retraining per specification.
-#'
-#' @param spec A `pow_spec`.
-#' @return A numeric matrix with `nrow(POW_TERMS_DF)` rows and columns
-#'   `present`, `theta`, `valid`. `valid` flags slots that are usable given the
-#'   specification's directedness, so the attention mask can exclude slots that
-#'   could never have been present.
-#' @noRd
-pow_encode_spec <- function(spec) {
-  keys <- POW_TERMS_DF$key
-  present <- as.numeric(keys %in% names(spec$theta))
-  theta <- vapply(keys, function(k) {
-    if (k %in% names(spec$theta)) as.numeric(spec$theta[[k]]) else 0
-  }, numeric(1))
-  valid <- as.numeric(is.na(POW_TERMS_DF$directed) |
-                        POW_TERMS_DF$directed == spec$directed)
-  out <- cbind(present = present, theta = unname(theta), valid = valid)
-  rownames(out) <- keys
-  out
-}
-
-#' Invert `pow_encode_spec()`
-#' @noRd
-pow_decode_spec <- function(enc, directed = FALSE, attr = NULL) {
-  keys <- rownames(enc)
-  on <- enc[, "present"] > 0
-  theta <- setNames(as.numeric(enc[on, "theta"]), keys[on])
-  new_pow_spec(theta, directed = directed, attr = attr)
 }
 
 # Formula construction --------------------------------------------------------

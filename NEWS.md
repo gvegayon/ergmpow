@@ -12,6 +12,13 @@
   signature is gone. The output has a `binding` flag for the term that sets the
   study's sample size and a jackknife Monte Carlo standard error, `n_mcse`.
 
+* **The machine-learning approach is removed.** `pow_train()`, `pow_predict()`,
+  `pow_training_data()`, `pow_training_design()`, `pow_preset()` and
+  `pow_torch_available()` are gone, along with the `data-raw/` training script,
+  the bundled smoke training data and the dependency on 'torch' (and so on
+  libtorch). `pow_terms()` no longer returns the `theta_lo`/`theta_hi`
+  training ranges. That implementation is preserved in release v0.0.1.
+
 ## New features
 
 * `pow_information()` estimates $\bar I$: the covariance of the model's
@@ -19,6 +26,12 @@
   prior.
 * `pow_curve()` gives each term's power at chosen sample sizes, in the same
   shape as `pow_empirical()` so the two can be compared.
+
+## Documentation
+
+* Equations render on the pkgdown site, in both the README and the reference
+  pages (KaTeX), and so does the README's flowchart.
+* Scott Duxbury is added as an author.
 
 # ergmpow 0.0.0.9000
 

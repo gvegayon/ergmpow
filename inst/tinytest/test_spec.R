@@ -5,9 +5,7 @@
 d <- pow_terms()
 expect_inherits(d, "data.frame")
 expect_equal(nrow(d), 6L)
-expect_true(all(c("key", "ergm_term", "directed", "needs_attr",
-                  "theta_lo", "theta_hi") %in% names(d)))
-expect_true(all(d$theta_lo < d$theta_hi))
+expect_equal(names(d), c("key", "ergm_term", "directed", "needs_attr"))
 
 # Density is set by the prior, so edges is not a model term at all.
 expect_false(any(c("edges", "edges_logn") %in% d$key))

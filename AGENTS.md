@@ -31,9 +31,6 @@ with:
 make test
 ```
 
-Guard anything that needs libtorch with `pow_torch_available()` so the suite
-still passes where libtorch is absent.
-
 ## Other conventions
 
 - Exported function names are prefixed with `pow_`.

@@ -13,5 +13,5 @@ docs/
 README_files/
 .DS_Store
 
-# Simulation cache: large, reproducible from data-raw/ scripts.
+# Simulation cache of pow_empirical(): large, and reproducible from its inputs.
 cache/
