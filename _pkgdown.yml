@@ -34,7 +34,7 @@ reference:
       - pow_preset
   - title: Power model (to be removed)
     desc: >
-      The machine-learning approach of ergmpow 1.0.0, superseded by the
+      The machine-learning approach of ergmpow 0.0.1, superseded by the
       information-matrix calculation.
     contents:
       - pow_training_data

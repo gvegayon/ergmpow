@@ -152,7 +152,7 @@ networks, fitted a conditional ERGM to each one, and counted how often
 the effect was detected. The resulting power curves were then used to
 train a machine-learning model that predicted the required sample size.
 That implementation is preserved in release
-[`v1.0.0`](https://github.com/gvegayon/ergmpow/releases/tag/v1.0.0).
+[`v0.0.1`](https://github.com/gvegayon/ergmpow/releases/tag/v0.0.1).
 
 The empirical pipeline confirmed that the information matrix predicts
 power accurately, and it is several orders of magnitude cheaper. The

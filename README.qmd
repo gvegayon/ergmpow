@@ -100,6 +100,6 @@ The simulation and fitting functions (`pow_sim_networks()`, `pow_fit()`, `pow_em
 
 ## Project history
 
-The first version of `ergmpow` estimated power empirically. It simulated networks, fitted a conditional ERGM to each one, and counted how often the effect was detected. The resulting power curves were then used to train a machine-learning model that predicted the required sample size. That implementation is preserved in release [`v1.0.0`](https://github.com/gvegayon/ergmpow/releases/tag/v1.0.0).
+The first version of `ergmpow` estimated power empirically. It simulated networks, fitted a conditional ERGM to each one, and counted how often the effect was detected. The resulting power curves were then used to train a machine-learning model that predicted the required sample size. That implementation is preserved in release [`v0.0.1`](https://github.com/gvegayon/ergmpow/releases/tag/v0.0.1).
 
 The empirical pipeline confirmed that the information matrix predicts power accurately, and it is several orders of magnitude cheaper. The package therefore now relies entirely on the information-matrix method.
