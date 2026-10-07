@@ -1,6 +1,6 @@
 <!-- Generated using AI (Claude). Not yet reviewed by a human. -->
 
-# ergmpow 1.0.0.9000
+# ergmpow 0.1.0
 
 ## Breaking changes
 
