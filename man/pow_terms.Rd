@@ -11,9 +11,10 @@ pow_terms(directed = NULL)
 directedness are returned.}
 }
 \value{
-A data frame with one row per term slot, with columns \code{key},
-\code{ergm_term}, \code{directed}, \code{needs_attr}, \code{theta_lo} and \code{theta_hi}. The \verb{theta_*} columns give the range over which effect sizes
-are sampled when building training data.
+A data frame with one row per term, with columns \code{key} (the name
+used in a specification), \code{ergm_term} (the \code{ergm} term it maps to),
+\code{directed} (\code{TRUE} for directed only, \code{FALSE} for undirected only, \code{NA} for
+both) and \code{needs_attr} (whether the term needs a nodal attribute).
 }
 \description{
 The ERGM terms a specification can use, in \code{\link[=pow_spec]{pow_spec()}}, \code{\link[=pow_calc]{pow_calc()}} and
@@ -81,19 +82,11 @@ ties are arranged \emph{given} the density, which are usually the ones a power
 calculation is about.
 }
 
-\section{Fixed slots}{
+\section{Decay}{
 
-
-The model is trained once over this fixed set of slots, and a specification
-is encoded as, for each slot, whether the term is present, its effect size,
-and whether the slot is valid for the network's directedness; absent slots
-are zeroed. Adding, removing or changing a term therefore invalidates trained
-weights, which is why the dictionary carries a version stamp (currently
-\code{"2"}).
 
 \code{gwesp} and \code{gwdsp} are fixed at \code{decay = 0.5} in this version rather than
-being treated as free curved parameters. This keeps each slot down to a
-single \verb{(present, theta)} pair.
+being treated as free curved parameters.
 }
 
 \examples{

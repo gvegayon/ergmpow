@@ -69,13 +69,6 @@ a `binding` flag marking the term that sets the study’s sample size.
 the information once; `pow_information()` does that step on its own so
 the result can be reused.
 
-> [!NOTE]
->
-> The machine-learning functions from the previous approach
-> (`pow_train()`, `pow_predict()`, `pow_training_data()`) are still
-> exported but will be removed; see
-> [\#19](https://github.com/gvegayon/ergmpow/issues/19).
-
 ## Method: power from the information matrix
 
 `ergmpow` computes power analytically. It uses the Fisher information of
@@ -86,17 +79,17 @@ and is conditioned on its own edge count $m_i$. For the remaining
 coefficients, the information at the true $\theta$ is the covariance of
 their statistics under the conditional model:
 
-``` math
+$$
 I(\theta \mid N_i, m_i, x_i) = \mathrm{Cov}_\theta\left[s(Y) \mid |Y| = m_i\right]
-```
+$$
 
 **2. Average over the prior.** The networks in a study are independent
 draws from `net_desc`, so $n$ networks carry $n\,\bar I$ units of
 information, where
 
-``` math
+$$
 \bar I = \mathbb{E}_{\text{prior}}\left[I(\theta \mid N, m, x)\right]
-```
+$$
 
 $\bar I$ is estimated by Monte Carlo. We draw network setups (size,
 density, node attributes) from the prior and simulate from the
@@ -108,11 +101,11 @@ setups.
 element of $\bar I^{-1}$. The Wald test of $H_0: \theta_k = 0$ at level
 $\alpha$ has standard error $\mathrm{SE}_k(n) = \sqrt{v_k / n}$, so
 
-``` math
+$$
 \text{power}_k(n) = \Phi\left(\frac{|\theta_k|}{\mathrm{SE}_k(n)} - z_{1-\alpha/2}\right),
 \qquad
 n^{\ast}_k = \frac{(z_{1-\alpha/2} + z_{\text{power}})^2\, v_k}{\theta_k^2}
-```
+$$
 
 The required number of networks is the largest of these,
 $\max_k n_k^{\ast}$. Taking $v_k$ from the full inverse, rather than

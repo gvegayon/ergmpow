@@ -2,8 +2,8 @@
 #
 # Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
 # Adapted from gvegayon/ABCoptim .github/workflows/r.yml, with the matrix
-# trimmed to three configurations: this package pulls in the statnet stack and
-# downloads libtorch on every runner, so a six-way matrix is expensive.
+# trimmed to three configurations: this package pulls in the statnet stack, so
+# a six-way matrix is expensive.
 on:
   push:
     branches: [main, master]
@@ -33,11 +33,6 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
-      # torch downloads libtorch on first use rather than at install time.
-      # Without this, torch::torch_is_installed() is FALSE on a fresh runner and
-      # every tensor-touching example or test would fail. Examples and tests are
-      # additionally guarded, so the package still checks where libtorch is absent.
-      TORCH_INSTALL: 1
 
     steps:
       - uses: actions/checkout@v6

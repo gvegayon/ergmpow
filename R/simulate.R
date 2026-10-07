@@ -622,7 +622,7 @@ pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
   # Degeneracy that slipped past the simulator shows up here as coefficients
   # far outside any plausible range (values of order 1e4 were seen under the
   # earlier unconditional model). Treating such a fit as converged would feed
-  # nonsense into the training data, so a guard stays even though conditioning
+  # nonsense into the power estimates, so a guard stays even though conditioning
   # on the edge count makes this much rarer.
   plausible <- all(is.finite(out$estimate)) && max(abs(out$estimate)) < 30
 

@@ -1,53 +1,9 @@
 # Generated using AI (Claude). Not yet reviewed by a human.
 #
-# Integration test of the power-estimation workflow: pow_training_design() /
-# pow_preset() to sample the training space, and pow_empirical() to estimate
-# power over a grid of sample sizes. See AGENTS.md -- caching and hashing are
+# Integration test of brute-force power estimation: pow_empirical() simulates
+# and fits over a grid of sample sizes. See AGENTS.md -- caching and hashing are
 # exercised through pow_empirical()'s public behaviour (repeat calls agree),
 # not tested via the internal cache functions directly.
-
-# ---- presets ------------------------------------------------------------------
-
-sm <- pow_preset("smoke")
-expect_equal(names(sm), c("n_configs", "E", "n_grid"))
-expect_true(sm$n_configs < pow_preset("small")$n_configs)
-expect_true(length(sm$n_grid) < length(pow_preset("full")$n_grid))
-expect_true(all(diff(pow_preset("full")$n_grid) > 0))
-expect_error(pow_preset("enormous"))
-
-# ---- training design ------------------------------------------------------------
-
-d <- pow_training_design("smoke", seed = 99)
-expect_equal(length(d), pow_preset("smoke")$n_configs)
-expect_equal(attr(d, "E"), pow_preset("smoke")$E)
-expect_equal(attr(d, "n_grid"), pow_preset("smoke")$n_grid)
-
-for (cf in d) {
-  expect_inherits(cf$prior, "pow_net_prior")
-  expect_inherits(cf$spec, "pow_spec")
-  # Density is set by the prior, so a specification never carries edges terms,
-  # and every one has something to estimate.
-  expect_false(any(c("edges", "edges_logn") %in% names(cf$spec$theta)))
-  expect_true(length(cf$spec$theta) >= 1L)
-  expect_equal(cf$prior$directed, cf$spec$directed)
-}
-
-# Specifications stay estimable: at most one geometrically weighted term, and
-# never one together with a star term. Both are hard to fit, and mixed they are
-# near-collinear. Checked over a large design, since the rule is about every
-# configuration, not the few in the smoke preset.
-big <- pow_training_design(list(n_configs = 400L, E = 1L, n_grid = 5L), seed = 7)
-gw    <- vapply(big, function(cf) sum(c("gwesp", "gwdsp") %in% names(cf$spec$theta)), 1L)
-stars <- vapply(big, function(cf) sum(c("kstar2", "kstar3") %in% names(cf$spec$theta)), 1L)
-expect_true(all(gw <= 1L))
-expect_true(all(gw == 0L | stars == 0L))
-expect_true(any(gw == 1L) && any(stars > 0L))   # both families do get sampled
-
-# Masking must actually vary the models sampled, or the network would only ever
-# see one specification and could not generalise.
-term_sets <- unique(vapply(d, function(cf) paste(sort(names(cf$spec$theta)), collapse = ","),
-                           character(1)))
-expect_true(length(term_sets) > 1L)
 
 # ---- pow_empirical(): shape, caching, and reproducibility ---------------------
 
