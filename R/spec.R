@@ -42,9 +42,8 @@ POW_TERMS_DF <- data.frame(
 
 #' Model terms supported by ergmpow
 #'
-#' The trained model covers a fixed dictionary of ERGM terms. Any specification
-#' handed to `pow_calc()` is encoded against these slots, with absent terms
-#' padded with zeros.
+#' The ERGM terms a specification can use, in [pow_spec()], [pow_calc()] and
+#' the rest of the package.
 #'
 #' @section The model these terms define:
 #'
@@ -188,8 +187,10 @@ print.pow_spec <- function(x, ...) {
 #'
 #' Builds a `pow_spec` object from a one-sided formula of effect sizes, e.g.
 #' `~ 2 * mutual + 1 * nodematch('gender')`. This is the public entry point for
-#' code that calls [pow_sim_networks()], [pow_fit()] or [pow_empirical()]
-#' directly, rather than through `pow_calc()`.
+#' code that calls [pow_information()], [pow_sim_networks()], [pow_fit()] or
+#' [pow_empirical()] directly. [pow_calc()] and [pow_curve()] also accept the
+#' effect sizes inside a design formula, `prior ~ effects`, and parse it the
+#' same way.
 #'
 #' @section What a specification means:
 #'

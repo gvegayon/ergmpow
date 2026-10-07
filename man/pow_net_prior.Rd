@@ -72,5 +72,5 @@ pow_net_prior(
 \seealso{
 \link{pow_distributions} for what can go on the right-hand side,
 \code{\link[=pow_sim_networks]{pow_sim_networks()}} to draw networks from the prior,
-\code{pow_calc()} to run the power calculation.
+\code{\link[=pow_calc]{pow_calc()}} to run the power calculation.
 }

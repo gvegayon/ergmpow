@@ -35,7 +35,9 @@ net_desc <- pow_net_prior(
   density        ~ uniform(0.05, 0.2),
   # Additional parameters
   node('gender') ~ binomial(n = 2, p = 0.5),
-  node('age')    ~ normal(mean = 30, sd = 5)
+  node('age')    ~ normal(mean = 30, sd = 5),
+  # `mutual` below needs directed networks
+  directed       = TRUE
 )
 ```
 
@@ -60,10 +62,18 @@ the largest of the resulting sample sizes. `edges` is never reported:
 every network is conditioned on its own edge count, so there is no
 `edges` coefficient to test.
 
+`pow_calc()` returns, for each term and target power, the required
+number of networks (`n`), its Monte Carlo standard error (`n_mcse`), and
+a `binding` flag marking the term that sets the study’s sample size.
+`pow_curve()` gives power at chosen sample sizes instead. Both simulate
+the information once; `pow_information()` does that step on its own so
+the result can be reused.
+
 > [!NOTE]
 >
-> The interface above is the target design. The package is moving to the
-> information-matrix method described below; progress is tracked in
+> The machine-learning functions from the previous approach
+> (`pow_train()`, `pow_predict()`, `pow_training_data()`) are still
+> exported but will be removed; see
 > [\#19](https://github.com/gvegayon/ergmpow/issues/19).
 
 ## Method: power from the information matrix
@@ -94,20 +104,21 @@ conditional ERGM at the fixed $\theta$ for each one. We then take the
 covariance of the statistics within each setup and average across
 setups.
 
-**3. Power and sample size.** The Wald test of $H_0: \theta_k = 0$ at
-level $\alpha$ has standard error
-$\mathrm{SE}_k(n) = \sqrt{[\bar I^{-1}]_{kk}/n}$, so
+**3. Power and sample size.** Write $v_k$ for the $k$-th diagonal
+element of $\bar I^{-1}$. The Wald test of $H_0: \theta_k = 0$ at level
+$\alpha$ has standard error $\mathrm{SE}_k(n) = \sqrt{v_k / n}$, so
 
 ``` math
 \text{power}_k(n) = \Phi\left(\frac{|\theta_k|}{\mathrm{SE}_k(n)} - z_{1-\alpha/2}\right),
 \qquad
-n^*_k = \frac{(z_{1-\alpha/2} + z_{\text{power}})^2\,[\bar I^{-1}]_{kk}}{\theta_k^2}
+n^{\ast}_k = \frac{(z_{1-\alpha/2} + z_{\text{power}})^2\, v_k}{\theta_k^2}
 ```
 
-The required number of networks is $\max_k n^*_k$. Using the full
-inverse $[\bar I^{-1}]_{kk}$, rather than $1/\bar I_{kk}$, accounts for
-correlation between terms. That correlation (for example between `gwesp`
-and `kstar`) is what makes some specifications expensive.
+The required number of networks is the largest of these,
+$\max_k n_k^{\ast}$. Taking $v_k$ from the full inverse, rather than
+using $1/\bar I_{kk}$, accounts for correlation between terms. That
+correlation (for example between `gwesp` and `kstar`) is what makes some
+specifications expensive.
 
 ``` mermaid
 flowchart LR
@@ -141,7 +152,7 @@ networks, fitted a conditional ERGM to each one, and counted how often
 the effect was detected. The resulting power curves were then used to
 train a machine-learning model that predicted the required sample size.
 That implementation is preserved in release
-[`v1.0.0`](https://github.com/gvegayon/ergmpow/releases/tag/v1.0.0).
+[`v0.0.1`](https://github.com/gvegayon/ergmpow/releases/tag/v0.0.1).
 
 The empirical pipeline confirmed that the information matrix predicts
 power accurately, and it is several orders of magnitude cheaper. The

@@ -1,5 +1,5 @@
-# The whole workflow: prior -> specification -> simulation -> training ->
-# power curve -> required sample size.
+# The machine-learning workflow: prior -> specification -> simulation ->
+# training -> predicted power curve.
 
 if (pow_torch_available()) {
   design <- pow_training_design(list(n_configs = 4L, E = 4L, n_grid = c(4L, 10L, 20L)),
@@ -37,14 +37,4 @@ if (pow_torch_available()) {
   # The prior and the specification must agree, as everywhere else.
   expect_error(pow_predict(model, prior, pow_spec(~ 0.5 * mutual, directed = TRUE), 10),
                "directed")
-
-  # Required sample size: one row per term, and NA or a value inside the grid.
-  rq <- pow_calc(model, prior, spec, power = 0.8)
-  expect_equal(names(rq), c("key", "power", "n"))
-  expect_equal(rq$key, "nodematch")
-  expect_true(is.na(rq$n) || (rq$n >= 4 && rq$n <= 20))
-  # Predicting is deterministic and leaves the caller's random numbers alone.
-  set.seed(1); a <- runif(1)
-  set.seed(1); invisible(pow_calc(model, prior, spec)); b <- runif(1)
-  expect_equal(a, b)
 }

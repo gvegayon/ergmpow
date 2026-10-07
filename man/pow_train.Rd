@@ -30,14 +30,14 @@ pow_train(
 \item{verbose}{Print the losses every 100 epochs.}
 }
 \value{
-An object of class \code{pow_model}, for \code{\link[=pow_predict]{pow_predict()}} and \code{\link[=pow_calc]{pow_calc()}}.
+An object of class \code{pow_model}, for \code{\link[=pow_predict]{pow_predict()}}.
 It is plain R data, so it can be saved with \code{\link[=saveRDS]{saveRDS()}}.
 }
 \description{
 Fits a small multilayer perceptron that maps a network prior, a model
 specification and a number of networks \eqn{n} to the power of the test of each
 term. Requires libtorch (\code{\link[=pow_torch_available]{pow_torch_available()}}); the result does not, and
-\code{\link[=pow_predict]{pow_predict()}} and \code{\link[=pow_calc]{pow_calc()}} run in base R.
+\code{\link[=pow_predict]{pow_predict()}} runs in base R.
 }
 \section{The model}{
 

@@ -25,8 +25,10 @@ name of the nodal attribute, or \code{NULL}).
 \description{
 Builds a \code{pow_spec} object from a one-sided formula of effect sizes, e.g.
 \code{~ 2 * mutual + 1 * nodematch('gender')}. This is the public entry point for
-code that calls \code{\link[=pow_sim_networks]{pow_sim_networks()}}, \code{\link[=pow_fit]{pow_fit()}} or \code{\link[=pow_empirical]{pow_empirical()}}
-directly, rather than through \code{pow_calc()}.
+code that calls \code{\link[=pow_information]{pow_information()}}, \code{\link[=pow_sim_networks]{pow_sim_networks()}}, \code{\link[=pow_fit]{pow_fit()}} or
+\code{\link[=pow_empirical]{pow_empirical()}} directly. \code{\link[=pow_calc]{pow_calc()}} and \code{\link[=pow_curve]{pow_curve()}} also accept the
+effect sizes inside a design formula, \code{prior ~ effects}, and parse it the
+same way.
 }
 \section{What a specification means}{
 
