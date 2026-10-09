@@ -68,6 +68,10 @@
 * Equations render on the pkgdown site, in both the README and the reference
   pages (KaTeX), and so does the README's flowchart.
 * Scott Duxbury is added as an author.
+* The package has a hex sticker: a network jumping into a Mario-style POW
+  block over a power-analysis landscape (`man/figures/logo.png`, shown in the
+  README and on the pkgdown site; the editable source is
+  `man/figures/logo-svg.svg`).
 
 # ergmpow 0.0.0.9000
 

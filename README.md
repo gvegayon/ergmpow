@@ -2,7 +2,7 @@
 
 <!-- Sections "Method" and "Project history": Generated using AI (Claude). Not yet reviewed by a human. -->
 
-# ergmpow: Power calculation in Exponential-Family Random Graph Models
+# ergmpow: Power calculation in Exponential-Family Random Graph Models <img src="man/figures/logo.png" align="right" height="200" alt="ergmpow hex sticker logo"/>
 
 ## Overview
 
@@ -24,10 +24,11 @@ highly colinear with most ERG terms, this provides a strong prior for
 the model as a whole. We use mean degree rather than density because it
 stays comparable across network sizes: a density of 0.1 is a mean degree
 of about 1 in a 10-node network but about 10 in a 100-node one, whereas
-a mean-degree prior keeps the requested number of ties per node comparable
-across sizes. Realized mean degrees are subject to rounding and clipping to
-feasible edge counts, so their distribution can still depend on size,
-especially for small networks. We use the `pow_net_prior()` function:
+a mean-degree prior keeps the requested number of ties per node
+comparable across sizes. Realized mean degrees are subject to rounding
+and clipping to feasible edge counts, so their distribution can still
+depend on size, especially for small networks. We use the
+`pow_net_prior()` function:
 
 ``` r
 # Loading the package
