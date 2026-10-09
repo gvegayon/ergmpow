@@ -15,7 +15,7 @@ pow_sim_networks(
 }
 \arguments{
 \item{prior}{A \code{pow_net_prior} object, from \code{\link[=pow_net_prior]{pow_net_prior()}}. Its size,
-density and nodal-attribute distributions are all used, and its
+mean-degree and nodal-attribute distributions are all used, and its
 directedness decides which terms of \code{spec} are valid.}
 
 \item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}.}
@@ -32,23 +32,22 @@ sizes fixed across replicates.}
 accepted with a warning.}
 }
 \value{
-A list of \code{network} objects, with attributes \code{"density"} (the density
-of each network, which matches its draw from the prior up to rounding),
-\code{"sizes"}, and \code{"degenerate"} (logical, whether each network was still
+A list of \code{network} objects, with attributes \code{"mean_degree"} (the
+mean degree of each network, out-degree if directed, which matches its draw
+from the prior up to rounding), \code{"density"}, \code{"sizes"}, and \code{"degenerate"} (logical, whether each network was still
 degenerate when accepted).
 }
 \description{
-Draws, for each network, a size, a density and nodal attributes from \code{prior},
-and then simulates an ERGM \emph{conditional on the number of edges} that density
-implies.
+Draws, for each network, a size, a mean degree and nodal attributes from
+\code{prior}, and then simulates an ERGM \emph{conditional on the number of edges} that
+mean degree implies.
 }
-\section{Conditioning on density}{
+\section{Conditioning on the edge count}{
 
 
-Network \eqn{i} has \eqn{N_i} nodes and \eqn{m_i = \mathrm{round}(d_i D_i)}
-edges, where \eqn{d_i} is its density draw and \eqn{D_i} its number of
-dyads (\eqn{N_i(N_i-1)/2}, or \eqn{N_i(N_i-1)} if directed). It is then drawn
-from
+Network \eqn{i} has \eqn{N_i} nodes and \eqn{m_i = \mathrm{round}(k_i N_i / 2)}
+edges (\eqn{\mathrm{round}(k_i N_i)} if directed), where \eqn{k_i} is its
+mean-degree draw. It is then drawn from
 
 \deqn{P(Y_i = y \mid |y| = m_i) \propto
   \exp\Big\{ \sum_k \theta_k\, s_k(y) \Big\}, \qquad |y| = m_i,}
@@ -56,12 +55,12 @@ from
 by MCMC over graphs with exactly \eqn{m_i} edges (\code{constraints = ~edges}).
 Consequences:
 \itemize{
-\item The density prior is respected exactly, network by network, up to rounding
-to a whole number of edges.
+\item The mean-degree prior is respected exactly, network by network, up to
+rounding to a whole number of edges.
 \item The edges statistic is constant, so neither \code{edges} nor a size adjustment is
 a parameter. Effect sizes are those of the \emph{remaining} terms, interpreted
-given the density.
-\item Density-driven degeneracy cannot occur, because density cannot move.
+given the number of edges.
+\item Edge-count degeneracy cannot occur, because the edge count cannot move.
 }
 
 The model must be \strong{fitted conditionally as well} (see \code{\link[=pow_fit]{pow_fit()}}). Fitting
@@ -75,8 +74,8 @@ model and biases the remaining coefficients.
 For each network \eqn{i = 1, \dots, n}:
 \enumerate{
 \item Take its size \eqn{N_i} from \code{sizes}, or draw it from the prior.
-\item Draw its density \eqn{d_i} from the prior and compute
-\eqn{m_i = \mathrm{round}(d_i D_i)}, kept between 1 and \eqn{D_i - 1}.
+\item Draw its mean degree \eqn{k_i} from the prior and compute \eqn{m_i},
+kept between 1 and \eqn{D_i - 1}, with \eqn{D_i} the number of dyads.
 \item Draw nodal attributes from the prior, and a starting graph with exactly
 \eqn{m_i} edges placed uniformly at random.
 \item Run the MCMC, which swaps ties between dyads and so never changes the edge
@@ -95,7 +94,7 @@ number generator throughout, so \code{set.seed()} makes a sample reproducible.
 \donttest{
 prior <- pow_net_prior(
   size           ~ uniform(20, 40),
-  density        ~ uniform(0.08, 0.15),
+  mean_degree    ~ uniform(3, 5),
   node('gender') ~ bernoulli(p = 0.5)
 )
 spec <- pow_spec(~ 0.8 * nodematch('gender'))

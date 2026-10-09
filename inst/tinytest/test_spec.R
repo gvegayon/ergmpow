@@ -31,8 +31,8 @@ expect_error(pow_spec(~ 1 * mutual - 1 * nodematch('gender')), "negative coeffic
 expect_error(pow_spec(~ mutual + 2 * mutual), "more than once")
 expect_error(pow_spec(~ nope * mutual), "effect size")
 
-# Density is set by the prior, so edges cannot be given an effect size; the
-# user is told why and where density is set instead.
-expect_error(pow_spec(~ -2 * edges + 1 * nodematch('gender')), "conditions on density")
-expect_error(pow_spec(~ 0.3 * edges_logn + 1 * nodematch('gender')), "density ~")
+# The edge count is set by the prior, so edges cannot be given an effect size; the
+# user is told why and where the edge count is set instead.
+expect_error(pow_spec(~ -2 * edges + 1 * nodematch('gender')), "conditions on")
+expect_error(pow_spec(~ 0.3 * edges_logn + 1 * nodematch('gender')), "mean_degree ~")
 expect_error(pow_spec(~ edges), "cannot be given an effect size")

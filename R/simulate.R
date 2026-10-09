@@ -63,16 +63,15 @@ pow_is_degenerate <- function(net) {
 
 #' Simulate a sample of networks from a prior and a specification
 #'
-#' Draws, for each network, a size, a density and nodal attributes from `prior`,
-#' and then simulates an ERGM *conditional on the number of edges* that density
-#' implies.
+#' Draws, for each network, a size, a mean degree and nodal attributes from
+#' `prior`, and then simulates an ERGM *conditional on the number of edges* that
+#' mean degree implies.
 #'
-#' @section Conditioning on density:
+#' @section Conditioning on the edge count:
 #'
-#' Network \eqn{i} has \eqn{N_i} nodes and \eqn{m_i = \mathrm{round}(d_i D_i)}
-#' edges, where \eqn{d_i} is its density draw and \eqn{D_i} its number of
-#' dyads (\eqn{N_i(N_i-1)/2}, or \eqn{N_i(N_i-1)} if directed). It is then drawn
-#' from
+#' Network \eqn{i} has \eqn{N_i} nodes and \eqn{m_i = \mathrm{round}(k_i N_i / 2)}
+#' edges (\eqn{\mathrm{round}(k_i N_i)} if directed), where \eqn{k_i} is its
+#' mean-degree draw. It is then drawn from
 #'
 #' \deqn{P(Y_i = y \mid |y| = m_i) \propto
 #'   \exp\Big\{ \sum_k \theta_k\, s_k(y) \Big\}, \qquad |y| = m_i,}
@@ -80,12 +79,12 @@ pow_is_degenerate <- function(net) {
 #' by MCMC over graphs with exactly \eqn{m_i} edges (`constraints = ~edges`).
 #' Consequences:
 #'
-#' * The density prior is respected exactly, network by network, up to rounding
-#'   to a whole number of edges.
+#' * The mean-degree prior is respected exactly, network by network, up to
+#'   rounding to a whole number of edges.
 #' * The edges statistic is constant, so neither `edges` nor a size adjustment is
 #'   a parameter. Effect sizes are those of the *remaining* terms, interpreted
-#'   given the density.
-#' * Density-driven degeneracy cannot occur, because density cannot move.
+#'   given the number of edges.
+#' * Edge-count degeneracy cannot occur, because the edge count cannot move.
 #'
 #' The model must be **fitted conditionally as well** (see [pow_fit()]). Fitting
 #' unconditionally to conditionally simulated networks estimates a different
@@ -96,8 +95,8 @@ pow_is_degenerate <- function(net) {
 #' For each network \eqn{i = 1, \dots, n}:
 #'
 #' 1. Take its size \eqn{N_i} from `sizes`, or draw it from the prior.
-#' 2. Draw its density \eqn{d_i} from the prior and compute
-#'    \eqn{m_i = \mathrm{round}(d_i D_i)}, kept between 1 and \eqn{D_i - 1}.
+#' 2. Draw its mean degree \eqn{k_i} from the prior and compute \eqn{m_i},
+#'    kept between 1 and \eqn{D_i - 1}, with \eqn{D_i} the number of dyads.
 #' 3. Draw nodal attributes from the prior, and a starting graph with exactly
 #'    \eqn{m_i} edges placed uniformly at random.
 #' 4. Run the MCMC, which swaps ties between dyads and so never changes the edge
@@ -111,7 +110,7 @@ pow_is_degenerate <- function(net) {
 #' number generator throughout, so `set.seed()` makes a sample reproducible.
 #'
 #' @param prior A `pow_net_prior` object, from [pow_net_prior()]. Its size,
-#'   density and nodal-attribute distributions are all used, and its
+#'   mean-degree and nodal-attribute distributions are all used, and its
 #'   directedness decides which terms of `spec` are valid.
 #' @param spec A model specification, from [pow_spec()].
 #' @param n_networks Number of networks to simulate.
@@ -122,16 +121,16 @@ pow_is_degenerate <- function(net) {
 #' @param max_tries Redraws allowed per network before a degenerate draw is
 #'   accepted with a warning.
 #'
-#' @return A list of `network` objects, with attributes `"density"` (the density
-#'   of each network, which matches its draw from the prior up to rounding),
-#'   `"sizes"`, and `"degenerate"` (logical, whether each network was still
+#' @return A list of `network` objects, with attributes `"mean_degree"` (the
+#'   mean degree of each network, out-degree if directed, which matches its draw
+#'   from the prior up to rounding), `"density"`, `"sizes"`, and `"degenerate"` (logical, whether each network was still
 #'   degenerate when accepted).
 #'
 #' @examples
 #' \donttest{
 #' prior <- pow_net_prior(
 #'   size           ~ uniform(20, 40),
-#'   density        ~ uniform(0.08, 0.15),
+#'   mean_degree    ~ uniform(3, 5),
 #'   node('gender') ~ bernoulli(p = 0.5)
 #' )
 #' spec <- pow_spec(~ 0.8 * nodematch('gender'))
@@ -148,7 +147,7 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
   sizes <- as.integer(sizes)
   stopifnot(length(sizes) == n_networks)
 
-  dens <- pow_draw_density(prior, n_networks)
+  edges <- pow_draw_edges(prior, sizes)
   directed <- prior$directed
 
   nets <- vector("list", n_networks)
@@ -157,13 +156,12 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
 
   for (i in seq_len(n_networks)) {
     size <- sizes[i]
-    ndyads <- if (directed) size * (size - 1) else size * (size - 1) / 2
 
     ok <- FALSE
     for (attempt in seq_len(max_tries)) {
       # The starting graph fixes the edge count, and `constraints = ~edges`
       # preserves it for the whole simulation.
-      base <- pow_random_graph(size, round(dens[i] * ndyads), directed = directed,
+      base <- pow_random_graph(size, edges[i], directed = directed,
                                attrs = pow_draw_attrs(prior, size))
       theta <- pow_resolve_spec(spec, base)
       if (is.null(stat_names)) stat_names <- names(theta)
@@ -189,6 +187,8 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
             "after ", max_tries, " attempts.", call. = FALSE)
   }
 
+  m <- vapply(nets, network::network.edgecount, numeric(1))
+  attr(nets, "mean_degree") <- (if (directed) 1 else 2) * m / sizes
   attr(nets, "density") <- vapply(nets, network::network.density, numeric(1))
   attr(nets, "sizes") <- sizes
   attr(nets, "degenerate") <- degen
@@ -415,7 +415,7 @@ pow_cmle_worker <- function(nets, rhs_txt, control, seed, rng_kind) {
 #' The model is fitted **conditional on each network's edge count**
 #' (`constraints = ~edges`), matching how [pow_sim_networks()] generates the
 #' data. There is therefore no `edges` coefficient: the edges statistic is
-#' constant under the constraint and density is not a parameter. Only the
+#' constant under the constraint and the edge count is not a parameter. Only the
 #' terms in `spec` are estimated. `ergm` warns that the number of observed
 #' dyads is ill-defined under this constraint; that affects only
 #' likelihood-based model comparison (AIC, BIC), not the Wald tests used here,
@@ -497,7 +497,7 @@ pow_cmle_worker <- function(nets, rhs_txt, control, seed, rng_kind) {
 #'
 #' @examples
 #' \donttest{
-#' prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
+#' prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
 #'                        node('gender') ~ bernoulli(p = 0.5))
 #' spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 #' nets  <- pow_sim_networks(prior, spec, n_networks = 5)

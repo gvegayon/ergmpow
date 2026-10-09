@@ -27,7 +27,7 @@ pow_sig <- function(x) {
   if (inherits(x, "pow_dist")) return(list(name = x$name, args = x$args))
   if (inherits(x, "pow_net_prior")) {
     return(list(
-      size = pow_sig(x$size), density = pow_sig(x$density),
+      size = pow_sig(x$size), mean_degree = pow_sig(x$mean_degree),
       nodes = lapply(x$nodes, pow_sig), directed = x$directed
     ))
   }
@@ -106,9 +106,9 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' independent task that runs three steps.
 #'
 #' **1. Simulate.** For each of the \eqn{n} networks draw a size \eqn{N_i}, a
-#' density \eqn{d_i} and nodal attributes from `prior`. The density fixes the
-#' network's number of edges, \eqn{m_i = \mathrm{round}(d_i D_i)}, with
-#' \eqn{D_i} the number of dyads. Network \eqn{i} is then drawn from the ERGM
+#' mean degree \eqn{k_i} and nodal attributes from `prior`. The mean degree
+#' fixes the network's number of edges, \eqn{m_i = \mathrm{round}(k_i N_i / 2)}
+#' (\eqn{\mathrm{round}(k_i N_i)} if directed). Network \eqn{i} is then drawn from the ERGM
 #' *conditional on that edge count*,
 #'
 #' \deqn{P(Y_i = y \mid |y| = m_i) \propto \exp\Big\{ \sum_k \theta^*_k\, s_k(y)
@@ -116,7 +116,7 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #'
 #' where \eqn{s_k} are the statistics of the terms in `spec`. Sampling is by MCMC
 #' over graphs with exactly \eqn{m_i} edges ([ergm::simulate_formula()] with
-#' `constraints = ~edges`). Because density cannot move, the density prior is
+#' `constraints = ~edges`). Because the edge count cannot move, the prior is
 #' respected network by network, and the edge-count degeneracy that makes
 #' unconstrained ERGM sampling fragile cannot occur. A draw whose edges
 #' nevertheless pack into a dense core surrounded by isolates carries no
@@ -214,11 +214,11 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' @section What the prior controls:
 #'
 #' All of it is used. The prior supplies the distribution of network sizes, of
-#' densities and of nodal attributes. Density enters by fixing each network's
+#' mean degrees and of nodal attributes. Mean degree enters by fixing each network's
 #' edge count, as described in step 1, so the specification contains no `edges`
 #' effect size and none can be given: see [pow_terms].
 #'
-#' @param prior A `pow_net_prior` object. Its size, density and node-attribute
+#' @param prior A `pow_net_prior` object. Its size, mean-degree and node-attribute
 #'   distributions are all used; see "What the prior controls". Its directedness
 #'   and nodal attributes decide which terms of `spec` are valid.
 #' @param spec A model specification, from [pow_spec()]. Its effect sizes are
@@ -264,7 +264,7 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #'
 #' @examples
 #' \donttest{
-#' prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
+#' prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
 #'                        node('gender') ~ bernoulli(p = 0.5))
 #' spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 #' pow_empirical(prior, spec, n_grid = c(5, 10), E = 5, cache_dir = NULL)
@@ -318,7 +318,8 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
       if (any(attr(nets, "degenerate"))) {
         list(n = n, rep = r, converged = FALSE,
              message = "degenerate simulated sample", fit = NULL,
-             sizes = attr(nets, "sizes"), density = attr(nets, "density"))
+             sizes = attr(nets, "sizes"), mean_degree = attr(nets, "mean_degree"),
+             density = attr(nets, "density"))
       } else {
         fit <- pow_fit(nets, spec, control = control, alpha = alpha, timeout = timeout)
         list(n = n, rep = r,
@@ -326,11 +327,12 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
              message = attr(fit, "message"),
              fit = fit,
              sizes = attr(nets, "sizes"),
+             mean_degree = attr(nets, "mean_degree"),
              density = attr(nets, "density"))
       }
     }, error = function(e) {
       list(n = n, rep = r, converged = FALSE, message = conditionMessage(e),
-           fit = NULL, sizes = NULL, density = NULL)
+           fit = NULL, sizes = NULL, mean_degree = NULL, density = NULL)
     })
 
     pow_cache_put(key, out, cache_dir)

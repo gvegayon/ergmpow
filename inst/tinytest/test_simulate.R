@@ -9,7 +9,7 @@ set.seed(31415)
 
 prior <- pow_net_prior(
   size           ~ uniform(20, 35),
-  density        ~ uniform(0.10, 0.14),
+  mean_degree    ~ uniform(2.5, 3.5),
   node('gender') ~ bernoulli(p = 0.5)
 )
 spec <- pow_spec(~ 1.0 * nodematch('gender'))
@@ -22,20 +22,29 @@ sz <- attr(nets, "sizes")
 expect_true(all(sz >= 20L & sz <= 35L))
 expect_false(any(attr(nets, "degenerate")))
 
-# The density prior is respected, network by network: simulation is conditional
-# on the edge count a density draw implies, so density cannot drift with the
-# other terms. Allow one edge of rounding.
-dens <- attr(nets, "density")
-slack <- 1 / (sz * (sz - 1) / 2)
-expect_true(all(dens >= 0.10 - slack & dens <= 0.14 + slack))
+# The mean-degree prior is respected, network by network: simulation is
+# conditional on the edge count a mean-degree draw implies, so it cannot drift
+# with the other terms. Allow one edge of rounding.
+kbar <- attr(nets, "mean_degree")
+slack <- 1 / sz
+expect_true(all(kbar >= 2.5 - slack & kbar <= 3.5 + slack))
+expect_equal(kbar, 2 * vapply(nets, network::network.edgecount, numeric(1)) / sz)
 
 # ...and it really is the prior doing that: a different prior moves it.
 dense_prior <- pow_net_prior(
-  size ~ uniform(20, 35), density ~ uniform(0.30, 0.34),
+  size ~ uniform(20, 35), mean_degree ~ uniform(9, 10),
   node('gender') ~ bernoulli(p = 0.5)
 )
 dn <- pow_sim_networks(dense_prior, spec, n_networks = 4)
-expect_true(all(attr(dn, "density") > 0.25))
+expect_true(all(attr(dn, "mean_degree") > 8.5))
+
+# Mean degree, not density, is held across sizes: networks of 10 and of 100
+# nodes get the same number of ties per node, so the larger is far sparser.
+hetero <- pow_net_prior(size ~ uniform(10, 100), mean_degree ~ constant(4),
+                        node('gender') ~ bernoulli(p = 0.5))
+hn <- pow_sim_networks(hetero, spec, n_networks = 2, sizes = c(10, 100))
+expect_equal(attr(hn, "mean_degree"), c(4, 4))
+expect_true(attr(hn, "density")[1] > 5 * attr(hn, "density")[2])
 
 # Supplying sizes overrides the prior, which is how a design point holds sizes
 # fixed across replicates.
@@ -51,10 +60,15 @@ expect_error(
   "`mutual`.*directed"
 )
 # ...and on a directed prior the same specification simulates.
-dprior <- pow_net_prior(size ~ uniform(20, 25), density ~ uniform(0.10, 0.14),
+dprior <- pow_net_prior(size ~ uniform(20, 25), mean_degree ~ uniform(2, 3),
                         node('gender') ~ bernoulli(p = 0.5), directed = TRUE)
 dnets <- pow_sim_networks(dprior, dir_spec, n_networks = 2)
 expect_true(all(vapply(dnets, network::is.directed, logical(1))))
+# In a directed network the mean degree is the mean out-degree, edges / nodes.
+dk <- attr(dnets, "mean_degree")
+expect_equal(dk, vapply(dnets, network::network.edgecount, numeric(1)) /
+                   attr(dnets, "sizes"))
+expect_true(all(dk >= 2 - 1 / attr(dnets, "sizes") & dk <= 3 + 1 / attr(dnets, "sizes")))
 
 # ---- pow_fit() ----------------------------------------------------------------
 
@@ -98,7 +112,7 @@ expect_true(abs(fh$se - fit$se) < 0.05)
 # -0.016 with a standard error of 0.002, twenty standard errors off. A star term
 # is where it shows, because its statistic is tied to the edge count.
 
-kprior <- pow_net_prior(size ~ uniform(30, 50), density ~ uniform(0.08, 0.12))
+kprior <- pow_net_prior(size ~ uniform(30, 50), mean_degree ~ uniform(3, 5))
 kspec <- pow_spec(~ -0.081 * kstar(2))
 set.seed(7)
 knets <- suppressWarnings(pow_sim_networks(kprior, kspec, n_networks = 40))

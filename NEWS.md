@@ -29,6 +29,16 @@
   the fix (`fixed = TRUE`), and networks whose statistics differ (a term taking
   its levels from the data) are rejected with a pointer to `levels = I(...)`.
   A term with several statistics takes one effect size or one per statistic.
+* **The prior takes a mean degree, not a density.** `pow_net_prior()` now
+  requires `mean_degree ~ ...` in place of `density ~ ...`. Each network gets
+  $m = \mathrm{round}(kN/2)$ edges ($kN$ if directed, where $k$ is
+  the mean out-degree), so the expected number of ties per node is the same
+  whatever the network's size. A density prior meant very different things for
+  10- and 100-node networks in the same sample. Passing `density ~ ...` is an
+  error that explains the conversion, $k = d(N - 1)$.
+  `pow_sim_networks()` returns a `"mean_degree"` attribute alongside
+  `"density"`, and a new `gamma(shape, rate)` distribution suits mean-degree
+  priors.
 * Results are labelled by `ergm`'s statistic names in a `term` column (e.g.
   `nodematch.gender`, `gwesp.fixed.0.5`), replacing the `key` column of
   `pow_calc()`, `pow_curve()`, `pow_fit()` and `pow_empirical()`.

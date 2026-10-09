@@ -31,8 +31,11 @@ binary attribute use \code{bernoulli()}.}
     \lambda^x / x!}, with \eqn{\lambda \ge 0}.}
 \item{\code{beta(shape1, shape2)}}{On \eqn{(0, 1)}, with density proportional to
 \eqn{x^{a - 1} (1 - x)^{b - 1}} where \eqn{a} = \code{shape1} and \eqn{b} =
-\code{shape2}, both positive. Convenient for density priors; its mean is
-\eqn{a / (a + b)}.}
+\code{shape2}, both positive. Its mean is \eqn{a / (a + b)}.}
+\item{\code{gamma(shape, rate)}}{On \eqn{(0, \infty)}, with density proportional
+to \eqn{x^{a - 1} e^{-b x}} where \eqn{a} = \code{shape} and \eqn{b} = \code{rate},
+both positive. Convenient for mean-degree priors; its mean is
+\eqn{a / b}.}
 \item{\code{categorical(probs)}}{On \eqn{\{1, \dots, K\}} with
 \eqn{K} = \code{length(probs)}, \eqn{P(X = k) = p_k / \sum_j p_j}, so \code{probs}
 need not sum to one.}
@@ -43,7 +46,7 @@ need not sum to one.}
 # A prior can use any of these on the right-hand side of a formula:
 pow_net_prior(
   size           ~ poisson(40),
-  density        ~ beta(2, 20),
+  mean_degree    ~ gamma(shape = 8, rate = 2),
   node('gender') ~ bernoulli(0.5),
   node('group')  ~ categorical(c(0.5, 0.3, 0.2))
 )

@@ -20,7 +20,7 @@ nodal attributes decide which terms of \code{spec} are valid.}
 \item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}. Its effect sizes are
 the values the information is evaluated at.}
 
-\item{n_setups}{Number of (size, density, attributes) setups drawn from the
+\item{n_setups}{Number of (size, mean degree, attributes) setups drawn from the
 prior.}
 
 \item{n_draws}{Networks simulated per setup to estimate its covariance.}
@@ -72,9 +72,10 @@ network contributes
 
 and \eqn{n} networks carry \eqn{n \bar I}. The estimate is:
 \enumerate{
-\item Draw \code{n_setups} setups from the prior: a size \eqn{N_j}, a density
-\eqn{d_j} (which fixes \eqn{m_j = \mathrm{round}(d_j D_j)}, with
-\eqn{D_j} the number of dyads) and nodal attributes \eqn{x_j}.
+\item Draw \code{n_setups} setups from the prior: a size \eqn{N_j}, a mean degree
+\eqn{k_j} (which fixes \eqn{m_j = \mathrm{round}(k_j N_j / 2)}, or
+\eqn{\mathrm{round}(k_j N_j)} if directed) and nodal attributes
+\eqn{x_j}.
 \item For each setup, run the conditional MCMC at \eqn{\theta} (the same
 sampler as \code{\link[=pow_sim_networks]{pow_sim_networks()}}) and record the statistics of \code{n_draws}
 networks, \code{interval} steps apart, after \code{burnin} steps.
@@ -103,7 +104,7 @@ standard error over setups for the required sample size, which captures both.
 
 \examples{
 \donttest{
-prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
+prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
                        node('gender') ~ bernoulli(p = 0.5))
 spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 info  <- pow_information(prior, spec, n_setups = 10)
