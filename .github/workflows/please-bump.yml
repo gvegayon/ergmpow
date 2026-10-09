@@ -1,0 +1,24 @@
+# Generated using AI (Claude). Not yet reviewed by a human.
+#
+# Fails a PR that changes the package without a version that is new or still
+# unreleased. Configured in .github/please-bump.yaml.
+name: please-bump
+
+on:
+  pull_request:
+    # labeled/unlabeled/edited re-run the check when a waiver label or the
+    # `[please-bump skip]` marker is added or removed.
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  please-bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0   # please-bump needs the base branch's history
+      - uses: gvegayon/please-bump@v1

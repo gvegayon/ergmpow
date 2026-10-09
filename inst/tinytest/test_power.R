@@ -12,7 +12,7 @@ prior <- pow_net_prior(
   density        ~ uniform(0.10, 0.14),
   node('gender') ~ bernoulli(p = 0.5)
 )
-spec <- pow_spec(~ 1.0 * nodematch('gender'), directed = FALSE)
+spec <- pow_spec(~ 1.0 * nodematch('gender'))
 
 cdir <- file.path(tempdir(), paste0("ergmpow-it-", as.integer(runif(1, 1e6, 1e7))))
 on.exit(unlink(cdir, recursive = TRUE), add = TRUE)
@@ -20,7 +20,7 @@ on.exit(unlink(cdir, recursive = TRUE), add = TRUE)
 options(ergmpow.cores = 2L)
 r <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = cdir)
 
-expect_true(all(c("n", "key", "truth", "E_eff", "rejects", "power",
+expect_true(all(c("n", "term", "truth", "E_eff", "rejects", "power",
                   "coverage", "mean_se") %in% names(r)))
 expect_equal(sort(unique(r$n)), c(4, 8))
 expect_true(all(r$power >= 0 & r$power <= 1))
@@ -29,7 +29,7 @@ expect_true(is.numeric(attr(r, "fail_rate")))
 
 # Standard errors must shrink as more networks are added: the single clearest
 # sign that the multilevel model is pooling information correctly.
-nm <- r[r$key == "nodematch", ]
+nm <- r[r$term == "nodematch.gender", ]
 expect_true(nm$mean_se[nm$n == 8] < nm$mean_se[nm$n == 4])
 
 # A cache hit must reproduce the first run exactly, not merely approximately.
@@ -50,17 +50,17 @@ expect_equal(r$rejects, r3$rejects)
 # true effect of zero must be rejected at (approximately) the nominal alpha,
 # neither much more nor much less.
 
-null_spec <- pow_spec(~ 0 * nodematch('gender'), directed = FALSE)
+null_spec <- pow_spec(~ 0 * nodematch('gender'))
 rn <- pow_empirical(prior, null_spec, n_grid = 15, E = 120, cache_dir = NULL)
-nm_n <- rn[rn$key == "nodematch", ]
+nm_n <- rn[rn$term == "nodematch.gender", ]
 ci <- binom.test(nm_n$rejects, nm_n$E_eff, 0.05)$conf.int
 expect_true(ci[1] <= 0.05 && ci[2] >= 0.05)
 
 # ---- power rises with sample size -----------------------------------------------
 
-weak <- pow_spec(~ 0.45 * nodematch('gender'), directed = FALSE)
+weak <- pow_spec(~ 0.45 * nodematch('gender'))
 rw <- pow_empirical(prior, weak, n_grid = c(3, 25), E = 40, cache_dir = NULL)
-pw <- rw[rw$key == "nodematch", ]
+pw <- rw[rw$term == "nodematch.gender", ]
 expect_true(pw$power[pw$n == 25] > pw$power[pw$n == 3])
 
 # ---- a fit that runs out of time is killed, not waited for ---------------------
@@ -88,7 +88,7 @@ expect_true(attr(pow_fit(tn, spec, timeout = Inf), "converged"))
 
 dprior <- pow_net_prior(size ~ uniform(30, 30), density ~ uniform(0.0001, 0.0001),
                         node('gender') ~ bernoulli(p = 0.5))
-dspec <- pow_spec(~ 0.5 * nodematch('gender'), directed = FALSE)
+dspec <- pow_spec(~ 0.5 * nodematch('gender'))
 dd <- tempfile("ergmpow-degenerate-"); dir.create(dd)
 for (i in 1:2) {
   expect_error(

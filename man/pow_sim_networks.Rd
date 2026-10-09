@@ -16,7 +16,7 @@ pow_sim_networks(
 \arguments{
 \item{prior}{A \code{pow_net_prior} object, from \code{\link[=pow_net_prior]{pow_net_prior()}}. Its size,
 density and nodal-attribute distributions are all used, and its
-directedness must match \code{spec}.}
+directedness decides which terms of \code{spec} are valid.}
 
 \item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}.}
 
@@ -98,7 +98,7 @@ prior <- pow_net_prior(
   density        ~ uniform(0.08, 0.15),
   node('gender') ~ bernoulli(p = 0.5)
 )
-spec <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
+spec <- pow_spec(~ 0.8 * nodematch('gender'))
 nets <- pow_sim_networks(prior, spec, n_networks = 3)
 vapply(nets, network::network.size, numeric(1))
 }

@@ -30,7 +30,7 @@ converged.}
 \value{
 A data frame with one row per estimated coefficient:
 \describe{
-\item{\code{key}}{Term key, see \code{\link[=pow_terms]{pow_terms()}}.}
+\item{\code{term}}{The statistic, named as \code{ergm} names it (see \link{pow_terms}).}
 \item{\code{estimate}}{\eqn{\hat\theta_k}.}
 \item{\code{se}}{\eqn{\widehat{\mathrm{se}}_k}.}
 \item{\code{truth}}{The true value \eqn{\theta^*_k} from \code{spec}.}
@@ -113,8 +113,9 @@ finite and below 30 in absolute value (a collapsed sample can return
 coefficients of order \eqn{10^4}). Otherwise the result is still returned,
 flagged as not converged, with the reason in \code{"message"}.
 
-A fit that cannot be completed at all (an error inside \code{ergm}, no
-coefficients that match a term, or more than \code{timeout} seconds) returns a
+A fit that cannot be completed at all (a term \code{ergm} rejects for these
+networks, networks whose statistics differ, an error inside \code{ergm}, or more
+than \code{timeout} seconds) returns a
 zero-row result flagged as not converged, never an error, so that callers
 such as \code{\link[=pow_empirical]{pow_empirical()}} can skip it and move on.
 }
@@ -134,7 +135,7 @@ too small, which would inflate every power estimate that depends on them.
 \donttest{
 prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
                        node('gender') ~ bernoulli(p = 0.5))
-spec  <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
+spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 nets  <- pow_sim_networks(prior, spec, n_networks = 5)
 pow_fit(nets, spec)
 }

@@ -19,6 +19,24 @@
   libtorch). `pow_terms()` no longer returns the `theta_lo`/`theta_hi`
   training ranges. That implementation is preserved in release v0.0.1.
 
+* **Any `ergm` term with fixed coefficients can be used.** The fixed list of
+  six terms, a leftover from the machine-learning model's input vocabulary, is
+  gone. `gwdegree(0.5, fixed = TRUE)`, `nodefactor()`, `nodemix()`,
+  `absdiff()`, `degree()` and so on now work, terms can use any number of the
+  prior's nodal attributes, and `gwesp`/`gwdsp` take any fixed decay. Terms are
+  checked by `ergm` against a network drawn from the prior, and errors name
+  the term. A curved term (e.g. bare `gwesp` or `gwdegree`) is rejected with
+  the fix (`fixed = TRUE`), and networks whose statistics differ (a term taking
+  its levels from the data) are rejected with a pointer to `levels = I(...)`.
+  A term with several statistics takes one effect size or one per statistic.
+* Results are labelled by `ergm`'s statistic names in a `term` column (e.g.
+  `nodematch.gender`, `gwesp.fixed.0.5`), replacing the `key` column of
+  `pow_calc()`, `pow_curve()`, `pow_fit()` and `pow_empirical()`.
+* `pow_spec()` loses its `directed` argument: directedness comes from the
+  prior. Coefficients are evaluated in the formula's environment.
+* `pow_terms()` is no longer a function; `?pow_terms` documents the rules a
+  term has to follow.
+
 ## New features
 
 * `pow_information()` estimates $\bar I$: the covariance of the model's

@@ -62,6 +62,13 @@ the largest of the resulting sample sizes. `edges` is never reported:
 every network is conditioned on its own edge count, so there is no
 `edges` coefficient to test.
 
+Any `ergm` term with fixed coefficients can be used, for example
+`gwdegree(0.5, fixed = TRUE)`, `nodefactor('gender', levels = I(1:2))`
+or `absdiff('age')`. A curved term needs its decay fixed
+(`fixed = TRUE`), and a term that takes its levels from an attribute
+should name them, since a small network may not contain every value.
+`?pow_terms` lists the rules.
+
 `pow_calc()` returns, for each term and target power, the required
 number of networks (`n`), its Monte Carlo standard error (`n_mcse`), and
 a `binding` flag marking the term that sets the study’s sample size.

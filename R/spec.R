@@ -1,35 +1,19 @@
 # Generated using AI (Claude). Not yet reviewed by a human.
 
-# Term dictionary -------------------------------------------------------------
-#
-# `edges` and the size-adjusted `edges_logn` are deliberately absent. ergmpow
-# conditions on density: every network's edge count is fixed by a draw from the
-# density prior, and networks are simulated under `constraints = ~edges`. Under
-# that constraint the edges statistic is constant, so neither term is
-# identifiable, and neither is a parameter of the model.
-
-# `directed`: NA  -> valid for both directed and undirected networks
-#             TRUE -> directed only
-#             FALSE-> undirected only
-POW_TERMS_DF <- data.frame(
-  key = c("gwesp", "gwdsp", "nodematch", "mutual", "kstar2", "kstar3"),
-  ergm_term = c("gwesp(0.5, fixed = TRUE)", "gwdsp(0.5, fixed = TRUE)",
-                "nodematch(\"%s\")", "mutual", "kstar(2)", "kstar(3)"),
-  directed = c(NA, NA, NA, TRUE, FALSE, FALSE),
-  needs_attr = c(FALSE, FALSE, TRUE, FALSE, FALSE, FALSE),
-  stringsAsFactors = FALSE
-)
-
-#' Model terms supported by ergmpow
+#' Model terms in a specification
 #'
-#' The ERGM terms a specification can use, in [pow_spec()], [pow_calc()] and
-#' the rest of the package.
+#' A specification can use any `ergm` term whose coefficients are fixed:
+#' `nodematch`, `nodefactor`, `nodemix`, `absdiff`, `mutual`, `kstar`,
+#' `degree`, `gwesp`, `gwdsp`, `gwdegree` and so on. There is no list of
+#' supported terms. Each term is passed to `ergm` as written, and `ergm` checks
+#' it against networks drawn from the prior. See `ergm::ergmTerm` for what is
+#' available.
 #'
 #' @section The model these terms define:
 #'
-#' A specification assigns an effect size \eqn{\theta_k} to each term it uses.
-#' With \eqn{s_k(y)} the statistic of term \eqn{k} on a network \eqn{y}, the
-#' probability of a network, given that it has \eqn{m} edges, is
+#' A specification assigns an effect size \eqn{\theta_k} to each statistic
+#' \eqn{s_k(y)} of the terms it uses. The probability of a network, given that
+#' it has \eqn{m} edges, is
 #'
 #' \deqn{P(Y = y \mid |y| = m) = \frac{\exp\{\sum_k \theta_k\, s_k(y)\}}
 #'   {\sum_{y' : |y'| = m} \exp\{\sum_k \theta_k\, s_k(y')\}}.}
@@ -41,118 +25,64 @@ POW_TERMS_DF <- data.frame(
 #' negative value less likely, and zero means the statistic carries no
 #' information.
 #'
-#' @section The terms:
+#' @section Rules:
 #'
-#' With \eqn{y_{ij} = 1} when there is a tie from \eqn{i} to \eqn{j}:
+#' The constraints come from the model, not from a list of terms.
 #'
-#' \describe{
-#'   \item{`nodematch`}{Ties between nodes that share a value of a nodal
-#'     attribute \eqn{x}: \eqn{\sum_{i<j} y_{ij}\, \mathbf{1}\{x_i = x_j\}}
-#'     (summed over all ordered pairs when directed). Positive values mean
-#'     homophily.}
-#'   \item{`mutual`}{Reciprocated ties, \eqn{\sum_{i<j} y_{ij}\, y_{ji}}.
-#'     Directed networks only.}
-#'   \item{`gwesp`}{Geometrically weighted edgewise shared partners, a smooth
-#'     measure of triadic closure:
-#'     \deqn{\mathrm{gwesp}(y) = e^{\alpha} \sum_{i=1}^{n-2}
-#'       \big\{1 - (1 - e^{-\alpha})^i\big\}\, \mathrm{ESP}_i(y),}
-#'     where \eqn{\mathrm{ESP}_i(y)} counts the *tied* pairs with exactly
-#'     \eqn{i} shared partners and the decay is fixed at \eqn{\alpha = 0.5}.
-#'     Directed networks use outgoing two-paths, the `ergm` default.}
-#'   \item{`gwdsp`}{Geometrically weighted dyadwise shared partners: the same
-#'     expression with \eqn{\mathrm{DSP}_i(y)}, which counts *all* pairs (tied
-#'     or not) with exactly \eqn{i} shared partners. It captures how many pairs
-#'     of nodes have common neighbours, whether or not they are themselves
-#'     tied.}
-#'   \item{`kstar2`, `kstar3`}{\eqn{k}-stars, \eqn{\sum_i \binom{d_i}{k}} with
-#'     \eqn{d_i} the degree of node \eqn{i} and \eqn{k} = 2 or 3. They measure
-#'     degree concentration. Undirected networks only.}
-#' }
+#' * **No `edges`.** Every network is conditioned on its own edge count, drawn
+#'   from the density prior in [pow_net_prior()]. The edges statistic is then
+#'   constant, so an `edges` coefficient (or the size-adjusted `edges_logn` of
+#'   Krivitsky, Handcock and Morris, 2011) cannot be estimated and cannot be
+#'   given an effect size. The same holds for any statistic that is a fixed
+#'   multiple of the edge count, such as `kstar(1)`. Those are caught when the
+#'   information matrix turns out singular.
+#' * **Fixed decay.** A curved term, whose decay `ergm` would estimate, has more
+#'   statistics than coefficients and cannot be simulated at a fixed effect
+#'   size. Fix the decay: write `gwesp(0.5, fixed = TRUE)`, not `gwesp`.
+#' * **One coefficient per statistic.** A term with several statistics, such as
+#'   `nodefactor` with three levels or `degree(1:3)`, takes either one number,
+#'   which is used for every statistic, or a vector with one value per
+#'   statistic, in the order `ergm` reports them: `c(0.2, -0.3) *
+#'   nodefactor('race', levels = I(2:3))`.
+#' * **Fixed levels.** When a term's levels come from a nodal attribute, `ergm`
+#'   chooses them from the values present in each network, and a small network
+#'   may not contain every value. The statistics would then differ from one
+#'   network to the next, and a pooled coefficient would mean different things
+#'   in different networks. Name the levels explicitly whenever an attribute
+#'   can take a value that a network might not contain, wrapping the values in
+#'   `I()`: `levels = I(2:3)`. Without `I()`, `ergm` reads numbers as positions
+#'   in the sorted list of values present, which again depends on the network.
+#'   ergmpow stops with an error when it sees two networks give different
+#'   statistics.
+#' * **Attributes come from the prior.** A term can use any attribute the prior
+#'   declares with `node('name')`, and as many of them as it likes.
+#' * **Literal arguments.** Term arguments are passed to `ergm` as text, so they
+#'   must be literal values (`levels = I(2:3)`), not names of variables.
 #'
-#' @section What is not here:
-#'
-#' There is no `edges` term, and no size adjustment. Density is not a parameter
-#' of the model: each network's density is drawn from the density prior in
-#' [pow_net_prior()], which fixes its number of edges, and networks are
-#' simulated and fitted *conditional* on that edge count. The edges statistic
-#' is then constant, so an `edges` coefficient (or the size-adjusted
-#' `edges_logn` of Krivitsky, Handcock and Morris, 2011) is not identifiable and
-#' cannot be given an effect size. What remains are the effects that act on how
-#' ties are arranged *given* the density, which are usually the ones a power
-#' calculation is about.
-#'
-#' @section Decay:
-#'
-#' `gwesp` and `gwdsp` are fixed at `decay = 0.5` in this version rather than
-#' being treated as free curved parameters.
-#'
-#' @param directed Optional logical. When supplied, only terms valid for that
-#'   directedness are returned.
-#'
-#' @return A data frame with one row per term, with columns `key` (the name
-#'   used in a specification), `ergm_term` (the `ergm` term it maps to),
-#'   `directed` (`TRUE` for directed only, `FALSE` for undirected only, `NA` for
-#'   both) and `needs_attr` (whether the term needs a nodal attribute).
+#' Results are labelled by the statistic names `ergm` gives, for example
+#' `nodematch.gender`, `gwesp.fixed.0.5` or `nodefactor.race.2`.
 #'
 #' @references
 #' Krivitsky PN, Handcock MS, Morris M (2011). "Adjusting for Network Size and
 #' Composition Effects in Exponential-Family Random Graph Models." *Statistical
 #' Methodology*, 8(4), 319-339. \doi{10.1016/j.stamet.2011.01.005}
 #'
+#' @name pow_terms
 #' @examples
-#' pow_terms()
-#' pow_terms(directed = TRUE)
-#' @export
-pow_terms <- function(directed = NULL) {
-  out <- POW_TERMS_DF
-  if (!is.null(directed)) {
-    keep <- is.na(out$directed) | out$directed == isTRUE(directed)
-    out <- out[keep, , drop = FALSE]
-    rownames(out) <- NULL
-  }
-  out
-}
-
-#' Term keys valid for a given directedness
-#' @noRd
-pow_valid_keys <- function(directed) pow_terms(directed)$key
+#' pow_spec(~ 0.8 * nodematch('gender') + 0.3 * gwesp(0.5, fixed = TRUE))
+#' pow_spec(~ -0.5 * gwdegree(0.5, fixed = TRUE) + c(0.2, -0.3) *
+#'            nodefactor('race', levels = I(2:3)))
+NULL
 
 # Specification objects -------------------------------------------------------
 
-#' Construct a model specification
-#'
-#' @param theta Named numeric vector of effect sizes, names being term keys.
-#' @param directed Logical.
-#' @param attr Name of the nodal attribute used by attribute-dependent terms.
-#' @return An object of class `pow_spec`.
-#' @noRd
-new_pow_spec <- function(theta, directed = FALSE, attr = NULL) {
-  keys <- pow_valid_keys(directed)
-  bad <- setdiff(names(theta), keys)
-  if (length(bad)) {
-    stop("Term(s) ", paste0("`", bad, "`", collapse = ", "), " are not available for ",
-         if (directed) "directed" else "undirected", " networks. Valid terms: ",
-         paste(keys, collapse = ", "), ".", call. = FALSE)
-  }
-  needs <- POW_TERMS_DF$key[POW_TERMS_DF$needs_attr]
-  if (any(names(theta) %in% needs) && is.null(attr)) {
-    stop("Term(s) ", paste0("`", intersect(names(theta), needs), "`", collapse = ", "),
-         " require a nodal attribute; none was given.", call. = FALSE)
-  }
-  structure(
-    list(theta = theta, directed = isTRUE(directed), attr = attr),
-    class = "pow_spec"
-  )
-}
-
 #' @export
 print.pow_spec <- function(x, ...) {
-  cat("ergmpow model specification (",
-      if (x$directed) "directed" else "undirected", ")\n", sep = "")
-  for (k in names(x$theta)) {
-    cat(sprintf("  %-12s %+.3f\n", k, x$theta[[k]]))
+  cat("ergmpow model specification\n")
+  for (i in seq_along(x$terms)) {
+    cat("  ", paste(sprintf("%+.3f", x$coef[[i]]), collapse = ", "), " * ",
+        x$terms[[i]], "\n", sep = "")
   }
-  if (!is.null(x$attr)) cat("  attribute: ", x$attr, "\n", sep = "")
   invisible(x)
 }
 
@@ -175,47 +105,42 @@ print.pow_spec <- function(x, ...) {
 #'
 #' These are the *true* values: [pow_sim_networks()] generates data from them
 #' and [pow_empirical()] asks how often a sample of a given size detects each
-#' one. See [pow_terms()] for each statistic and how to read its coefficient.
+#' one. See [pow_terms] for which terms can be used.
 #'
 #' @section Rules for the formula:
 #'
 #' * Each addend is `coefficient * term` or `term * coefficient`. A bare term
-#'   has coefficient 1. Coefficients can be negative or fractional.
+#'   has coefficient 1. Coefficients can be negative or fractional, and a term
+#'   with several statistics can take a vector, `c(0.2, -0.3) * term`.
 #' * Terms are joined with `+`. Subtraction is rejected, because it is
 #'   ambiguous next to negative coefficients; write `+ -1 * term`.
 #' * A term may appear only once.
-#' * `nodematch('name')` names the nodal attribute, and one attribute is
-#'   supported per specification. `kstar(2)` and `kstar(3)` are the two stars
-#'   available. `gwesp` and `gwdsp` take no decay (it is fixed at 0.5), and a
-#'   different value is an error rather than being ignored.
-#' * Terms must be valid for the chosen directedness: `mutual` needs
-#'   `directed = TRUE`, `kstar` needs `directed = FALSE`.
+#' * Any `ergm` term with fixed coefficients can be used; the term is checked by
+#'   `ergm` when it meets a network drawn from the prior. See [pow_terms] for
+#'   the rules, in particular for curved terms and attribute levels.
 #' * `edges` is rejected with an explanation: density is set by the prior, not
 #'   by the specification.
 #'
+#' Coefficients are evaluated in the formula's environment, so they can be
+#' variables.
+#'
 #' @param formula A one-sided formula giving effect sizes as
 #'   `coefficient * term`, separated by `+`. A bare term (no coefficient) is
-#'   given an effect size of 1. See [pow_terms()] for the supported terms.
-#'   `edges` is not one of them: density is set by the prior, not by the
-#'   specification.
-#' @param directed Logical. Must match the directedness of the networks the
-#'   specification will be used with; [pow_sim_networks()] and [pow_empirical()]
-#'   stop if the prior and the specification disagree.
+#'   given an effect size of 1.
 #'
-#' @return An object of class `pow_spec`: a list with `theta` (a named numeric
-#'   vector of effect sizes, named by term key), `directed` and `attr` (the
-#'   name of the nodal attribute, or `NULL`).
+#' @return An object of class `pow_spec`: a list with `terms` (the `ergm` terms
+#'   as text) and `coef` (a list with the effect sizes of each term).
 #'
 #' @examples
-#' pow_spec(~ 0.8 * nodematch('gender') + 0.3 * gwesp, directed = FALSE)
-#' pow_spec(~ 2 * mutual + 1 * nodematch('gender'), directed = TRUE)
+#' pow_spec(~ 0.8 * nodematch('gender') + 0.3 * gwesp(0.5, fixed = TRUE))
+#' pow_spec(~ 2 * mutual + 1 * nodematch('gender'))
 #' @export
-pow_spec <- function(formula, directed = FALSE) {
+pow_spec <- function(formula) {
   if (!inherits(formula, "formula") || length(formula) != 2L) {
     stop("`formula` must be one-sided, e.g. ",
          "`~ 2 * mutual + 1 * nodematch('gender')`.", call. = FALSE)
   }
-  pow_parse_spec(formula[[2L]], directed = directed)
+  pow_parse_spec(formula[[2L]], env = environment(formula))
 }
 
 # Parsing ---------------------------------------------------------------------
@@ -234,157 +159,180 @@ pow_split_plus <- function(e) {
   list(e)
 }
 
-#' Map a term expression onto a dictionary key
-#'
-#' Returns a list with `key` and, when the term carries one, `attr`.
-#' @noRd
-pow_match_term <- function(e) {
-  if (is.symbol(e)) {
-    nm <- as.character(e)
-    if (nm %in% c("edges", "edges_logn")) {
-      stop("`", nm, "` cannot be given an effect size: ergmpow conditions on ",
-           "density, so each network's number of edges is fixed by the density ",
-           "prior (`density ~ ...` in pow_net_prior()) and is not a model ",
-           "parameter. Remove it from the specification.", call. = FALSE)
-    }
-    # Bare `gwesp` / `gwdsp` / `mutual` etc. without parentheses.
-    if (nm %in% POW_TERMS_DF$key) return(list(key = nm, attr = NULL))
-    stop("Unknown model term `", nm, "`. Supported terms: ",
-         paste(POW_TERMS_DF$key, collapse = ", "), ".", call. = FALSE)
-  }
-  if (!is.call(e)) {
-    stop("Cannot interpret `", deparse(e), "` as a model term.", call. = FALSE)
-  }
-
-  fn <- as.character(e[[1L]])
-  args <- as.list(e)[-1L]
-
-  if (fn %in% c("gwesp", "gwdsp")) {
-    # decay is fixed at 0.5 in this version; a supplied value is not silently ignored
-    if (length(args)) {
-      dec <- suppressWarnings(tryCatch(eval(args[[1L]], baseenv()),
-                                       error = function(err) NULL))
-      if (is.numeric(dec) && !isTRUE(all.equal(dec, 0.5))) {
-        stop("`", fn, "()` decay is fixed at 0.5 in this version of ergmpow; ",
-             "got ", dec, ". See `?pow_terms`.", call. = FALSE)
-      }
-    }
-    return(list(key = fn, attr = NULL))
-  }
-
-  if (fn == "nodematch") {
-    if (!length(args)) {
-      stop("`nodematch()` needs an attribute name, e.g. `nodematch('gender')`.",
-           call. = FALSE)
-    }
-    a <- tryCatch(eval(args[[1L]], baseenv()), error = function(err) NULL)
-    if (!is.character(a) || length(a) != 1L) {
-      stop("`nodematch()` needs a single attribute name; got `",
-           deparse(args[[1L]]), "`.", call. = FALSE)
-    }
-    return(list(key = "nodematch", attr = a))
-  }
-
-  if (fn == "kstar") {
-    k <- tryCatch(eval(args[[1L]], baseenv()), error = function(err) NULL)
-    if (!identical(as.integer(k), 2L) && !identical(as.integer(k), 3L)) {
-      stop("Only `kstar(2)` and `kstar(3)` are supported.", call. = FALSE)
-    }
-    return(list(key = paste0("kstar", as.integer(k)), attr = NULL))
-  }
-
-  stop("Unknown model term `", deparse(e), "`. Supported terms: ",
-       paste(POW_TERMS_DF$key, collapse = ", "), ".", call. = FALSE)
-}
-
 #' Parse an effect-size specification
 #'
 #' Turns an expression such as `2 * mutual + 1 * nodematch('gender')` into a
 #' `pow_spec` object. Each addend is either `coefficient * term` or a bare term,
-#' in which case the coefficient is 1.
+#' in which case the coefficient is 1. Terms are kept as text; `ergm` checks
+#' them later, against a network (see pow_resolve_spec()).
 #'
 #' @param e An unevaluated expression (the right-hand side of the design formula).
-#' @param directed Logical.
+#' @param env Environment the coefficients are evaluated in.
 #' @return A `pow_spec`.
 #' @noRd
-pow_parse_spec <- function(e, directed = FALSE) {
+pow_parse_spec <- function(e, env = baseenv()) {
 
-  parts <- pow_split_plus(e)
-  theta <- numeric(0)
-  attr_name <- NULL
+  read_coef <- function(x) {
+    v <- suppressWarnings(tryCatch(eval(x, env), error = function(err) NULL))
+    if (is.numeric(v) && length(v) && all(is.finite(v))) as.numeric(v) else NULL
+  }
 
-  for (p in parts) {
+  terms <- character(0)
+  coefs <- list()
+  for (p in pow_split_plus(e)) {
     if (is.call(p) && identical(as.character(p[[1L]]), "*") && length(p) == 3L) {
-      lhs <- p[[2L]]
-      rhs <- p[[3L]]
       # Accept both `2 * mutual` and `mutual * 2`.
-      cf <- suppressWarnings(tryCatch(eval(lhs, baseenv()), error = function(err) NULL))
-      if (is.numeric(cf)) {
-        term <- rhs
-      } else {
-        cf <- suppressWarnings(tryCatch(eval(rhs, baseenv()), error = function(err) NULL))
-        if (!is.numeric(cf)) {
-          stop("Could not read an effect size from `", deparse(p), "`.", call. = FALSE)
-        }
-        term <- lhs
+      cf <- read_coef(p[[2L]])
+      term <- p[[3L]]
+      if (is.null(cf)) {
+        cf <- read_coef(p[[3L]])
+        term <- p[[2L]]
+      }
+      if (is.null(cf)) {
+        stop("Could not read an effect size from `", deparse(p), "`.", call. = FALSE)
       }
     } else {
       cf <- 1
       term <- p
     }
 
-    m <- pow_match_term(term)
-    if (!is.null(m$attr)) {
-      if (!is.null(attr_name) && !identical(attr_name, m$attr)) {
-        stop("This version of ergmpow supports a single nodal attribute per ",
-             "model; got both '", attr_name, "' and '", m$attr, "'.", call. = FALSE)
-      }
-      attr_name <- m$attr
+    if (!is.symbol(term) && !is.call(term)) {
+      stop("Cannot interpret `", deparse(term), "` as a model term.", call. = FALSE)
     }
-    if (m$key %in% names(theta)) {
-      stop("Term `", m$key, "` appears more than once.", call. = FALSE)
+    nm <- as.character(if (is.call(term)) term[[1L]] else term)
+    if (nm %in% c("edges", "edges_logn")) {
+      stop("`", nm, "` cannot be given an effect size: ergmpow conditions on ",
+           "density, so each network's number of edges is fixed by the density ",
+           "prior (`density ~ ...` in pow_net_prior()) and is not a model ",
+           "parameter. Remove it from the specification.", call. = FALSE)
     }
-    theta[[m$key]] <- as.numeric(cf)
+
+    txt <- paste(deparse(term, width.cutoff = 500L), collapse = "")
+    if (txt %in% terms) {
+      stop("Term `", txt, "` appears more than once.", call. = FALSE)
+    }
+    terms <- c(terms, txt)
+    coefs[[length(coefs) + 1L]] <- cf
   }
 
-  new_pow_spec(theta, directed = directed, attr = attr_name)
+  structure(list(terms = terms, coef = coefs), class = "pow_spec")
+}
+
+# Matching a specification to a network ----------------------------------------
+
+#' Effect sizes of a specification, by statistic, on a given network
+#'
+#' What a term's statistics are called, and how many there are, depends on the
+#' network: on its directedness and on the values its nodal attributes take.
+#' This asks `ergm` for each term's statistics on `net` and attaches the
+#' specification's coefficients to them, so that every error a term can raise
+#' (unknown term, wrong directedness, missing attribute, curved term, wrong
+#' number of coefficients) surfaces here, naming the term.
+#'
+#' @param spec A `pow_spec`.
+#' @param net A `network` object, drawn from the prior.
+#' @return A named numeric vector: one effect size per statistic, named as
+#'   `ergm` names the statistic, in the order of the specification.
+#' @noRd
+pow_resolve_spec <- function(spec, net) {
+  if (!length(spec$terms)) stop("The model specification is empty.", call. = FALSE)
+
+  theta <- unlist(lapply(seq_along(spec$terms), function(i) {
+    txt <- spec$terms[[i]]
+    env <- new.env(parent = baseenv())
+    env$net <- net
+    m <- tryCatch(
+      suppressMessages(ergm::ergm_model(as.formula(paste("net ~", txt), env = env), net)),
+      error = function(e) {
+        stop("Term `", txt, "` cannot be used with these networks: ",
+             conditionMessage(e), call. = FALSE)
+      })
+    if (ergm::is.curved(m)) {
+      stop("Term `", txt, "` is curved: `ergm` would estimate its decay as a ",
+           "separate parameter. ergmpow needs a fixed decay, e.g. `",
+           sub("\\(.*$", "", txt), "(0.5, fixed = TRUE)`. See ?pow_terms.",
+           call. = FALSE)
+    }
+    nms <- ergm::param_names(m, canonical = TRUE)
+    cf <- spec$coef[[i]]
+    if (length(cf) == 1L) cf <- rep(cf, length(nms))
+    if (length(cf) != length(nms)) {
+      stop("Term `", txt, "` has ", length(nms), " statistic(s) (",
+           paste(nms, collapse = ", "), ") but ", length(spec$coef[[i]]),
+           " effect size(s) were given. Give one value, or one per statistic.",
+           call. = FALSE)
+    }
+    setNames(cf, nms)
+  }))
+
+  dup <- unique(names(theta)[duplicated(names(theta))])
+  if (length(dup)) {
+    stop("Statistic(s) ", paste0("`", dup, "`", collapse = ", "), " appear in ",
+         "more than one term.", call. = FALSE)
+  }
+  theta
+}
+
+#' Resolve a specification on several networks and check they agree
+#'
+#' A pooled coefficient only means one thing if every network has the same
+#' statistics. When a term takes its levels from the data, a network missing an
+#' attribute value has fewer statistics than the others.
+#'
+#' @param spec A `pow_spec`.
+#' @param nets A list of `network` objects.
+#' @return The named effect sizes, as from pow_resolve_spec().
+#' @noRd
+pow_resolve_nets <- function(spec, nets) {
+  theta <- NULL
+  for (net in nets) {
+    th <- pow_resolve_spec(spec, net)
+    if (is.null(theta)) {
+      theta <- th
+    } else if (!identical(names(th), names(theta))) {
+      pow_stop_levels(names(theta), names(th))
+    }
+  }
+  theta
+}
+
+#' Error for networks whose statistics differ
+#' @noRd
+pow_stop_levels <- function(a, b) {
+  stop("The model's statistics differ between networks: one has ",
+       paste(a, collapse = ", "), "; another has ", paste(b, collapse = ", "),
+       ". This happens when a term takes its levels from the data and a network ",
+       "lacks one of an attribute's values. Name the levels explicitly, e.g. ",
+       "`nodefactor('race', levels = I(2:3))`. See ?pow_terms.", call. = FALSE)
+}
+
+#' Draw one network from a prior and resolve the specification on it
+#'
+#' Used to check a specification against a prior up front, before any
+#' simulation, so that a bad term fails at once with `ergm`'s explanation.
+#' @noRd
+pow_resolve_prior <- function(prior, spec) {
+  size <- pow_draw_sizes(prior, 1L)
+  ndyads <- if (prior$directed) size * (size - 1) else size * (size - 1) / 2
+  net <- pow_random_graph(size, round(pow_draw_density(prior, 1L) * ndyads),
+                          directed = prior$directed,
+                          attrs = pow_draw_attrs(prior, size))
+  pow_resolve_spec(spec, net)
 }
 
 # Formula construction --------------------------------------------------------
 
-#' ergm term labels for the terms of a specification, in specification order
-#' @noRd
-pow_term_labels <- function(spec) {
-  keys <- names(spec$theta)
-  if (!length(keys)) stop("The model specification is empty.", call. = FALSE)
-
-  vapply(keys, function(k) {
-    row <- POW_TERMS_DF[POW_TERMS_DF$key == k, ]
-    if (row$needs_attr) {
-      if (is.null(spec$attr)) {
-        stop("Term `", k, "` needs a nodal attribute.", call. = FALSE)
-      }
-      sprintf(row$ergm_term, spec$attr)
-    } else {
-      row$ergm_term
-    }
-  }, character(1), USE.NAMES = FALSE)
-}
-
-#' Single-network formula used for simulation
+#' Single-network formula for a specification
 #'
-#' Simulation happens one network at a time, so the `N()` wrapper is dropped.
-#' The term order matches `coef`, which is what `simulate()` relies on to attach
-#' each effect size to the right term.
+#' The right-hand side is the specification's terms, in order, which is the
+#' order of the statistics returned by pow_resolve_spec().
 #'
 #' @param spec A `pow_spec`.
-#' @return A list with `formula` (one-sided) and `coef` (the matching numeric
-#'   vector).
+#' @param net A `network` object. The formula's left-hand side refers to it.
+#' @return A two-sided formula.
 #' @noRd
-pow_sim_formula <- function(spec) {
-  list(
-    formula = as.formula(paste("~", paste(pow_term_labels(spec), collapse = " + ")),
-                         env = baseenv()),
-    coef = unname(vapply(names(spec$theta), function(k) spec$theta[[k]], numeric(1)))
-  )
+pow_net_formula <- function(spec, net) {
+  env <- new.env(parent = baseenv())
+  env$net <- net
+  as.formula(paste("net ~", paste(spec$terms, collapse = " + ")), env = env)
 }

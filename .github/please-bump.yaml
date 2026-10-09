@@ -1,0 +1,27 @@
+# Generated using AI (Claude). Not yet reviewed by a human.
+#
+# please-bump (https://github.com/gvegayon/please-bump) configuration.
+#
+# A PR that touches the package must leave it at a version that has not been
+# released yet: either bump it, or keep the current version while it is still
+# unreleased (the default `unchanged-policy: release`, which reads GitHub
+# Releases). DESCRIPTION and the top heading of NEWS.md must agree.
+version: 1
+
+groups:
+  ergmpow:
+    # What counts as a change to the package. README, the pkgdown site and CI
+    # configuration do not need a version bump.
+    paths: |
+      R/
+      inst/
+      man/
+      tests/
+      DESCRIPTION
+      NAMESPACE
+    consistency: identical
+    rules:
+      - preset: r-package
+        files: [DESCRIPTION]
+      - preset: r-news-titled   # "# ergmpow 0.1.0"
+        files: [NEWS.md]
