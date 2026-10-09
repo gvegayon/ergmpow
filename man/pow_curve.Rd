@@ -20,7 +20,7 @@ from \code{\link[=pow_net_prior]{pow_net_prior()}} and the right-hand side follo
 formula (\code{n_setups}, \code{n_draws}, \code{burnin}, \code{interval}).}
 }
 \value{
-A data frame with one row per term and sample size: \code{key}, \code{n},
+A data frame with one row per statistic and sample size: \code{term}, \code{n},
 \code{power}, and \code{se}, the standard error of the estimate at that sample size.
 }
 \description{
@@ -48,7 +48,7 @@ detection when the estimate also has the right sign. With
 
 A term with \eqn{\theta_k = 0} gets \eqn{\alpha}, the test's size. This is
 the quantity \code{\link[=pow_empirical]{pow_empirical()}} estimates by brute force, and the output has
-the same \code{key}, \code{n} and \code{power} columns, so the two can be compared directly.
+the same \code{term}, \code{n} and \code{power} columns, so the two can be compared directly.
 
 The normal approximation is weakest when there are few networks: in the
 package's calibration runs a nominal 5\% test rejected a true null about 9\% of

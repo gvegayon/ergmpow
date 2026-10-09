@@ -21,7 +21,7 @@ pow_empirical(
 \arguments{
 \item{prior}{A \code{pow_net_prior} object. Its size, density and node-attribute
 distributions are all used; see "What the prior controls". Its directedness
-must match \code{spec}.}
+and nodal attributes decide which terms of \code{spec} are valid.}
 
 \item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}. Its effect sizes are
 the true values the power is computed against.}
@@ -58,7 +58,8 @@ A data frame with one row per (sample size, fitted term), ordered by
 term then sample size:
 \describe{
 \item{\code{n}}{Sample size: the number of networks per replicate.}
-\item{\code{key}}{Term key (see \code{\link[=pow_terms]{pow_terms()}}): one per term in \code{spec}.}
+\item{\code{term}}{The statistic, named as \code{ergm} names it (see
+\link{pow_terms}): one per statistic of the terms in \code{spec}.}
 \item{\code{truth}}{True effect size from \code{spec}.}
 \item{\code{E_eff}}{Replicates that converged and so enter the averages.}
 \item{\code{rejects}}{Number of those replicates in which the term was
@@ -214,14 +215,14 @@ Each fit also runs under a time limit in its own R session (see
 All of it is used. The prior supplies the distribution of network sizes, of
 densities and of nodal attributes. Density enters by fixing each network's
 edge count, as described in step 1, so the specification contains no \code{edges}
-effect size and none can be given: see \code{\link[=pow_terms]{pow_terms()}}.
+effect size and none can be given: see \link{pow_terms}.
 }
 
 \examples{
 \donttest{
 prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
                        node('gender') ~ bernoulli(p = 0.5))
-spec  <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
+spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 pow_empirical(prior, spec, n_grid = c(5, 10), E = 5, cache_dir = NULL)
 }
 }

@@ -22,7 +22,7 @@ formula (\code{n_setups}, \code{n_draws}, \code{burnin}, \code{interval}).}
 \value{
 A data frame with one row per term and target power:
 \describe{
-\item{\code{key}}{Term key (see \code{\link[=pow_terms]{pow_terms()}}).}
+\item{\code{term}}{The statistic, named as \code{ergm} names it (see \link{pow_terms}).}
 \item{\code{theta}}{The effect size.}
 \item{\code{power}}{The target power.}
 \item{\code{n}}{Required number of networks, rounded up.}
@@ -79,7 +79,8 @@ as a lower bound and check it with \code{\link[=pow_empirical]{pow_empirical()}}
 \donttest{
 net_desc <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
                           node('gender') ~ bernoulli(p = 0.5))
-req <- pow_calc(net_desc ~ 0.5 * nodematch('gender') + 0.2 * gwesp,
+req <- pow_calc(net_desc ~ 0.5 * nodematch('gender') +
+                  0.2 * gwesp(0.5, fixed = TRUE),
                 pow = c(0.8, 0.9), n_setups = 10)
 req
 # Reuse the simulation for the power curve:

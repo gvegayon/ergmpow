@@ -65,8 +65,8 @@
 #' more draws per setup (variation within one). [pow_calc()] reports a jackknife
 #' standard error over setups for the required sample size, which captures both.
 #'
-#' @param prior A `pow_net_prior`, from [pow_net_prior()]. Its directedness must
-#'   match `spec`.
+#' @param prior A `pow_net_prior`, from [pow_net_prior()]. Its directedness and
+#'   nodal attributes decide which terms of `spec` are valid.
 #' @param spec A model specification, from [pow_spec()]. Its effect sizes are
 #'   the values the information is evaluated at.
 #' @param n_setups Number of (size, density, attributes) setups drawn from the
@@ -76,8 +76,9 @@
 #' @param interval MCMC steps between draws.
 #'
 #' @return An object of class `pow_information`: a list with
-#'   * `info`: the \eqn{K \times K} matrix \eqn{\hat{\bar I}}, rows and columns
-#'     named by term key, in the order of `spec`;
+#'   * `info`: the \eqn{K \times K} matrix \eqn{\hat{\bar I}}, one row and
+#'     column per statistic, named as `ergm` names it, in the order of `spec`;
+#'   * `theta`: the effect sizes, one per statistic, with the same names;
 #'   * `setups`: the per-setup covariances \eqn{\hat I_j}, as a list;
 #'   * `prior`, `spec`: the inputs;
 #'   * `failed`: the number of setups whose simulation failed.
@@ -86,7 +87,7 @@
 #' \donttest{
 #' prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
 #'                        node('gender') ~ bernoulli(p = 0.5))
-#' spec  <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
+#' spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 #' info  <- pow_information(prior, spec, n_setups = 10)
 #' info
 #' pow_calc(info, pow = c(0.8, 0.9))
@@ -95,11 +96,9 @@
 pow_information <- function(prior, spec, n_setups = 40L, n_draws = 25L,
                             burnin = 20000L, interval = 1024L) {
   stopifnot(inherits(prior, "pow_net_prior"), inherits(spec, "pow_spec"))
-  pow_check_directed(prior, spec)
   stopifnot(n_setups >= 2L, n_draws >= 3L)
 
-  sim <- pow_sim_formula(spec)
-  keys <- names(spec$theta)
+  theta <- NULL
   directed <- prior$directed
   ctl <- ergm::control.simulate.formula(MCMC.burnin = burnin,
                                         MCMC.interval = interval)
@@ -112,22 +111,21 @@ pow_information <- function(prior, spec, n_setups = 40L, n_draws = 25L,
     ndyads <- if (directed) size * (size - 1) else size * (size - 1) / 2
     base <- pow_random_graph(size, round(pow_draw_density(prior, 1L) * ndyads),
                              directed = directed, attrs = pow_draw_attrs(prior, size))
-    env <- new.env(parent = baseenv())
-    env$base <- base
-    frm <- as.formula(paste("base", paste(deparse(sim$formula), collapse = "")),
-                      env = env)
+    # A term that does not fit these networks is the user's to fix, so it stops
+    # here, with ergm's explanation, rather than counting as a failed setup.
+    th <- pow_resolve_spec(spec, base)
+    if (is.null(theta)) theta <- th
+    if (!identical(names(th), names(theta))) pow_stop_levels(names(theta), names(th))
 
     st <- tryCatch(
       suppressMessages(suppressWarnings(ergm::simulate_formula(
-        frm, coef = sim$coef, nsim = n_draws, constraints = ~edges,
-        control = ctl, output = "stats"))),
+        pow_net_formula(spec, base), coef = unname(theta), nsim = n_draws,
+        constraints = ~edges, control = ctl, output = "stats"))),
       error = function(e) { last_error <<- conditionMessage(e); NULL })
     if (is.null(st)) { failed <- failed + 1L; next }
 
-    st <- as.matrix(st)
-    st <- st[, !is.na(pow_map_coef_names(colnames(st))), drop = FALSE]
-    colnames(st) <- pow_map_coef_names(colnames(st))
-    setups[[length(setups) + 1L]] <- stats::cov(st[, keys, drop = FALSE])
+    st <- as.matrix(st)[, names(theta), drop = FALSE]
+    setups[[length(setups) + 1L]] <- stats::cov(st)
   }
 
   if (length(setups) < 2L) {
@@ -138,7 +136,7 @@ pow_information <- function(prior, spec, n_setups = 40L, n_draws = 25L,
 
   structure(list(
     info = Reduce(`+`, setups) / length(setups),
-    setups = setups, prior = prior, spec = spec, failed = failed
+    setups = setups, theta = theta, prior = prior, spec = spec, failed = failed
   ), class = "pow_information")
 }
 
@@ -175,7 +173,7 @@ pow_as_information <- function(x, ...) {
          "pow_net_prior(); got an object of class `", class(prior)[1L], "`.",
          call. = FALSE)
   }
-  spec <- pow_parse_spec(x[[3L]], directed = prior$directed)
+  spec <- pow_parse_spec(x[[3L]], env = environment(x))
   pow_information(prior, spec, ...)
 }
 
@@ -224,7 +222,7 @@ pow_unit_variance <- function(info) {
 #'
 #' A term with \eqn{\theta_k = 0} gets \eqn{\alpha}, the test's size. This is
 #' the quantity [pow_empirical()] estimates by brute force, and the output has
-#' the same `key`, `n` and `power` columns, so the two can be compared directly.
+#' the same `term`, `n` and `power` columns, so the two can be compared directly.
 #'
 #' The normal approximation is weakest when there are few networks: in the
 #' package's calibration runs a nominal 5% test rejected a true null about 9% of
@@ -240,7 +238,7 @@ pow_unit_variance <- function(info) {
 #' @param ... Simulation settings passed to [pow_information()] when `x` is a
 #'   formula (`n_setups`, `n_draws`, `burnin`, `interval`).
 #'
-#' @return A data frame with one row per term and sample size: `key`, `n`,
+#' @return A data frame with one row per statistic and sample size: `term`, `n`,
 #'   `power`, and `se`, the standard error of the estimate at that sample size.
 #'
 #' @examples
@@ -256,14 +254,14 @@ pow_curve <- function(x, n, alpha = 0.05, ...) {
             is.numeric(alpha), length(alpha) == 1L, alpha > 0, alpha < 1)
   info <- pow_as_information(x, ...)
   v <- pow_unit_variance(info$info)
-  theta <- info$spec$theta
+  theta <- info$theta
   z <- stats::qnorm(1 - alpha / 2)
 
   out <- do.call(rbind, lapply(names(theta), function(k) {
     se <- sqrt(v[[k]] / n)
     pw <- if (theta[[k]] == 0) rep(alpha, length(n)) else
       stats::pnorm(abs(theta[[k]]) / se - z)
-    data.frame(key = k, n = n, power = pw, se = se, stringsAsFactors = FALSE)
+    data.frame(term = k, n = n, power = pw, se = se, stringsAsFactors = FALSE)
   }))
   rownames(out) <- NULL
   out
@@ -309,7 +307,7 @@ pow_curve <- function(x, n, alpha = 0.05, ...) {
 #'
 #' @return A data frame with one row per term and target power:
 #'   \describe{
-#'     \item{`key`}{Term key (see [pow_terms()]).}
+#'     \item{`term`}{The statistic, named as `ergm` names it (see [pow_terms]).}
 #'     \item{`theta`}{The effect size.}
 #'     \item{`power`}{The target power.}
 #'     \item{`n`}{Required number of networks, rounded up.}
@@ -326,7 +324,8 @@ pow_curve <- function(x, n, alpha = 0.05, ...) {
 #' \donttest{
 #' net_desc <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
 #'                           node('gender') ~ bernoulli(p = 0.5))
-#' req <- pow_calc(net_desc ~ 0.5 * nodematch('gender') + 0.2 * gwesp,
+#' req <- pow_calc(net_desc ~ 0.5 * nodematch('gender') +
+#'                   0.2 * gwesp(0.5, fixed = TRUE),
 #'                 pow = c(0.8, 0.9), n_setups = 10)
 #' req
 #' # Reuse the simulation for the power curve:
@@ -337,7 +336,7 @@ pow_calc <- function(x, pow = 0.8, alpha = 0.05, ...) {
   stopifnot(is.numeric(pow), length(pow) >= 1L, all(pow > 0 & pow < 1),
             is.numeric(alpha), length(alpha) == 1L, alpha > 0, alpha < 1)
   info <- pow_as_information(x, ...)
-  theta <- info$spec$theta
+  theta <- info$theta
   keys <- names(theta)
   z <- stats::qnorm(1 - alpha / 2)
 
@@ -363,7 +362,7 @@ pow_calc <- function(x, pow = 0.8, alpha = 0.05, ...) {
       sqrt((length(col) - 1) / length(col) * sum((col - mean(col))^2))
     })
     n <- ifelse(is.finite(ns), ceiling(ns), Inf)
-    data.frame(key = keys, theta = unname(theta), power = p, n = unname(n),
+    data.frame(term = keys, theta = unname(theta), power = p, n = unname(n),
                n_mcse = unname(ifelse(is.finite(ns), mcse, NA_real_)),
                binding = seq_along(keys) == which.max(ns),
                stringsAsFactors = FALSE)

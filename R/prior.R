@@ -177,15 +177,18 @@ pow_dist_env <- function() {
 #' The flip side is that `edges` is not a parameter of the model and cannot be
 #' given an effect size in [pow_spec()].
 #'
-#' Terms in a specification use a single nodal attribute (see [pow_spec()]).
-#' A prior may declare several; those a specification does not name are drawn
-#' and attached to the networks but play no part in the model.
+#' A specification can use any of the attributes a prior declares, and as many
+#' as it likes. Those it does not name are drawn and attached to the networks
+#' but play no part in the model. `categorical()` and `binomial()` attributes
+#' take a handful of values, and a small network may not contain all of them;
+#' terms whose levels come from such an attribute should name the levels (see
+#' [pow_terms]).
 #'
 #' @param ... Two-sided formulas. The left-hand side must be `size`, `density`,
 #'   or `node('name')`; the right-hand side a distribution from
 #'   [pow_distributions]. `size` and `density` are required.
 #' @param directed Logical. Are the networks directed? Determines which model
-#'   terms are available; see [pow_terms()].
+#'   terms are valid (`mutual`, for instance, needs directed networks).
 #'
 #' @return An object of class `pow_net_prior`, a list with elements `size`,
 #'   `density`, `nodes` (a named list, possibly empty) and `directed`.

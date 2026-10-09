@@ -2,7 +2,7 @@
 #
 # Integration test of the simulation-and-fitting workflow: prior -> spec ->
 # pow_sim_networks() -> pow_fit(). See AGENTS.md -- internal helpers
-# (pow_random_graph, pow_is_degenerate, pow_map_coef_names, pow_wald) are
+# (pow_random_graph, pow_is_degenerate, pow_resolve_spec, pow_wald) are
 # covered indirectly through this workflow, not tested directly.
 
 set.seed(31415)
@@ -12,15 +12,7 @@ prior <- pow_net_prior(
   density        ~ uniform(0.10, 0.14),
   node('gender') ~ bernoulli(p = 0.5)
 )
-spec <- pow_spec(~ 1.0 * nodematch('gender'), directed = FALSE)
-
-# ---- pow_spec() --------------------------------------------------------------
-
-expect_inherits(spec, "pow_spec")
-expect_equal(spec$theta[["nodematch"]], 1.0)
-expect_error(pow_spec("not a formula"), "one-sided")
-expect_error(pow_spec(a ~ b), "one-sided")   # two-sided
-expect_error(pow_spec(~ 2 * mutual, directed = FALSE), "not available")
+spec <- pow_spec(~ 1.0 * nodematch('gender'))
 
 # ---- pow_sim_networks() ------------------------------------------------------
 
@@ -50,22 +42,26 @@ expect_true(all(attr(dn, "density") > 0.25))
 fixed <- pow_sim_networks(prior, spec, n_networks = 3, sizes = c(25, 25, 25))
 expect_equal(vapply(fixed, network::network.size, numeric(1)), c(25, 25, 25))
 
-# A prior and a specification that disagree about directedness are caught up
-# front, with a message that says how to fix it, rather than failing every fit.
-dir_spec <- pow_spec(~ 1 * mutual + 1.0 * nodematch('gender'), directed = TRUE)
-expect_error(pow_sim_networks(prior, dir_spec, n_networks = 2),
-             "undirected networks but the specification is directed")
+# A term that does not suit the prior's networks is caught up front, naming
+# the term and ergm's reason, rather than failing every fit.
+dir_spec <- pow_spec(~ 1 * mutual + 1.0 * nodematch('gender'))
+expect_error(pow_sim_networks(prior, dir_spec, n_networks = 2), "`mutual`.*directed")
 expect_error(
   pow_empirical(prior, dir_spec, n_grid = c(5, 10), E = 2, cache_dir = NULL),
-  "directed = TRUE"
+  "`mutual`.*directed"
 )
+# ...and on a directed prior the same specification simulates.
+dprior <- pow_net_prior(size ~ uniform(20, 25), density ~ uniform(0.10, 0.14),
+                        node('gender') ~ bernoulli(p = 0.5), directed = TRUE)
+dnets <- pow_sim_networks(dprior, dir_spec, n_networks = 2)
+expect_true(all(vapply(dnets, network::is.directed, logical(1))))
 
 # ---- pow_fit() ----------------------------------------------------------------
 
 fit <- pow_fit(nets, spec)
 expect_true(attr(fit, "converged"))
 # Fitting is conditional on the edge count, so there is no edges coefficient.
-expect_equal(fit$key, "nodematch")
+expect_equal(fit$term, "nodematch.gender")
 expect_true(all(is.finite(fit$se)) && all(fit$se > 0))
 expect_equal(fit$truth, 1.0)
 
@@ -103,12 +99,12 @@ expect_true(abs(fh$se - fit$se) < 0.05)
 # is where it shows, because its statistic is tied to the edge count.
 
 kprior <- pow_net_prior(size ~ uniform(30, 50), density ~ uniform(0.08, 0.12))
-kspec <- pow_spec(~ -0.081 * kstar2, directed = FALSE)
+kspec <- pow_spec(~ -0.081 * kstar(2))
 set.seed(7)
 knets <- suppressWarnings(pow_sim_networks(kprior, kspec, n_networks = 40))
 kfit <- pow_fit(knets, kspec)
 expect_true(attr(kfit, "converged"))
-expect_equal(kfit$key, "kstar2")
+expect_equal(kfit$term, "kstar2")
 expect_true(abs(kfit$estimate - kfit$truth) < 4 * kfit$se)
 # Standard errors are of the size the information matrix implies, not the
 # order-of-magnitude-too-small values of the combined fit.
@@ -127,7 +123,7 @@ expect_false(attr(bad, "converged"))
 # ones recovered. A dyad-dependent term is included because that is where a
 # mismatch between a conditional simulator and an unconditional fit shows up.
 
-rspec <- pow_spec(~ 1.0 * nodematch('gender') + 0.4 * gwesp, directed = FALSE)
+rspec <- pow_spec(~ 1.0 * nodematch('gender') + 0.4 * gwesp(0.5, fixed = TRUE))
 recovered <- do.call(rbind, lapply(1:8, function(i) {
   set.seed(1000 + i)
   n <- pow_sim_networks(prior, rspec, n_networks = 10)
@@ -136,7 +132,8 @@ recovered <- do.call(rbind, lapply(1:8, function(i) {
   f
 }))
 expect_true(nrow(recovered) >= 6L)
-for (k in c("nodematch", "gwesp")) {
-  bias <- mean(recovered$estimate[recovered$key == k]) - rspec$theta[[k]]
-  expect_true(abs(bias) < 0.15)
+expect_equal(sort(unique(recovered$term)), c("gwesp.fixed.0.5", "nodematch.gender"))
+for (k in unique(recovered$term)) {
+  r <- recovered[recovered$term == k, ]
+  expect_true(abs(mean(r$estimate - r$truth)) < 0.15)
 }

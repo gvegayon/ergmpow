@@ -2,30 +2,21 @@
 % Please edit documentation in R/spec.R
 \name{pow_terms}
 \alias{pow_terms}
-\title{Model terms supported by ergmpow}
-\usage{
-pow_terms(directed = NULL)
-}
-\arguments{
-\item{directed}{Optional logical. When supplied, only terms valid for that
-directedness are returned.}
-}
-\value{
-A data frame with one row per term, with columns \code{key} (the name
-used in a specification), \code{ergm_term} (the \code{ergm} term it maps to),
-\code{directed} (\code{TRUE} for directed only, \code{FALSE} for undirected only, \code{NA} for
-both) and \code{needs_attr} (whether the term needs a nodal attribute).
-}
+\title{Model terms in a specification}
 \description{
-The ERGM terms a specification can use, in \code{\link[=pow_spec]{pow_spec()}}, \code{\link[=pow_calc]{pow_calc()}} and
-the rest of the package.
+A specification can use any \code{ergm} term whose coefficients are fixed:
+\code{nodematch}, \code{nodefactor}, \code{nodemix}, \code{absdiff}, \code{mutual}, \code{kstar},
+\code{degree}, \code{gwesp}, \code{gwdsp}, \code{gwdegree} and so on. There is no list of
+supported terms. Each term is passed to \code{ergm} as written, and \code{ergm} checks
+it against networks drawn from the prior. See \code{ergm::ergmTerm} for what is
+available.
 }
 \section{The model these terms define}{
 
 
-A specification assigns an effect size \eqn{\theta_k} to each term it uses.
-With \eqn{s_k(y)} the statistic of term \eqn{k} on a network \eqn{y}, the
-probability of a network, given that it has \eqn{m} edges, is
+A specification assigns an effect size \eqn{\theta_k} to each statistic
+\eqn{s_k(y)} of the terms it uses. The probability of a network, given that
+it has \eqn{m} edges, is
 
 \deqn{P(Y = y \mid |y| = m) = \frac{\exp\{\sum_k \theta_k\, s_k(y)\}}
   {\sum_{y' : |y'| = m} \exp\{\sum_k \theta_k\, s_k(y')\}}.}
@@ -38,60 +29,49 @@ negative value less likely, and zero means the statistic carries no
 information.
 }
 
-\section{The terms}{
+\section{Rules}{
 
 
-With \eqn{y_{ij} = 1} when there is a tie from \eqn{i} to \eqn{j}:
-
-\describe{
-\item{\code{nodematch}}{Ties between nodes that share a value of a nodal
-attribute \eqn{x}: \eqn{\sum_{i<j} y_{ij}\, \mathbf{1}\{x_i = x_j\}}
-(summed over all ordered pairs when directed). Positive values mean
-homophily.}
-\item{\code{mutual}}{Reciprocated ties, \eqn{\sum_{i<j} y_{ij}\, y_{ji}}.
-Directed networks only.}
-\item{\code{gwesp}}{Geometrically weighted edgewise shared partners, a smooth
-measure of triadic closure:
-\deqn{\mathrm{gwesp}(y) = e^{\alpha} \sum_{i=1}^{n-2}
-      \big\{1 - (1 - e^{-\alpha})^i\big\}\, \mathrm{ESP}_i(y),}
-where \eqn{\mathrm{ESP}_i(y)} counts the \emph{tied} pairs with exactly
-\eqn{i} shared partners and the decay is fixed at \eqn{\alpha = 0.5}.
-Directed networks use outgoing two-paths, the \code{ergm} default.}
-\item{\code{gwdsp}}{Geometrically weighted dyadwise shared partners: the same
-expression with \eqn{\mathrm{DSP}_i(y)}, which counts \emph{all} pairs (tied
-or not) with exactly \eqn{i} shared partners. It captures how many pairs
-of nodes have common neighbours, whether or not they are themselves
-tied.}
-\item{\code{kstar2}, \code{kstar3}}{\eqn{k}-stars, \eqn{\sum_i \binom{d_i}{k}} with
-\eqn{d_i} the degree of node \eqn{i} and \eqn{k} = 2 or 3. They measure
-degree concentration. Undirected networks only.}
-}
-}
-
-\section{What is not here}{
-
-
-There is no \code{edges} term, and no size adjustment. Density is not a parameter
-of the model: each network's density is drawn from the density prior in
-\code{\link[=pow_net_prior]{pow_net_prior()}}, which fixes its number of edges, and networks are
-simulated and fitted \emph{conditional} on that edge count. The edges statistic
-is then constant, so an \code{edges} coefficient (or the size-adjusted
-\code{edges_logn} of Krivitsky, Handcock and Morris, 2011) is not identifiable and
-cannot be given an effect size. What remains are the effects that act on how
-ties are arranged \emph{given} the density, which are usually the ones a power
-calculation is about.
+The constraints come from the model, not from a list of terms.
+\itemize{
+\item \strong{No \code{edges}.} Every network is conditioned on its own edge count, drawn
+from the density prior in \code{\link[=pow_net_prior]{pow_net_prior()}}. The edges statistic is then
+constant, so an \code{edges} coefficient (or the size-adjusted \code{edges_logn} of
+Krivitsky, Handcock and Morris, 2011) cannot be estimated and cannot be
+given an effect size. The same holds for any statistic that is a fixed
+multiple of the edge count, such as \code{kstar(1)}. Those are caught when the
+information matrix turns out singular.
+\item \strong{Fixed decay.} A curved term, whose decay \code{ergm} would estimate, has more
+statistics than coefficients and cannot be simulated at a fixed effect
+size. Fix the decay: write \code{gwesp(0.5, fixed = TRUE)}, not \code{gwesp}.
+\item \strong{One coefficient per statistic.} A term with several statistics, such as
+\code{nodefactor} with three levels or \code{degree(1:3)}, takes either one number,
+which is used for every statistic, or a vector with one value per
+statistic, in the order \code{ergm} reports them: \code{c(0.2, -0.3) * nodefactor('race', levels = I(2:3))}.
+\item \strong{Fixed levels.} When a term's levels come from a nodal attribute, \code{ergm}
+chooses them from the values present in each network, and a small network
+may not contain every value. The statistics would then differ from one
+network to the next, and a pooled coefficient would mean different things
+in different networks. Name the levels explicitly whenever an attribute
+can take a value that a network might not contain, wrapping the values in
+\code{I()}: \code{levels = I(2:3)}. Without \code{I()}, \code{ergm} reads numbers as positions
+in the sorted list of values present, which again depends on the network.
+ergmpow stops with an error when it sees two networks give different
+statistics.
+\item \strong{Attributes come from the prior.} A term can use any attribute the prior
+declares with \code{node('name')}, and as many of them as it likes.
+\item \strong{Literal arguments.} Term arguments are passed to \code{ergm} as text, so they
+must be literal values (\code{levels = I(2:3)}), not names of variables.
 }
 
-\section{Decay}{
-
-
-\code{gwesp} and \code{gwdsp} are fixed at \code{decay = 0.5} in this version rather than
-being treated as free curved parameters.
+Results are labelled by the statistic names \code{ergm} gives, for example
+\code{nodematch.gender}, \code{gwesp.fixed.0.5} or \code{nodefactor.race.2}.
 }
 
 \examples{
-pow_terms()
-pow_terms(directed = TRUE)
+pow_spec(~ 0.8 * nodematch('gender') + 0.3 * gwesp(0.5, fixed = TRUE))
+pow_spec(~ -0.5 * gwdegree(0.5, fixed = TRUE) + c(0.2, -0.3) *
+           nodefactor('race', levels = I(2:3)))
 }
 \references{
 Krivitsky PN, Handcock MS, Morris M (2011). "Adjusting for Network Size and

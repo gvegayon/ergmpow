@@ -14,8 +14,8 @@ pow_information(
 )
 }
 \arguments{
-\item{prior}{A \code{pow_net_prior}, from \code{\link[=pow_net_prior]{pow_net_prior()}}. Its directedness must
-match \code{spec}.}
+\item{prior}{A \code{pow_net_prior}, from \code{\link[=pow_net_prior]{pow_net_prior()}}. Its directedness and
+nodal attributes decide which terms of \code{spec} are valid.}
 
 \item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}. Its effect sizes are
 the values the information is evaluated at.}
@@ -32,8 +32,9 @@ prior.}
 \value{
 An object of class \code{pow_information}: a list with
 \itemize{
-\item \code{info}: the \eqn{K \times K} matrix \eqn{\hat{\bar I}}, rows and columns
-named by term key, in the order of \code{spec};
+\item \code{info}: the \eqn{K \times K} matrix \eqn{\hat{\bar I}}, one row and
+column per statistic, named as \code{ergm} names it, in the order of \code{spec};
+\item \code{theta}: the effect sizes, one per statistic, with the same names;
 \item \code{setups}: the per-setup covariances \eqn{\hat I_j}, as a list;
 \item \code{prior}, \code{spec}: the inputs;
 \item \code{failed}: the number of setups whose simulation failed.
@@ -104,7 +105,7 @@ standard error over setups for the required sample size, which captures both.
 \donttest{
 prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
                        node('gender') ~ bernoulli(p = 0.5))
-spec  <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
+spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 info  <- pow_information(prior, spec, n_setups = 10)
 info
 pow_calc(info, pow = c(0.8, 0.9))

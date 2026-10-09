@@ -1,32 +1,38 @@
 # Generated using AI (Claude). Not yet reviewed by a human.
+#
+# pow_spec() through its public behaviour: what it accepts, what it rejects up
+# front, and how it prints. Which ergm terms work is decided by ergm against
+# networks from the prior, so that is tested through pow_calc() in
+# test_information.R.
 
-# ---- dictionary -------------------------------------------------------------
+# ---- what a specification holds -------------------------------------------------
 
-d <- pow_terms()
-expect_inherits(d, "data.frame")
-expect_equal(nrow(d), 6L)
-expect_equal(names(d), c("key", "ergm_term", "directed", "needs_attr"))
+s <- pow_spec(~ 0.8 * nodematch('gender') + gwesp(0.5, fixed = TRUE) * 0.3 +
+                mutual + c(0.2, -0.1) * nodefactor('race', levels = I(2:3)))
+expect_inherits(s, "pow_spec")
+expect_equal(s$terms, c('nodematch("gender")', "gwesp(0.5, fixed = TRUE)", "mutual",
+                        'nodefactor("race", levels = I(2:3))'))
+# A bare term has effect size 1, and either side of `*` can carry the number.
+expect_equal(s$coef, list(0.8, 0.3, 1, c(0.2, -0.1)))
 
-# Density is set by the prior, so edges is not a model term at all.
-expect_false(any(c("edges", "edges_logn") %in% d$key))
+# Coefficients are read in the formula's environment, so they can be variables.
+eff <- -0.4
+expect_equal(pow_spec(~ eff * gwdegree(0.5, fixed = TRUE))$coef, list(-0.4))
 
-# mutual is directed-only, kstar undirected-only, the rest are available to both.
-expect_false("mutual" %in% pow_terms(directed = FALSE)$key)
-expect_true("mutual" %in% pow_terms(directed = TRUE)$key)
-expect_true(all(c("kstar2", "kstar3") %in% pow_terms(directed = FALSE)$key))
-expect_false("kstar2" %in% pow_terms(directed = TRUE)$key)
-expect_true("gwesp" %in% pow_terms(directed = TRUE)$key)
-expect_true("gwesp" %in% pow_terms(directed = FALSE)$key)
+out <- capture.output(print(s))
+expect_true(any(grepl("nodematch", out)))
+expect_true(any(grepl("+0.200, -0.100", out, fixed = TRUE)))
 
-# Parsing (pow_parse_spec()), encoding (pow_encode_spec()/pow_decode_spec()),
-# and formula construction (pow_sim_formula()) are internal
-# machinery with no exported caller yet -- per AGENTS.md, they are not tested
-# directly here. They will be covered once pow_calc() lands and calls them.
+# ---- errors a user can act on ---------------------------------------------------
 
-# ---- edges is not a parameter ---------------------------------------------------
+expect_error(pow_spec("not a formula"), "one-sided")
+expect_error(pow_spec(a ~ b), "one-sided")
+expect_error(pow_spec(~ 1 * mutual - 1 * nodematch('gender')), "negative coefficients")
+expect_error(pow_spec(~ mutual + 2 * mutual), "more than once")
+expect_error(pow_spec(~ nope * mutual), "effect size")
 
-# A user who tries to give edges an effect size is told why it is not allowed
-# and where density is set instead.
+# Density is set by the prior, so edges cannot be given an effect size; the
+# user is told why and where density is set instead.
 expect_error(pow_spec(~ -2 * edges + 1 * nodematch('gender')), "conditions on density")
 expect_error(pow_spec(~ 0.3 * edges_logn + 1 * nodematch('gender')), "density ~")
 expect_error(pow_spec(~ edges), "cannot be given an effect size")

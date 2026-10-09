@@ -32,8 +32,7 @@ pow_sig <- function(x) {
     ))
   }
   if (inherits(x, "pow_spec")) {
-    return(list(theta = x$theta[order(names(x$theta))],
-                directed = x$directed, attr = x$attr))
+    return(list(terms = x$terms, coef = x$coef))
   }
   if (is.list(x)) {
     out <- lapply(x, pow_sig)
@@ -217,11 +216,11 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' All of it is used. The prior supplies the distribution of network sizes, of
 #' densities and of nodal attributes. Density enters by fixing each network's
 #' edge count, as described in step 1, so the specification contains no `edges`
-#' effect size and none can be given: see [pow_terms()].
+#' effect size and none can be given: see [pow_terms].
 #'
 #' @param prior A `pow_net_prior` object. Its size, density and node-attribute
 #'   distributions are all used; see "What the prior controls". Its directedness
-#'   must match `spec`.
+#'   and nodal attributes decide which terms of `spec` are valid.
 #' @param spec A model specification, from [pow_spec()]. Its effect sizes are
 #'   the true values the power is computed against.
 #' @param n_grid Integer vector of sample sizes (numbers of networks).
@@ -247,7 +246,8 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #'   term then sample size:
 #'   \describe{
 #'     \item{`n`}{Sample size: the number of networks per replicate.}
-#'     \item{`key`}{Term key (see [pow_terms()]): one per term in `spec`.}
+#'     \item{`term`}{The statistic, named as `ergm` names it (see
+#'       [pow_terms]): one per statistic of the terms in `spec`.}
 #'     \item{`truth`}{True effect size from `spec`.}
 #'     \item{`E_eff`}{Replicates that converged and so enter the averages.}
 #'     \item{`rejects`}{Number of those replicates in which the term was
@@ -266,7 +266,7 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' \donttest{
 #' prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
 #'                        node('gender') ~ bernoulli(p = 0.5))
-#' spec  <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
+#' spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 #' pow_empirical(prior, spec, n_grid = c(5, 10), E = 5, cache_dir = NULL)
 #' }
 #' @export
@@ -276,7 +276,10 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
                           cl = NULL, seed = 1L, verbose = FALSE) {
 
   stopifnot(inherits(prior, "pow_net_prior"), inherits(spec, "pow_spec"))
-  pow_check_directed(prior, spec)
+  # Check the terms against the prior once, up front: inside the tasks every
+  # error is caught and recorded as a failed fit, which would hide a term the
+  # user has to fix behind "Every fit failed".
+  pow_resolve_prior(prior, spec)
   if (!is.null(cl) && !inherits(cl, "cluster")) {
     stop("`cl` must be a cluster made with parallel::makeCluster(), or NULL.",
          call. = FALSE)
@@ -351,19 +354,19 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
   }
 
   long <- do.call(rbind, lapply(res[ok], function(z) {
-    data.frame(n = z$n, key = z$fit$key, se = z$fit$se,
+    data.frame(n = z$n, term = z$fit$term, se = z$fit$se,
                reject = z$fit$reject, covered = z$fit$covered,
                truth = z$fit$truth, stringsAsFactors = FALSE)
   }))
 
-  out <- do.call(rbind, lapply(split(long, list(long$n, long$key), drop = TRUE),
+  out <- do.call(rbind, lapply(split(long, list(long$n, long$term), drop = TRUE),
     function(d) data.frame(
-      n = d$n[1L], key = d$key[1L], truth = d$truth[1L],
+      n = d$n[1L], term = d$term[1L], truth = d$truth[1L],
       E_eff = nrow(d), rejects = sum(d$reject),
       power = mean(d$reject), coverage = mean(d$covered),
       mean_se = mean(d$se), stringsAsFactors = FALSE
     )))
-  out <- out[order(out$key, out$n), , drop = FALSE]
+  out <- out[order(match(out$term, unique(long$term)), out$n), , drop = FALSE]
   rownames(out) <- NULL
   attr(out, "fail_rate") <- fail_rate
   out

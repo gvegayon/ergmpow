@@ -12,7 +12,7 @@ or \code{node('name')}; the right-hand side a distribution from
 \link{pow_distributions}. \code{size} and \code{density} are required.}
 
 \item{directed}{Logical. Are the networks directed? Determines which model
-terms are available; see \code{\link[=pow_terms]{pow_terms()}}.}
+terms are valid (\code{mutual}, for instance, needs directed networks).}
 }
 \value{
 An object of class \code{pow_net_prior}, a list with elements \code{size},
@@ -57,9 +57,12 @@ sampling fragile, and means effect sizes are interpreted given the density.
 The flip side is that \code{edges} is not a parameter of the model and cannot be
 given an effect size in \code{\link[=pow_spec]{pow_spec()}}.
 
-Terms in a specification use a single nodal attribute (see \code{\link[=pow_spec]{pow_spec()}}).
-A prior may declare several; those a specification does not name are drawn
-and attached to the networks but play no part in the model.
+A specification can use any of the attributes a prior declares, and as many
+as it likes. Those it does not name are drawn and attached to the networks
+but play no part in the model. \code{categorical()} and \code{binomial()} attributes
+take a handful of values, and a small network may not contain all of them;
+terms whose levels come from such an attribute should name the levels (see
+\link{pow_terms}).
 }
 
 \examples{

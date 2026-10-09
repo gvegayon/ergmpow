@@ -112,7 +112,7 @@ pow_is_degenerate <- function(net) {
 #'
 #' @param prior A `pow_net_prior` object, from [pow_net_prior()]. Its size,
 #'   density and nodal-attribute distributions are all used, and its
-#'   directedness must match `spec`.
+#'   directedness decides which terms of `spec` are valid.
 #' @param spec A model specification, from [pow_spec()].
 #' @param n_networks Number of networks to simulate.
 #' @param sizes Optional integer vector of network sizes. When supplied it
@@ -134,7 +134,7 @@ pow_is_degenerate <- function(net) {
 #'   density        ~ uniform(0.08, 0.15),
 #'   node('gender') ~ bernoulli(p = 0.5)
 #' )
-#' spec <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
+#' spec <- pow_spec(~ 0.8 * nodematch('gender'))
 #' nets <- pow_sim_networks(prior, spec, n_networks = 3)
 #' vapply(nets, network::network.size, numeric(1))
 #' }
@@ -143,18 +143,17 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
                              burnin = 20000, max_tries = 5L) {
 
   stopifnot(inherits(prior, "pow_net_prior"), inherits(spec, "pow_spec"))
-  pow_check_directed(prior, spec)
 
   if (is.null(sizes)) sizes <- pow_draw_sizes(prior, n_networks)
   sizes <- as.integer(sizes)
   stopifnot(length(sizes) == n_networks)
 
   dens <- pow_draw_density(prior, n_networks)
-  sim <- pow_sim_formula(spec)
   directed <- prior$directed
 
   nets <- vector("list", n_networks)
   degen <- logical(n_networks)
+  stat_names <- NULL
 
   for (i in seq_len(n_networks)) {
     size <- sizes[i]
@@ -166,16 +165,14 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
       # preserves it for the whole simulation.
       base <- pow_random_graph(size, round(dens[i] * ndyads), directed = directed,
                                attrs = pow_draw_attrs(prior, size))
-
-      env <- new.env(parent = baseenv())
-      env$base <- base
-      frm <- as.formula(
-        paste("base", paste(deparse(sim$formula), collapse = "")), env = env
-      )
+      theta <- pow_resolve_spec(spec, base)
+      if (is.null(stat_names)) stat_names <- names(theta)
+      if (!identical(names(theta), stat_names)) pow_stop_levels(stat_names, names(theta))
 
       net <- suppressMessages(suppressWarnings(
         ergm::simulate_formula(
-          frm, coef = sim$coef, nsim = 1L, constraints = ~edges,
+          pow_net_formula(spec, base), coef = unname(theta), nsim = 1L,
+          constraints = ~edges,
           control = ergm::control.simulate.formula(MCMC.burnin = burnin),
           output = "network"
         )
@@ -198,53 +195,7 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
   nets
 }
 
-#' Check that a prior and a specification agree on directedness
-#'
-#' Networks are generated from the prior but terms are validated and fitted
-#' against the specification, so a mismatch (e.g. an undirected prior, the
-#' default, with a `mutual` term) would otherwise only surface deep inside
-#' `ergm`, as a failure of every fit.
-#'
-#' @param prior A `pow_net_prior`.
-#' @param spec A `pow_spec`.
-#' @return `NULL`, invisibly; errors on a mismatch.
-#' @noRd
-pow_check_directed <- function(prior, spec) {
-  if (!identical(isTRUE(prior$directed), isTRUE(spec$directed))) {
-    stop("The prior describes ",
-         if (isTRUE(prior$directed)) "directed" else "undirected",
-         " networks but the specification is ",
-         if (isTRUE(spec$directed)) "directed" else "undirected",
-         ". Set `directed = ", isTRUE(spec$directed),
-         "` in pow_net_prior() or `directed = ", isTRUE(prior$directed),
-         "` in pow_spec() so they match.", call. = FALSE)
-  }
-  invisible(NULL)
-}
-
 # Fitting ---------------------------------------------------------------------
-
-#' Map statistic names back onto dictionary keys
-#'
-#' `ergm` names a statistic after its term, e.g. `gwesp.fixed.0.5` or
-#' `nodematch.gender`. A prefix of the form `N(1)~`, as `ergm.multi` used to
-#' add, is ignored.
-#'
-#' @param nms Character vector of coefficient names.
-#' @return Character vector of dictionary keys; `NA` for anything unrecognised.
-#' @noRd
-pow_map_coef_names <- function(nms) {
-  vapply(nms, function(x) {
-    body <- sub("^N\\(1\\)~", "", x)
-    if (identical(body, "mutual")) return("mutual")
-    if (identical(body, "kstar2")) return("kstar2")
-    if (identical(body, "kstar3")) return("kstar3")
-    if (startsWith(body, "gwesp")) return("gwesp")
-    if (startsWith(body, "gwdsp")) return("gwdsp")
-    if (startsWith(body, "nodematch")) return("nodematch")
-    NA_character_
-  }, character(1), USE.NAMES = FALSE)
-}
 
 #' Settings for the conditional estimator
 #'
@@ -499,8 +450,9 @@ pow_cmle_worker <- function(nets, rhs_txt, control, seed, rng_kind) {
 #' coefficients of order \eqn{10^4}). Otherwise the result is still returned,
 #' flagged as not converged, with the reason in `"message"`.
 #'
-#' A fit that cannot be completed at all (an error inside `ergm`, no
-#' coefficients that match a term, or more than `timeout` seconds) returns a
+#' A fit that cannot be completed at all (a term `ergm` rejects for these
+#' networks, networks whose statistics differ, an error inside `ergm`, or more
+#' than `timeout` seconds) returns a
 #' zero-row result flagged as not converged, never an error, so that callers
 #' such as [pow_empirical()] can skip it and move on.
 #'
@@ -531,7 +483,7 @@ pow_cmle_worker <- function(nets, rhs_txt, control, seed, rng_kind) {
 #'
 #' @return A data frame with one row per estimated coefficient:
 #'   \describe{
-#'     \item{`key`}{Term key, see [pow_terms()].}
+#'     \item{`term`}{The statistic, named as `ergm` names it (see [pow_terms]).}
 #'     \item{`estimate`}{\eqn{\hat\theta_k}.}
 #'     \item{`se`}{\eqn{\widehat{\mathrm{se}}_k}.}
 #'     \item{`truth`}{The true value \eqn{\theta^*_k} from `spec`.}
@@ -547,7 +499,7 @@ pow_cmle_worker <- function(nets, rhs_txt, control, seed, rng_kind) {
 #' \donttest{
 #' prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
 #'                        node('gender') ~ bernoulli(p = 0.5))
-#' spec  <- pow_spec(~ 0.8 * nodematch('gender'), directed = FALSE)
+#' spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 #' nets  <- pow_sim_networks(prior, spec, n_networks = 5)
 #' pow_fit(nets, spec)
 #' }
@@ -558,7 +510,7 @@ pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
   stopifnot(inherits(spec, "pow_spec"), is.list(nets), length(nets) >= 1L)
 
   empty <- function(msg) {
-    out <- data.frame(key = character(0), estimate = numeric(0), se = numeric(0),
+    out <- data.frame(term = character(0), estimate = numeric(0), se = numeric(0),
                       truth = numeric(0), reject = logical(0), covered = logical(0),
                       stringsAsFactors = FALSE)
     attr(out, "converged") <- FALSE
@@ -567,7 +519,10 @@ pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
   }
 
   stopifnot(inherits(control, "pow_control"))
-  rhs_txt <- paste(deparse(pow_sim_formula(spec)$formula[[2L]]), collapse = "")
+  theta <- tryCatch(pow_resolve_nets(spec, nets),
+                    error = function(e) structure(conditionMessage(e), class = "pow_fit_failed"))
+  if (inherits(theta, "pow_fit_failed")) return(empty(unclass(theta)))
+  rhs_txt <- paste(spec$terms, collapse = " + ")
   # Drawn here, from the caller's stream, so that a fit is reproducible from the
   # seed of the task that asked for it whichever session ends up running it.
   seed <- sample.int(.Machine$integer.max, 1L)
@@ -604,17 +559,13 @@ pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
   }
   se <- sqrt(diag(vc))
 
-  keys <- pow_map_coef_names(names(est))
-  keep <- !is.na(keys)
-  if (!any(keep)) return(empty("no coefficients could be mapped to term keys"))
-
   out <- data.frame(
-    key = keys[keep],
-    estimate = unname(est[keep]),
-    se = unname(se[keep]),
+    term = names(est),
+    estimate = unname(est),
+    se = unname(se),
     stringsAsFactors = FALSE
   )
-  out <- pow_wald(out, spec, alpha = alpha)
+  out <- pow_wald(out, theta, alpha = alpha)
 
   conv <- !isTRUE(fit$failure)
   finite_se <- all(is.finite(out$se)) && all(out$se > 0)
@@ -647,16 +598,14 @@ pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
 #' carries no information about it. It is computed as a correctness check on the
 #' simulator, and should come out near 0.95.
 #'
-#' @param tidy Data frame with `key`, `estimate` and `se`.
-#' @param spec A model specification supplying the true values.
+#' @param tidy Data frame with `term`, `estimate` and `se`.
+#' @param theta True values, named by statistic, from pow_resolve_spec().
 #' @param alpha Significance level.
 #' @return `tidy` with `truth`, `reject` and `covered` added.
 #' @noRd
-pow_wald <- function(tidy, spec, alpha = 0.05) {
+pow_wald <- function(tidy, theta, alpha = 0.05) {
   zcrit <- qnorm(1 - alpha / 2)
-  truth <- vapply(tidy$key, function(k) {
-    if (k %in% names(spec$theta)) as.numeric(spec$theta[[k]]) else NA_real_
-  }, numeric(1), USE.NAMES = FALSE)
+  truth <- unname(theta[tidy$term])
 
   signif <- abs(tidy$estimate / tidy$se) > zcrit
   right_sign <- truth == 0 | sign(tidy$estimate) == sign(truth)
