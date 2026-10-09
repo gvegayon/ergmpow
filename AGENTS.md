@@ -44,6 +44,17 @@ make test
   `_pkgdown.yml` entry in the same commit. Verify with a local
   `pkgdown::build_site()` before opening a PR.
 
+## Versioning
+
+The `please-bump` workflow (configured in `.github/please-bump.yaml`) fails a
+PR that changes the package (`R/`, `inst/`, `man/`, `tests/`, `DESCRIPTION`,
+`NAMESPACE`) while `DESCRIPTION` is at an already released version. Once a
+version has a GitHub release, the next such PR bumps `Version:` in
+`DESCRIPTION` and adds a matching `# ergmpow x.y.z` heading at the top of
+`NEWS.md`; the two must agree. Later PRs keep that version until it is released.
+A docs-only change can be waived with the `no-version-bump` label or
+`[please-bump skip]` in the PR description.
+
 ## Attribution
 
 Work done by an AI agent must say so.
