@@ -15,7 +15,7 @@ The `ergmpow` package provides functions to assist researchers in power calculat
 
 ## Usage
 
-A key aspect of power calculation is that we still need to some prior information about the networks we are sampling from. Two fundamental pieces of information the user must provide are a prior for the node count and a prior for the density of the network. The density component is particularly important since we use it to compute conditional ERGMs: given the density is highly colinear with most ERG terms, this provides a strong prior for the model as a whole. We use the `pow_net_prior()` function:
+A key aspect of power calculation is that we still need to some prior information about the networks we are sampling from. Two fundamental pieces of information the user must provide are a prior for the node count and a prior for the mean degree of the network. The mean degree is particularly important since it fixes each network's number of edges, and we use that to compute conditional ERGMs: given the edge count is highly colinear with most ERG terms, this provides a strong prior for the model as a whole. We use mean degree rather than density because it stays comparable across network sizes: a density of 0.1 is a mean degree of about 1 in a 10-node network but about 10 in a 100-node one, whereas a mean-degree prior keeps the requested number of ties per node comparable across sizes. Realized mean degrees are subject to rounding and clipping to feasible edge counts, so their distribution can still depend on size, especially for small networks. We use the `pow_net_prior()` function:
 
 ```r
 # Loading the package
@@ -26,7 +26,7 @@ library(ergmpow)
 net_desc <- pow_net_prior(
   # Required parameters
   size           ~ uniform(20, 100),
-  density        ~ uniform(0.05, 0.2),
+  mean_degree    ~ uniform(3, 6),
   # Additional parameters
   node('gender') ~ binomial(n = 2, p = 0.5),
   node('age')    ~ normal(mean = 30, sd = 5),
@@ -71,7 +71,7 @@ $$
 \bar I = \mathbb{E}_{\text{prior}}\left[I(\theta \mid N, m, x)\right]
 $$
 
-$\bar I$ is estimated by Monte Carlo. We draw network setups (size, density, node attributes) from the prior and simulate from the conditional ERGM at the fixed $\theta$ for each one. We then take the covariance of the statistics within each setup and average across setups.
+$\bar I$ is estimated by Monte Carlo. We draw network setups (size, mean degree, node attributes) from the prior and simulate from the conditional ERGM at the fixed $\theta$ for each one. We then take the covariance of the statistics within each setup and average across setups.
 
 **3. Power and sample size.** Write $v_k$ for the $k$-th diagonal element of $\bar I^{-1}$. The Wald test of $H_0: \theta_k = 0$ at level $\alpha$ has standard error $\mathrm{SE}_k(n) = \sqrt{v_k / n}$, so
 

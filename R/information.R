@@ -40,9 +40,10 @@
 #'
 #' and \eqn{n} networks carry \eqn{n \bar I}. The estimate is:
 #'
-#' 1. Draw `n_setups` setups from the prior: a size \eqn{N_j}, a density
-#'    \eqn{d_j} (which fixes \eqn{m_j = \mathrm{round}(d_j D_j)}, with
-#'    \eqn{D_j} the number of dyads) and nodal attributes \eqn{x_j}.
+#' 1. Draw `n_setups` setups from the prior: a size \eqn{N_j}, a mean degree
+#'    \eqn{k_j} (which fixes \eqn{m_j = \mathrm{round}(k_j N_j / 2)}, or
+#'    \eqn{\mathrm{round}(k_j N_j)} if directed) and nodal attributes
+#'    \eqn{x_j}.
 #' 2. For each setup, run the conditional MCMC at \eqn{\theta} (the same
 #'    sampler as [pow_sim_networks()]) and record the statistics of `n_draws`
 #'    networks, `interval` steps apart, after `burnin` steps.
@@ -69,7 +70,7 @@
 #'   nodal attributes decide which terms of `spec` are valid.
 #' @param spec A model specification, from [pow_spec()]. Its effect sizes are
 #'   the values the information is evaluated at.
-#' @param n_setups Number of (size, density, attributes) setups drawn from the
+#' @param n_setups Number of (size, mean degree, attributes) setups drawn from the
 #'   prior.
 #' @param n_draws Networks simulated per setup to estimate its covariance.
 #' @param burnin MCMC steps before the first draw of each setup.
@@ -85,7 +86,7 @@
 #'
 #' @examples
 #' \donttest{
-#' prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
+#' prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
 #'                        node('gender') ~ bernoulli(p = 0.5))
 #' spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 #' info  <- pow_information(prior, spec, n_setups = 10)
@@ -108,8 +109,7 @@ pow_information <- function(prior, spec, n_setups = 40L, n_draws = 25L,
   last_error <- NULL
   for (j in seq_len(n_setups)) {
     size <- pow_draw_sizes(prior, 1L)
-    ndyads <- if (directed) size * (size - 1) else size * (size - 1) / 2
-    base <- pow_random_graph(size, round(pow_draw_density(prior, 1L) * ndyads),
+    base <- pow_random_graph(size, pow_draw_edges(prior, size),
                              directed = directed, attrs = pow_draw_attrs(prior, size))
     # A term that does not fit these networks is the user's to fix, so it stops
     # here, with ergm's explanation, rather than counting as a failed setup.
@@ -243,7 +243,7 @@ pow_unit_variance <- function(info) {
 #'
 #' @examples
 #' \donttest{
-#' net_desc <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
+#' net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
 #'                           node('gender') ~ bernoulli(p = 0.5))
 #' pow_curve(net_desc ~ 0.5 * nodematch('gender'), n = c(5, 10, 20),
 #'           n_setups = 10)
@@ -322,7 +322,7 @@ pow_curve <- function(x, n, alpha = 0.05, ...) {
 #'
 #' @examples
 #' \donttest{
-#' net_desc <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
+#' net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
 #'                           node('gender') ~ bernoulli(p = 0.5))
 #' req <- pow_calc(net_desc ~ 0.5 * nodematch('gender') +
 #'                   0.2 * gwesp(0.5, fixed = TRUE),

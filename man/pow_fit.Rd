@@ -74,7 +74,7 @@ is \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}.
 The model is fitted \strong{conditional on each network's edge count}
 (\code{constraints = ~edges}), matching how \code{\link[=pow_sim_networks]{pow_sim_networks()}} generates the
 data. There is therefore no \code{edges} coefficient: the edges statistic is
-constant under the constraint and density is not a parameter. Only the
+constant under the constraint and the edge count is not a parameter. Only the
 terms in \code{spec} are estimated. \code{ergm} warns that the number of observed
 dyads is ill-defined under this constraint; that affects only
 likelihood-based model comparison (AIC, BIC), not the Wald tests used here,
@@ -133,7 +133,7 @@ too small, which would inflate every power estimate that depends on them.
 
 \examples{
 \donttest{
-prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
+prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
                        node('gender') ~ bernoulli(p = 0.5))
 spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 nets  <- pow_sim_networks(prior, spec, n_networks = 5)

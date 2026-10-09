@@ -30,7 +30,7 @@
 #' The constraints come from the model, not from a list of terms.
 #'
 #' * **No `edges`.** Every network is conditioned on its own edge count, drawn
-#'   from the density prior in [pow_net_prior()]. The edges statistic is then
+#'   from the mean-degree prior in [pow_net_prior()]. The edges statistic is then
 #'   constant, so an `edges` coefficient (or the size-adjusted `edges_logn` of
 #'   Krivitsky, Handcock and Morris, 2011) cannot be estimated and cannot be
 #'   given an effect size. The same holds for any statistic that is a fixed
@@ -118,8 +118,8 @@ print.pow_spec <- function(x, ...) {
 #' * Any `ergm` term with fixed coefficients can be used; the term is checked by
 #'   `ergm` when it meets a network drawn from the prior. See [pow_terms] for
 #'   the rules, in particular for curved terms and attribute levels.
-#' * `edges` is rejected with an explanation: density is set by the prior, not
-#'   by the specification.
+#' * `edges` is rejected with an explanation: the number of edges is set by the
+#'   mean-degree prior, not by the specification.
 #'
 #' Coefficients are evaluated in the formula's environment, so they can be
 #' variables.
@@ -202,9 +202,10 @@ pow_parse_spec <- function(e, env = baseenv()) {
     nm <- as.character(if (is.call(term)) term[[1L]] else term)
     if (nm %in% c("edges", "edges_logn")) {
       stop("`", nm, "` cannot be given an effect size: ergmpow conditions on ",
-           "density, so each network's number of edges is fixed by the density ",
-           "prior (`density ~ ...` in pow_net_prior()) and is not a model ",
-           "parameter. Remove it from the specification.", call. = FALSE)
+           "the edge count, so each network's number of edges is fixed by the ",
+           "mean-degree prior (`mean_degree ~ ...` in pow_net_prior()) and is ",
+           "not a model parameter. Remove it from the specification.",
+           call. = FALSE)
     }
 
     txt <- paste(deparse(term, width.cutoff = 500L), collapse = "")
@@ -313,8 +314,7 @@ pow_stop_levels <- function(a, b) {
 #' @noRd
 pow_resolve_prior <- function(prior, spec) {
   size <- pow_draw_sizes(prior, 1L)
-  ndyads <- if (prior$directed) size * (size - 1) else size * (size - 1) / 2
-  net <- pow_random_graph(size, round(pow_draw_density(prior, 1L) * ndyads),
+  net <- pow_random_graph(size, pow_draw_edges(prior, size),
                           directed = prior$directed,
                           attrs = pow_draw_attrs(prior, size))
   pow_resolve_spec(spec, net)

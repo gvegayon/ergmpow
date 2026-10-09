@@ -7,22 +7,22 @@
 pow_net_prior(..., directed = FALSE)
 }
 \arguments{
-\item{...}{Two-sided formulas. The left-hand side must be \code{size}, \code{density},
-or \code{node('name')}; the right-hand side a distribution from
-\link{pow_distributions}. \code{size} and \code{density} are required.}
+\item{...}{Two-sided formulas. The left-hand side must be \code{size},
+\code{mean_degree}, or \code{node('name')}; the right-hand side a distribution from
+\link{pow_distributions}. \code{size} and \code{mean_degree} are required.}
 
 \item{directed}{Logical. Are the networks directed? Determines which model
 terms are valid (\code{mutual}, for instance, needs directed networks).}
 }
 \value{
 An object of class \code{pow_net_prior}, a list with elements \code{size},
-\code{density}, \code{nodes} (a named list, possibly empty) and \code{directed}.
+\code{mean_degree}, \code{nodes} (a named list, possibly empty) and \code{directed}.
 }
 \description{
 A power calculation for an ERGM needs prior information about the networks
 the researcher expects to collect. \code{pow_net_prior()} collects that
 information as a set of formulas: one for the number of nodes, one for the
-density, and optionally one per nodal attribute. Each right-hand side is a
+mean degree, and optionally one per nodal attribute. Each right-hand side is a
 probability distribution from \link{pow_distributions}, so the prior states not a
 single guess but a range the researcher considers plausible, and the power
 that comes out is averaged over it.
@@ -36,26 +36,46 @@ network \eqn{i}:
 \item \strong{Size.} \eqn{N_i = \max\{5, \mathrm{round}(S_i)\}} with
 \eqn{S_i \sim} \code{size}. The floor of five nodes is there because an ERGM on
 a handful of nodes is not estimable.
-\item \strong{Density.} \eqn{d_i \sim} \code{density}, clipped to
-\eqn{[10^{-4},\, 1 - 10^{-4}]}. With \eqn{D_i} the number of dyads
-(\eqn{N_i(N_i - 1)/2} undirected, \eqn{N_i(N_i - 1)} directed) the network
-has exactly
-\deqn{m_i = \mathrm{round}(d_i D_i)}
-edges, kept between 1 and \eqn{D_i - 1} so the network is neither empty nor
-complete. Density is a \emph{tie probability among dyads}, not a count.
+\item \strong{Mean degree.} \eqn{k_i \sim} \code{mean_degree}, floored at zero. The
+network has exactly
+\deqn{m_i = \mathrm{round}(k_i N_i / 2) \text{ (undirected)}, \qquad
+    m_i = \mathrm{round}(k_i N_i) \text{ (directed)}}
+edges, kept between 1 and \eqn{D_i - 1}, with \eqn{D_i} the number of
+dyads (\eqn{N_i(N_i - 1)/2} undirected, \eqn{N_i(N_i - 1)} directed), so
+the network is neither empty nor complete. In a directed network
+\eqn{k_i} is the mean \emph{out}-degree, which equals the mean in-degree.
+Its density is \eqn{m_i / D_i \approx k_i / (N_i - 1)}.
 \item \strong{Attributes.} For each \code{node('name')}, every node \eqn{v} draws
 \eqn{x_{v} \sim} the stated distribution independently of all other nodes
 and networks. Nothing correlates attributes with ties except the model
 terms in the specification (for example \code{nodematch}).
 }
 
-The density prior is not a nuisance. Each network gets a density drawn from
-it, which fixes the network's number of edges, and networks are simulated and
-fitted \emph{conditional} on that edge count. This respects the density prior
-exactly, avoids the edge-count degeneracy that makes unconstrained ERGM
-sampling fragile, and means effect sizes are interpreted given the density.
-The flip side is that \code{edges} is not a parameter of the model and cannot be
-given an effect size in \code{\link[=pow_spec]{pow_spec()}}.
+The mean-degree prior is not a nuisance. Each network gets a mean degree
+drawn from it, which fixes the network's number of edges, and networks are
+simulated and fitted \emph{conditional} on that edge count. This respects the
+prior subject to rounding and clipping to feasible edge counts, avoids the
+edge-count degeneracy that makes unconstrained ERGM
+sampling fragile, and means effect sizes are interpreted given the number of
+edges. The flip side is that \code{edges} is not a parameter of the model and
+cannot be given an effect size in \code{\link[=pow_spec]{pow_spec()}}.
+}
+
+\section{Why mean degree and not density}{
+
+
+Real networks keep roughly the same number of contacts per person as they
+grow, so their density falls with size. A density prior applied to networks
+of 10 and of 100 nodes says very different things: a density of 0.1 is a
+mean degree of 0.9 in the first and 9.9 in the second. A mean-degree prior
+keeps the requested number of ties per node comparable across sizes.
+Rounding and clipping can make the realized mean-degree distribution depend
+on size: for example, a requested mean degree of 6 gives a mean degree of
+3.6 on five nodes, because the edge count is capped at nine. This matters
+especially for small networks and priors with unbounded support, such as
+\code{gamma(shape, rate)}.
+To translate a density \eqn{d} at a typical size \eqn{N}, use
+\eqn{k = d (N - 1)}.
 
 A specification can use any of the attributes a prior declares, and as many
 as it likes. Those it does not name are drawn and attached to the networks
@@ -68,7 +88,7 @@ terms whose levels come from such an attribute should name the levels (see
 \examples{
 pow_net_prior(
   size           ~ uniform(20, 100),
-  density        ~ uniform(0.05, 0.2),
+  mean_degree    ~ uniform(3, 6),
   node('gender') ~ bernoulli(p = 0.5)
 )
 }

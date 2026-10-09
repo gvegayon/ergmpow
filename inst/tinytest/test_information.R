@@ -5,7 +5,7 @@
 
 net_desc <- pow_net_prior(
   size           ~ uniform(20, 35),
-  density        ~ uniform(0.10, 0.14),
+  mean_degree    ~ uniform(2.5, 3.5),
   node('gender') ~ bernoulli(p = 0.5)
 )
 fast <- list(n_setups = 12L, n_draws = 15L, burnin = 5000L)
@@ -88,7 +88,7 @@ expect_error(pow_calc(~ 0.5 * nodematch('gender')), "design formula")
 expect_error(pow_calc(spec), "design formula")
 not_prior <- list(size = 1)
 expect_error(pow_calc(not_prior ~ 0.5 * mutual), "pow_net_prior")
-expect_error(pow_calc(net_desc ~ 0.5 * edges), "density")
+expect_error(pow_calc(net_desc ~ 0.5 * edges), "mean_degree")
 expect_error(pow_calc(net_desc ~ 0.5 * mutual, pow = 1.2))
 
 # Terms are checked by ergm against networks from the prior, and the error
@@ -103,7 +103,7 @@ expect_error(pow_calc(net_desc ~ -0.5 * gwdegree), "fixed = TRUE")
 expect_error(pow_calc(net_desc ~ c(1, 2, 3) * degree(1:2)), "2 statistic")
 
 # A statistic that cannot vary under the prior carries no information.
-flat <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
+flat <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
                       node('gender') ~ bernoulli(p = 1))
 expect_error(do.call(pow_calc, c(list(flat ~ 0.5 * nodematch('gender')), fast)),
              "singular")
@@ -116,7 +116,7 @@ expect_error(do.call(pow_calc, c(list(flat ~ 0.5 * nodematch('gender')), fast)),
 
 race_desc <- pow_net_prior(
   size           ~ uniform(20, 35),
-  density        ~ uniform(0.10, 0.14),
+  mean_degree    ~ uniform(2.5, 3.5),
   node('gender') ~ bernoulli(p = 0.5),
   node('race')   ~ categorical(c(0.5, 0.45, 0.05))
 )

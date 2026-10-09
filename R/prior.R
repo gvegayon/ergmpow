@@ -62,8 +62,11 @@ print.pow_dist <- function(x, ...) {
 #'     \lambda^x / x!}, with \eqn{\lambda \ge 0}.}
 #'   \item{`beta(shape1, shape2)`}{On \eqn{(0, 1)}, with density proportional to
 #'     \eqn{x^{a - 1} (1 - x)^{b - 1}} where \eqn{a} = `shape1` and \eqn{b} =
-#'     `shape2`, both positive. Convenient for density priors; its mean is
-#'     \eqn{a / (a + b)}.}
+#'     `shape2`, both positive. Its mean is \eqn{a / (a + b)}.}
+#'   \item{`gamma(shape, rate)`}{On \eqn{(0, \infty)}, with density proportional
+#'     to \eqn{x^{a - 1} e^{-b x}} where \eqn{a} = `shape` and \eqn{b} = `rate`,
+#'     both positive. Convenient for mean-degree priors; its mean is
+#'     \eqn{a / b}.}
 #'   \item{`categorical(probs)`}{On \eqn{\{1, \dots, K\}} with
 #'     \eqn{K} = `length(probs)`, \eqn{P(X = k) = p_k / \sum_j p_j}, so `probs`
 #'     need not sum to one.}
@@ -76,7 +79,7 @@ print.pow_dist <- function(x, ...) {
 #' # A prior can use any of these on the right-hand side of a formula:
 #' pow_net_prior(
 #'   size           ~ poisson(40),
-#'   density        ~ beta(2, 20),
+#'   mean_degree    ~ gamma(shape = 8, rate = 2),
 #'   node('gender') ~ bernoulli(0.5),
 #'   node('group')  ~ categorical(c(0.5, 0.3, 0.2))
 #' )
@@ -123,6 +126,11 @@ pow_dist_env <- function() {
     new_pow_dist("beta", function(k) stats::rbeta(k, shape1, shape2),
                  list(shape1 = shape1, shape2 = shape2))
   }
+  e$gamma <- function(shape, rate) {
+    stopifnot(is.numeric(shape), shape > 0, is.numeric(rate), rate > 0)
+    new_pow_dist("gamma", function(k) stats::rgamma(k, shape = shape, rate = rate),
+                 list(shape = shape, rate = rate))
+  }
   e$categorical <- function(probs) {
     stopifnot(is.numeric(probs), all(probs >= 0), sum(probs) > 0)
     probs <- probs / sum(probs)
@@ -144,7 +152,7 @@ pow_dist_env <- function() {
 #' A power calculation for an ERGM needs prior information about the networks
 #' the researcher expects to collect. `pow_net_prior()` collects that
 #' information as a set of formulas: one for the number of nodes, one for the
-#' density, and optionally one per nodal attribute. Each right-hand side is a
+#' mean degree, and optionally one per nodal attribute. Each right-hand side is a
 #' probability distribution from [pow_distributions], so the prior states not a
 #' single guess but a range the researcher considers plausible, and the power
 #' that comes out is averaged over it.
@@ -157,25 +165,43 @@ pow_dist_env <- function() {
 #' * **Size.** \eqn{N_i = \max\{5, \mathrm{round}(S_i)\}} with
 #'   \eqn{S_i \sim} `size`. The floor of five nodes is there because an ERGM on
 #'   a handful of nodes is not estimable.
-#' * **Density.** \eqn{d_i \sim} `density`, clipped to
-#'   \eqn{[10^{-4},\, 1 - 10^{-4}]}. With \eqn{D_i} the number of dyads
-#'   (\eqn{N_i(N_i - 1)/2} undirected, \eqn{N_i(N_i - 1)} directed) the network
-#'   has exactly
-#'   \deqn{m_i = \mathrm{round}(d_i D_i)}
-#'   edges, kept between 1 and \eqn{D_i - 1} so the network is neither empty nor
-#'   complete. Density is a *tie probability among dyads*, not a count.
+#' * **Mean degree.** \eqn{k_i \sim} `mean_degree`, floored at zero. The
+#'   network has exactly
+#'   \deqn{m_i = \mathrm{round}(k_i N_i / 2) \text{ (undirected)}, \qquad
+#'     m_i = \mathrm{round}(k_i N_i) \text{ (directed)}}
+#'   edges, kept between 1 and \eqn{D_i - 1}, with \eqn{D_i} the number of
+#'   dyads (\eqn{N_i(N_i - 1)/2} undirected, \eqn{N_i(N_i - 1)} directed), so
+#'   the network is neither empty nor complete. In a directed network
+#'   \eqn{k_i} is the mean *out*-degree, which equals the mean in-degree.
+#'   Its density is \eqn{m_i / D_i \approx k_i / (N_i - 1)}.
 #' * **Attributes.** For each `node('name')`, every node \eqn{v} draws
 #'   \eqn{x_{v} \sim} the stated distribution independently of all other nodes
 #'   and networks. Nothing correlates attributes with ties except the model
 #'   terms in the specification (for example `nodematch`).
 #'
-#' The density prior is not a nuisance. Each network gets a density drawn from
-#' it, which fixes the network's number of edges, and networks are simulated and
-#' fitted *conditional* on that edge count. This respects the density prior
-#' exactly, avoids the edge-count degeneracy that makes unconstrained ERGM
-#' sampling fragile, and means effect sizes are interpreted given the density.
-#' The flip side is that `edges` is not a parameter of the model and cannot be
-#' given an effect size in [pow_spec()].
+#' The mean-degree prior is not a nuisance. Each network gets a mean degree
+#' drawn from it, which fixes the network's number of edges, and networks are
+#' simulated and fitted *conditional* on that edge count. This respects the
+#' prior subject to rounding and clipping to feasible edge counts, avoids the
+#' edge-count degeneracy that makes unconstrained ERGM
+#' sampling fragile, and means effect sizes are interpreted given the number of
+#' edges. The flip side is that `edges` is not a parameter of the model and
+#' cannot be given an effect size in [pow_spec()].
+#'
+#' @section Why mean degree and not density:
+#'
+#' Real networks keep roughly the same number of contacts per person as they
+#' grow, so their density falls with size. A density prior applied to networks
+#' of 10 and of 100 nodes says very different things: a density of 0.1 is a
+#' mean degree of 0.9 in the first and 9.9 in the second. A mean-degree prior
+#' keeps the requested number of ties per node comparable across sizes.
+#' Rounding and clipping can make the realized mean-degree distribution depend
+#' on size: for example, a requested mean degree of 6 gives a mean degree of
+#' 3.6 on five nodes, because the edge count is capped at nine. This matters
+#' especially for small networks and priors with unbounded support, such as
+#' `gamma(shape, rate)`.
+#' To translate a density \eqn{d} at a typical size \eqn{N}, use
+#' \eqn{k = d (N - 1)}.
 #'
 #' A specification can use any of the attributes a prior declares, and as many
 #' as it likes. Those it does not name are drawn and attached to the networks
@@ -184,14 +210,14 @@ pow_dist_env <- function() {
 #' terms whose levels come from such an attribute should name the levels (see
 #' [pow_terms]).
 #'
-#' @param ... Two-sided formulas. The left-hand side must be `size`, `density`,
-#'   or `node('name')`; the right-hand side a distribution from
-#'   [pow_distributions]. `size` and `density` are required.
+#' @param ... Two-sided formulas. The left-hand side must be `size`,
+#'   `mean_degree`, or `node('name')`; the right-hand side a distribution from
+#'   [pow_distributions]. `size` and `mean_degree` are required.
 #' @param directed Logical. Are the networks directed? Determines which model
 #'   terms are valid (`mutual`, for instance, needs directed networks).
 #'
 #' @return An object of class `pow_net_prior`, a list with elements `size`,
-#'   `density`, `nodes` (a named list, possibly empty) and `directed`.
+#'   `mean_degree`, `nodes` (a named list, possibly empty) and `directed`.
 #'
 #' @seealso [pow_distributions] for what can go on the right-hand side,
 #'   [pow_sim_networks()] to draw networks from the prior,
@@ -200,7 +226,7 @@ pow_dist_env <- function() {
 #' @examples
 #' pow_net_prior(
 #'   size           ~ uniform(20, 100),
-#'   density        ~ uniform(0.05, 0.2),
+#'   mean_degree    ~ uniform(3, 6),
 #'   node('gender') ~ bernoulli(p = 0.5)
 #' )
 #' @export
@@ -208,7 +234,7 @@ pow_net_prior <- function(..., directed = FALSE) {
 
   specs <- list(...)
   if (!length(specs)) {
-    stop("`pow_net_prior()` needs at least `size` and `density` formulas.",
+    stop("`pow_net_prior()` needs at least `size` and `mean_degree` formulas.",
          call. = FALSE)
   }
   is_formula <- vapply(specs, inherits, logical(1), what = "formula")
@@ -224,7 +250,7 @@ pow_net_prior <- function(..., directed = FALSE) {
 
   env <- pow_dist_env()
   size <- NULL
-  density <- NULL
+  mean_degree <- NULL
   nodes <- list()
 
   for (f in specs) {
@@ -246,8 +272,13 @@ pow_net_prior <- function(..., directed = FALSE) {
 
     if (is.symbol(lhs) && identical(as.character(lhs), "size")) {
       size <- dist
+    } else if (is.symbol(lhs) && identical(as.character(lhs), "mean_degree")) {
+      mean_degree <- dist
     } else if (is.symbol(lhs) && identical(as.character(lhs), "density")) {
-      density <- dist
+      stop("`density ~ ...` is no longer supported: give the mean degree ",
+           "instead, `mean_degree ~ ...`, which stays comparable across network ",
+           "sizes. A density d at a typical size N is a mean degree of ",
+           "d * (N - 1). See ?pow_net_prior.", call. = FALSE)
     } else if (is.call(lhs) && identical(as.character(lhs[[1L]]), "node")) {
       nm <- tryCatch(eval(lhs[[2L]], envir = baseenv()),
                      error = function(e) NULL)
@@ -258,14 +289,16 @@ pow_net_prior <- function(..., directed = FALSE) {
       nodes[[nm]] <- dist
     } else {
       stop("Unsupported left-hand side `", deparse(lhs), "`. ",
-           "Use `size`, `density`, or `node('name')`.", call. = FALSE)
+           "Use `size`, `mean_degree`, or `node('name')`.", call. = FALSE)
     }
   }
 
   if (is.null(size)) stop("A `size ~ ...` formula is required.", call. = FALSE)
-  if (is.null(density)) stop("A `density ~ ...` formula is required.", call. = FALSE)
+  if (is.null(mean_degree)) {
+    stop("A `mean_degree ~ ...` formula is required.", call. = FALSE)
+  }
 
-  new_pow_net_prior(size, density, nodes, directed)
+  new_pow_net_prior(size, mean_degree, nodes, directed)
 }
 
 #' Build a prior from distribution objects directly
@@ -274,14 +307,15 @@ pow_net_prior <- function(..., directed = FALSE) {
 #' priors programmatically does it here instead, rather than assembling
 #' formulas only to parse them again.
 #'
-#' @param size,density `pow_dist` objects.
+#' @param size,mean_degree `pow_dist` objects.
 #' @param nodes Named list of `pow_dist` objects.
 #' @param directed Logical.
 #' @return A `pow_net_prior`.
 #' @noRd
-new_pow_net_prior <- function(size, density, nodes = list(), directed = FALSE) {
+new_pow_net_prior <- function(size, mean_degree, nodes = list(),
+                              directed = FALSE) {
   structure(
-    list(size = size, density = density, nodes = nodes,
+    list(size = size, mean_degree = mean_degree, nodes = nodes,
          directed = isTRUE(directed)),
     class = "pow_net_prior"
   )
@@ -298,8 +332,8 @@ pow_dist_make <- function(name, ...) {
 print.pow_net_prior <- function(x, ...) {
   cat("A network prior for ", if (x$directed) "directed" else "undirected",
       " networks\n", sep = "")
-  cat("  size    ~ ", format(x$size), "\n", sep = "")
-  cat("  density ~ ", format(x$density), "\n", sep = "")
+  cat("  size        ~ ", format(x$size), "\n", sep = "")
+  cat("  mean_degree ~ ", format(x$mean_degree), "\n", sep = "")
   if (length(x$nodes)) {
     for (nm in names(x$nodes)) {
       cat("  node('", nm, "') ~ ", format(x$nodes[[nm]]), "\n", sep = "")
@@ -326,14 +360,20 @@ pow_draw_sizes <- function(prior, n) {
   as.integer(pmax(5L, round(prior$size$sampler(n))))
 }
 
-#' Draw a density from a prior
+#' Draw edge counts from a prior
+#'
+#' One mean degree \eqn{k} per network, floored at zero, turned into a number of
+#' edges: \eqn{kN/2} undirected, \eqn{kN} directed (\eqn{k} is then the mean
+#' out-degree). pow_random_graph() keeps the result between 1 and the number of
+#' dyads minus 1.
 #'
 #' @param prior A `pow_net_prior` object.
-#' @param n Number of draws.
-#' @return A numeric vector, each element strictly inside (0, 1).
+#' @param sizes Integer vector of network sizes, one per draw.
+#' @return A numeric vector of edge counts, the same length as `sizes`.
 #' @noRd
-pow_draw_density <- function(prior, n = 1L) {
-  pmin(pmax(prior$density$sampler(n), 1e-4), 1 - 1e-4)
+pow_draw_edges <- function(prior, sizes) {
+  k <- pmax(prior$mean_degree$sampler(length(sizes)), 0)
+  round(k * sizes / if (prior$directed) 1 else 2)
 }
 
 #' Draw nodal attributes for one network

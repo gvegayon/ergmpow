@@ -19,7 +19,7 @@ pow_empirical(
 )
 }
 \arguments{
-\item{prior}{A \code{pow_net_prior} object. Its size, density and node-attribute
+\item{prior}{A \code{pow_net_prior} object. Its size, mean-degree and node-attribute
 distributions are all used; see "What the prior controls". Its directedness
 and nodal attributes decide which terms of \code{spec} are valid.}
 
@@ -97,9 +97,9 @@ sample size from \code{n_grid} (a number of \strong{networks}, not of nodes), an
 independent task that runs three steps.
 
 \strong{1. Simulate.} For each of the \eqn{n} networks draw a size \eqn{N_i}, a
-density \eqn{d_i} and nodal attributes from \code{prior}. The density fixes the
-network's number of edges, \eqn{m_i = \mathrm{round}(d_i D_i)}, with
-\eqn{D_i} the number of dyads. Network \eqn{i} is then drawn from the ERGM
+mean degree \eqn{k_i} and nodal attributes from \code{prior}. The mean degree
+fixes the network's number of edges, \eqn{m_i = \mathrm{round}(k_i N_i / 2)}
+(\eqn{\mathrm{round}(k_i N_i)} if directed). Network \eqn{i} is then drawn from the ERGM
 \emph{conditional on that edge count},
 
 \deqn{P(Y_i = y \mid |y| = m_i) \propto \exp\Big\{ \sum_k \theta^*_k\, s_k(y)
@@ -107,8 +107,9 @@ network's number of edges, \eqn{m_i = \mathrm{round}(d_i D_i)}, with
 
 where \eqn{s_k} are the statistics of the terms in \code{spec}. Sampling is by MCMC
 over graphs with exactly \eqn{m_i} edges (\code{\link[ergm:simulate_formula]{ergm::simulate_formula()}} with
-\code{constraints = ~edges}). Because density cannot move, the density prior is
-respected network by network, and the edge-count degeneracy that makes
+\code{constraints = ~edges}). Because the edge count cannot move, the prior is
+respected subject to rounding and clipping to feasible edge counts, and the
+edge-count degeneracy that makes
 unconstrained ERGM sampling fragile cannot occur. A draw whose edges
 nevertheless pack into a dense core surrounded by isolates carries no
 information about the parameters that produced it and is redrawn (up to five
@@ -213,14 +214,14 @@ Each fit also runs under a time limit in its own R session (see
 
 
 All of it is used. The prior supplies the distribution of network sizes, of
-densities and of nodal attributes. Density enters by fixing each network's
+mean degrees and of nodal attributes. Mean degree enters by fixing each network's
 edge count, as described in step 1, so the specification contains no \code{edges}
 effect size and none can be given: see \link{pow_terms}.
 }
 
 \examples{
 \donttest{
-prior <- pow_net_prior(size ~ uniform(20, 30), density ~ uniform(0.1, 0.15),
+prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
                        node('gender') ~ bernoulli(p = 0.5))
 spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 pow_empirical(prior, spec, n_grid = c(5, 10), E = 5, cache_dir = NULL)

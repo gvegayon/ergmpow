@@ -35,7 +35,7 @@ information.
 The constraints come from the model, not from a list of terms.
 \itemize{
 \item \strong{No \code{edges}.} Every network is conditioned on its own edge count, drawn
-from the density prior in \code{\link[=pow_net_prior]{pow_net_prior()}}. The edges statistic is then
+from the mean-degree prior in \code{\link[=pow_net_prior]{pow_net_prior()}}. The edges statistic is then
 constant, so an \code{edges} coefficient (or the size-adjusted \code{edges_logn} of
 Krivitsky, Handcock and Morris, 2011) cannot be estimated and cannot be
 given an effect size. The same holds for any statistic that is a fixed
