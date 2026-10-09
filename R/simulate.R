@@ -79,8 +79,9 @@ pow_is_degenerate <- function(net) {
 #' by MCMC over graphs with exactly \eqn{m_i} edges (`constraints = ~edges`).
 #' Consequences:
 #'
-#' * The mean-degree prior is respected exactly, network by network, up to
-#'   rounding to a whole number of edges.
+#' * The mean-degree prior is respected subject to rounding to a whole number
+#'   of edges and clipping to feasible edge counts. Clipping can make the
+#'   realized mean-degree distribution depend on network size.
 #' * The edges statistic is constant, so neither `edges` nor a size adjustment is
 #'   a parameter. Effect sizes are those of the *remaining* terms, interpreted
 #'   given the number of edges.
@@ -122,8 +123,8 @@ pow_is_degenerate <- function(net) {
 #'   accepted with a warning.
 #'
 #' @return A list of `network` objects, with attributes `"mean_degree"` (the
-#'   mean degree of each network, out-degree if directed, which matches its draw
-#'   from the prior up to rounding), `"density"`, `"sizes"`, and `"degenerate"` (logical, whether each network was still
+#'   realized mean degree of each network, out-degree if directed, after
+#'   rounding and clipping), `"density"`, `"sizes"`, and `"degenerate"` (logical, whether each network was still
 #'   degenerate when accepted).
 #'
 #' @examples

@@ -44,25 +44,6 @@ r3 <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = NULL)
 options(ergmpow.cores = 2L)
 expect_equal(r$rejects, r3$rejects)
 
-# ---- null calibration ----------------------------------------------------------
-#
-# The single most important correctness check in this package: a term with a
-# true effect of zero must be rejected at (approximately) the nominal alpha,
-# neither much more nor much less.
-
-null_spec <- pow_spec(~ 0 * nodematch('gender'))
-rn <- pow_empirical(prior, null_spec, n_grid = 15, E = 120, cache_dir = NULL)
-nm_n <- rn[rn$term == "nodematch.gender", ]
-ci <- binom.test(nm_n$rejects, nm_n$E_eff, 0.05)$conf.int
-expect_true(ci[1] <= 0.05 && ci[2] >= 0.05)
-
-# ---- power rises with sample size -----------------------------------------------
-
-weak <- pow_spec(~ 0.45 * nodematch('gender'))
-rw <- pow_empirical(prior, weak, n_grid = c(3, 25), E = 40, cache_dir = NULL)
-pw <- rw[rw$term == "nodematch.gender", ]
-expect_true(pw$power[pw$n == 25] > pw$power[pw$n == 3])
-
 # ---- a fit that runs out of time is killed, not waited for ---------------------
 #
 # Each fit runs in its own R session, so the limit holds even when ergm would

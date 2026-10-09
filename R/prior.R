@@ -182,7 +182,8 @@ pow_dist_env <- function() {
 #' The mean-degree prior is not a nuisance. Each network gets a mean degree
 #' drawn from it, which fixes the network's number of edges, and networks are
 #' simulated and fitted *conditional* on that edge count. This respects the
-#' prior exactly, avoids the edge-count degeneracy that makes unconstrained ERGM
+#' prior subject to rounding and clipping to feasible edge counts, avoids the
+#' edge-count degeneracy that makes unconstrained ERGM
 #' sampling fragile, and means effect sizes are interpreted given the number of
 #' edges. The flip side is that `edges` is not a parameter of the model and
 #' cannot be given an effect size in [pow_spec()].
@@ -193,8 +194,12 @@ pow_dist_env <- function() {
 #' grow, so their density falls with size. A density prior applied to networks
 #' of 10 and of 100 nodes says very different things: a density of 0.1 is a
 #' mean degree of 0.9 in the first and 9.9 in the second. A mean-degree prior
-#' holds the expected number of ties per node fixed across sizes, so a sample
-#' of heterogeneous sizes, as in a multilevel ERGM, has comparable networks.
+#' keeps the requested number of ties per node comparable across sizes.
+#' Rounding and clipping can make the realized mean-degree distribution depend
+#' on size: for example, a requested mean degree of 6 gives a mean degree of
+#' 3.6 on five nodes, because the edge count is capped at nine. This matters
+#' especially for small networks and priors with unbounded support, such as
+#' `gamma(shape, rate)`.
 #' To translate a density \eqn{d} at a typical size \eqn{N}, use
 #' \eqn{k = d (N - 1)}.
 #'

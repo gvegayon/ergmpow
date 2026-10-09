@@ -33,8 +33,8 @@ accepted with a warning.}
 }
 \value{
 A list of \code{network} objects, with attributes \code{"mean_degree"} (the
-mean degree of each network, out-degree if directed, which matches its draw
-from the prior up to rounding), \code{"density"}, \code{"sizes"}, and \code{"degenerate"} (logical, whether each network was still
+realized mean degree of each network, out-degree if directed, after
+rounding and clipping), \code{"density"}, \code{"sizes"}, and \code{"degenerate"} (logical, whether each network was still
 degenerate when accepted).
 }
 \description{
@@ -55,8 +55,9 @@ mean-degree draw. It is then drawn from
 by MCMC over graphs with exactly \eqn{m_i} edges (\code{constraints = ~edges}).
 Consequences:
 \itemize{
-\item The mean-degree prior is respected exactly, network by network, up to
-rounding to a whole number of edges.
+\item The mean-degree prior is respected subject to rounding to a whole number
+of edges and clipping to feasible edge counts. Clipping can make the
+realized mean-degree distribution depend on network size.
 \item The edges statistic is constant, so neither \code{edges} nor a size adjustment is
 a parameter. Effect sizes are those of the \emph{remaining} terms, interpreted
 given the number of edges.

@@ -108,7 +108,8 @@ fixes the network's number of edges, \eqn{m_i = \mathrm{round}(k_i N_i / 2)}
 where \eqn{s_k} are the statistics of the terms in \code{spec}. Sampling is by MCMC
 over graphs with exactly \eqn{m_i} edges (\code{\link[ergm:simulate_formula]{ergm::simulate_formula()}} with
 \code{constraints = ~edges}). Because the edge count cannot move, the prior is
-respected network by network, and the edge-count degeneracy that makes
+respected subject to rounding and clipping to feasible edge counts, and the
+edge-count degeneracy that makes
 unconstrained ERGM sampling fragile cannot occur. A draw whose edges
 nevertheless pack into a dense core surrounded by isolates carries no
 information about the parameters that produced it and is redrawn (up to five

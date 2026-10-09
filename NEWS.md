@@ -2,6 +2,12 @@
 
 # ergmpow 0.1.0
 
+## Testing
+
+* Long-running null-calibration and power-growth checks are opt-in via
+  `ERGMPOW_RUN_SLOW_TESTS=true` (`make test-slow`) and run in a dedicated CI
+  job. Default package checks retain end-to-end empirical-power coverage.
+
 ## Breaking changes
 
 * **Power now comes from the information matrix, not from a trained model.**
@@ -32,9 +38,11 @@
 * **The prior takes a mean degree, not a density.** `pow_net_prior()` now
   requires `mean_degree ~ ...` in place of `density ~ ...`. Each network gets
   $m = \mathrm{round}(kN/2)$ edges ($kN$ if directed, where $k$ is
-  the mean out-degree), so the expected number of ties per node is the same
-  whatever the network's size. A density prior meant very different things for
-  10- and 100-node networks in the same sample. Passing `density ~ ...` is an
+  the mean out-degree), subject to rounding and clipping to feasible edge
+  counts. The requested mean degree is comparable across sizes, but clipping
+  can make the realized distribution depend on size. A density prior meant
+  very different things for 10- and 100-node networks in the same sample.
+  Passing `density ~ ...` is an
   error that explains the conversion, $k = d(N - 1)$.
   `pow_sim_networks()` returns a `"mean_degree"` attribute alongside
   `"density"`, and a new `gamma(shape, rate)` distribution suits mean-degree
