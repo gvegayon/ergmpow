@@ -6,7 +6,9 @@
 \alias{ergmpow-package}
 \title{ergmpow: Power and Sample Size Calculation for Exponential-Family Random Graph Models}
 \description{
-Power and sample size calculation for multilevel Exponential-Family Random Graph Models (ERGMs). Given a prior distribution over network sizes, density and nodal attributes, together with a model specification and target effect sizes, 'ergmpow' estimates the number of networks required to achieve a desired level of statistical power. Power is computed in closed form from the Fisher information of the ERGM conditional on each network's edge count, estimated by simulation, so no model has to be fitted to simulated data.
+\if{html}{\figure{logo.png}{options: style='float: right' alt='logo' width='120'}}
+
+Power and sample size calculation for multilevel Exponential-Family Random Graph Models (ERGMs). Given a prior distribution over network sizes, mean degree and nodal attributes, together with a model specification and target effect sizes, 'ergmpow' estimates the number of networks required to achieve a desired level of statistical power. Power is computed in closed form from the Fisher information of the ERGM, estimated by simulation, so no model has to be fitted to simulated data. The ERGM is either conditional on each network's edge count or unconditional, with an edges coefficient calibrated to a target mean degree and a size adjustment.
 }
 \seealso{
 Useful links:

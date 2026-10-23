@@ -54,8 +54,10 @@ where \eqn{\bar I} is the information per network (\code{\link[=pow_information]
 The reported \code{n} is \eqn{n^*_k} rounded up to a whole number of networks. A
 term with \eqn{\theta_k = 0} cannot be detected, and gets \code{Inf}.
 
-\code{edges} is never reported: every network is conditioned on its own edge
-count, so there is no \code{edges} coefficient to test.
+\code{edges} is never reported. In the conditional mode every network is
+conditioned on its own edge count, so there is no \code{edges} coefficient; in the
+calibrated mode it is a nuisance parameter calibrated to the mean degree, and
+its estimation is accounted for in the other terms' standard errors.
 }
 
 \section{Monte Carlo error}{

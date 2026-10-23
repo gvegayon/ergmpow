@@ -31,6 +31,24 @@
 #' \deqn{I(\theta \mid N_i, m_i, x_i) =
 #'   \mathrm{Cov}_\theta\big[s(Y) \mid |Y| = m_i\big].}
 #'
+#' @section The calibrated mode:
+#'
+#' When the prior has `edges_logn` (see [pow_net_prior()]), networks are not
+#' conditioned on their edge count. The edges coefficient is first calibrated to
+#' the target mean degree with [pow_calibrate()], unless a `calibration` is
+#' given, and network \eqn{i} is then simulated from the unconditional ERGM with
+#' edges coefficient \eqn{\theta_e + \beta \log N_i}. The information is again
+#' the covariance of the statistics, now with `edges` among them:
+#'
+#' \deqn{I(\theta_e, \theta \mid N_i, x_i) =
+#'   \mathrm{Cov}\big[(\mathrm{edges}(Y), s(Y))\big].}
+#'
+#' \eqn{\theta_e} is a nuisance parameter. [pow_calc()] and [pow_curve()] take
+#' the full inverse of \eqn{\bar I}, which accounts for estimating it, and
+#' report only the terms of `spec`. The analysis this assumes is one pooled
+#' ERGM with a shared edges coefficient, the \eqn{\beta \log N_i} offset, and
+#' shared effects.
+#'
 #' @section Averaging over the prior:
 #'
 #' A study samples its networks independently from the prior, so on average each
@@ -75,6 +93,9 @@
 #' @param n_draws Networks simulated per setup to estimate its covariance.
 #' @param burnin MCMC steps before the first draw of each setup.
 #' @param interval MCMC steps between draws.
+#' @param calibration For a prior in the calibrated mode, the result of
+#'   [pow_calibrate()] for the same prior and `spec`. When `NULL`, the
+#'   calibration is run with its default settings.
 #'
 #' @return An object of class `pow_information`: a list with
 #'   * `info`: the \eqn{K \times K} matrix \eqn{\hat{\bar I}}, one row and
@@ -82,7 +103,11 @@
 #'   * `theta`: the effect sizes, one per statistic, with the same names;
 #'   * `setups`: the per-setup covariances \eqn{\hat I_j}, as a list;
 #'   * `prior`, `spec`: the inputs;
-#'   * `failed`: the number of setups whose simulation failed.
+#'   * `failed`: the number of setups whose simulation failed;
+#'   * `calibration`: the `pow_calibration` used, or `NULL` in the conditional
+#'     mode. Its statistics then include `edges`, first;
+#'   * `mean_degree`: in the calibrated mode, the average mean degree of the
+#'     simulated networks, a check on the calibration; otherwise `NULL`.
 #'
 #' @examples
 #' \donttest{
@@ -94,8 +119,15 @@
 #' pow_calc(info, pow = c(0.8, 0.9))
 #' }
 #' @export
-pow_information <- function(prior, spec, n_setups = 40L, n_draws = 25L,
-                            burnin = 20000L, interval = 1024L) {
+pow_information <- function(
+    prior,
+    spec,
+    n_setups    = 40L,
+    n_draws     = 25L,
+    burnin      = 20000L,
+    interval    = 1024L,
+    calibration = NULL
+) {
   stopifnot(inherits(prior, "pow_net_prior"), inherits(spec, "pow_spec"))
   stopifnot(n_setups >= 2L, n_draws >= 3L)
 
@@ -103,6 +135,24 @@ pow_information <- function(prior, spec, n_setups = 40L, n_draws = 25L,
   directed <- prior$directed
   ctl <- ergm::control.simulate.formula(MCMC.burnin = burnin,
                                         MCMC.interval = interval)
+
+  if (pow_is_calibrated(prior)) {
+    if (is.null(calibration)) {
+      calibration <- pow_calibrate(prior, spec, burnin = burnin,
+                                   interval = interval)
+    }
+    if (!inherits(calibration, "pow_calibration") ||
+        !identical(pow_sig(calibration$prior), pow_sig(prior)) ||
+        !identical(pow_sig(calibration$spec), pow_sig(spec))) {
+      stop("`calibration` must come from pow_calibrate() with the same prior ",
+           "and specification.", call. = FALSE)
+    }
+  } else if (!is.null(calibration)) {
+    stop("`calibration` applies only to a prior with `edges_logn`; this prior ",
+         "conditions on each network's edge count.", call. = FALSE)
+  }
+  c_deg <- if (directed) 1 else 2
+  mean_degree <- numeric(0)
 
   setups <- list()
   failed <- 0L
@@ -117,14 +167,19 @@ pow_information <- function(prior, spec, n_setups = 40L, n_draws = 25L,
     if (is.null(theta)) theta <- th
     if (!identical(names(th), names(theta))) pow_stop_levels(names(theta), names(th))
 
+    # In the calibrated mode the edge count is free, set by the calibrated
+    # edges coefficient adjusted for size, and edges becomes a statistic.
+    edges <- if (!is.null(calibration)) {
+      calibration$edges + calibration$edges_logn * log(size)
+    }
     st <- tryCatch(
-      suppressMessages(suppressWarnings(ergm::simulate_formula(
-        pow_net_formula(spec, base), coef = unname(theta), nsim = n_draws,
-        constraints = ~edges, control = ctl, output = "stats"))),
+      pow_sim_stats(spec, base, theta, n_draws, ctl, edges = edges),
       error = function(e) { last_error <<- conditionMessage(e); NULL })
     if (is.null(st)) { failed <- failed + 1L; next }
 
-    st <- as.matrix(st)[, names(theta), drop = FALSE]
+    if (!is.null(edges)) {
+      mean_degree <- c(mean_degree, mean(c_deg * st[, "edges"] / size))
+    }
     setups[[length(setups) + 1L]] <- stats::cov(st)
   }
 
@@ -135,8 +190,14 @@ pow_information <- function(prior, spec, n_setups = 40L, n_draws = 25L,
   }
 
   structure(list(
-    info = Reduce(`+`, setups) / length(setups),
-    setups = setups, theta = theta, prior = prior, spec = spec, failed = failed
+    info        = Reduce(`+`, setups) / length(setups),
+    setups      = setups,
+    theta       = theta,
+    prior       = prior,
+    spec        = spec,
+    failed      = failed,
+    calibration = calibration,
+    mean_degree = if (length(mean_degree)) mean(mean_degree)
   ), class = "pow_information")
 }
 
@@ -144,6 +205,12 @@ pow_information <- function(prior, spec, n_setups = 40L, n_draws = 25L,
 print.pow_information <- function(x, ...) {
   cat("ergmpow information per network: ", length(x$setups), " setups",
       if (x$failed) paste0(" (", x$failed, " failed)"), "\n", sep = "")
+  if (!is.null(x$calibration)) {
+    cat("  unconditional, edges = ", format(x$calibration$edges, digits = 4),
+        " + ", format(x$calibration$edges_logn), " * log(n); mean degree ",
+        format(x$mean_degree, digits = 4), " (target ",
+        format(x$calibration$target), ")\n", sep = "")
+  }
   print(x$info, digits = 4L)
   invisible(x)
 }
@@ -286,8 +353,10 @@ pow_curve <- function(x, n, alpha = 0.05, ...) {
 #' The reported `n` is \eqn{n^*_k} rounded up to a whole number of networks. A
 #' term with \eqn{\theta_k = 0} cannot be detected, and gets `Inf`.
 #'
-#' `edges` is never reported: every network is conditioned on its own edge
-#' count, so there is no `edges` coefficient to test.
+#' `edges` is never reported. In the conditional mode every network is
+#' conditioned on its own edge count, so there is no `edges` coefficient; in the
+#' calibrated mode it is a nuisance parameter calibrated to the mean degree, and
+#' its estimation is accounted for in the other terms' standard errors.
 #'
 #' @section Monte Carlo error:
 #'
@@ -341,14 +410,17 @@ pow_calc <- function(x, pow = 0.8, alpha = 0.05, ...) {
   z <- stats::qnorm(1 - alpha / 2)
 
   n_star <- function(v, p) (z + stats::qnorm(p))^2 * v / theta^2
-  v <- pow_unit_variance(info$info)
+  # In the calibrated mode the information also covers the edges coefficient, a
+  # nuisance: the full inverse accounts for it, and only the terms are kept.
+  v <- pow_unit_variance(info$info)[keys]
 
   # Jackknife over setups: the information without setup j is the average of
   # the others.
   J <- length(info$setups)
   total <- info$info * J
   v_jack <- t(vapply(info$setups, function(Ij) {
-    vj <- tryCatch(diag(solve((total - Ij) / (J - 1L))), error = function(e) NULL)
+    vj <- tryCatch(diag(solve((total - Ij) / (J - 1L)))[keys],
+                   error = function(e) NULL)
     if (is.null(vj)) rep(NA_real_, length(keys)) else vj
   }, numeric(length(keys))))
   if (length(keys) == 1L) v_jack <- t(v_jack)

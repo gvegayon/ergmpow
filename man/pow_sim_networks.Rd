@@ -89,6 +89,9 @@ nodes, that is, a dense core surrounded by isolates.
 
 Networks are independent of one another. The function uses R's random
 number generator throughout, so \code{set.seed()} makes a sample reproducible.
+
+Priors in the calibrated mode (with \code{edges_logn}, see \code{\link[=pow_net_prior]{pow_net_prior()}}) are
+not supported yet, and give an error.
 }
 
 \examples{

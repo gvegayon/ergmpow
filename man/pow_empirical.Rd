@@ -216,7 +216,8 @@ Each fit also runs under a time limit in its own R session (see
 All of it is used. The prior supplies the distribution of network sizes, of
 mean degrees and of nodal attributes. Mean degree enters by fixing each network's
 edge count, as described in step 1, so the specification contains no \code{edges}
-effect size and none can be given: see \link{pow_terms}.
+effect size and none can be given: see \link{pow_terms}. Priors in the
+calibrated mode (with \code{edges_logn}) are not supported yet.
 }
 
 \examples{

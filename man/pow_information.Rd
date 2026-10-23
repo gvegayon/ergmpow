@@ -10,7 +10,8 @@ pow_information(
   n_setups = 40L,
   n_draws = 25L,
   burnin = 20000L,
-  interval = 1024L
+  interval = 1024L,
+  calibration = NULL
 )
 }
 \arguments{
@@ -28,6 +29,10 @@ prior.}
 \item{burnin}{MCMC steps before the first draw of each setup.}
 
 \item{interval}{MCMC steps between draws.}
+
+\item{calibration}{For a prior in the calibrated mode, the result of
+\code{\link[=pow_calibrate]{pow_calibrate()}} for the same prior and \code{spec}. When \code{NULL}, the
+calibration is run with its default settings.}
 }
 \value{
 An object of class \code{pow_information}: a list with
@@ -37,7 +42,11 @@ column per statistic, named as \code{ergm} names it, in the order of \code{spec}
 \item \code{theta}: the effect sizes, one per statistic, with the same names;
 \item \code{setups}: the per-setup covariances \eqn{\hat I_j}, as a list;
 \item \code{prior}, \code{spec}: the inputs;
-\item \code{failed}: the number of setups whose simulation failed.
+\item \code{failed}: the number of setups whose simulation failed;
+\item \code{calibration}: the \code{pow_calibration} used, or \code{NULL} in the conditional
+mode. Its statistics then include \code{edges}, first;
+\item \code{mean_degree}: in the calibrated mode, the average mean degree of the
+simulated networks, a check on the calibration; otherwise \code{NULL}.
 }
 }
 \description{
@@ -60,6 +69,26 @@ therefore exactly the covariance of the statistics,
 
 \deqn{I(\theta \mid N_i, m_i, x_i) =
   \mathrm{Cov}_\theta\big[s(Y) \mid |Y| = m_i\big].}
+}
+
+\section{The calibrated mode}{
+
+
+When the prior has \code{edges_logn} (see \code{\link[=pow_net_prior]{pow_net_prior()}}), networks are not
+conditioned on their edge count. The edges coefficient is first calibrated to
+the target mean degree with \code{\link[=pow_calibrate]{pow_calibrate()}}, unless a \code{calibration} is
+given, and network \eqn{i} is then simulated from the unconditional ERGM with
+edges coefficient \eqn{\theta_e + \beta \log N_i}. The information is again
+the covariance of the statistics, now with \code{edges} among them:
+
+\deqn{I(\theta_e, \theta \mid N_i, x_i) =
+  \mathrm{Cov}\big[(\mathrm{edges}(Y), s(Y))\big].}
+
+\eqn{\theta_e} is a nuisance parameter. \code{\link[=pow_calc]{pow_calc()}} and \code{\link[=pow_curve]{pow_curve()}} take
+the full inverse of \eqn{\bar I}, which accounts for estimating it, and
+report only the terms of \code{spec}. The analysis this assumes is one pooled
+ERGM with a shared edges coefficient, the \eqn{\beta \log N_i} offset, and
+shared effects.
 }
 
 \section{Averaging over the prior}{

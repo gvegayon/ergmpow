@@ -8,15 +8,18 @@ pow_net_prior(..., directed = FALSE)
 }
 \arguments{
 \item{...}{Two-sided formulas. The left-hand side must be \code{size},
-\code{mean_degree}, or \code{node('name')}; the right-hand side a distribution from
-\link{pow_distributions}. \code{size} and \code{mean_degree} are required.}
+\code{mean_degree}, \code{edges_logn}, or \code{node('name')}; the right-hand side a
+distribution from \link{pow_distributions}, or a number for a fixed value.
+\code{size} and \code{mean_degree} are required. \code{edges_logn} takes a number and
+selects the calibrated mode (see "Two modes").}
 
 \item{directed}{Logical. Are the networks directed? Determines which model
 terms are valid (\code{mutual}, for instance, needs directed networks).}
 }
 \value{
 An object of class \code{pow_net_prior}, a list with elements \code{size},
-\code{mean_degree}, \code{nodes} (a named list, possibly empty) and \code{directed}.
+\code{mean_degree}, \code{nodes} (a named list, possibly empty), \code{directed} and
+\code{edges_logn} (\code{NULL} in the conditional mode).
 }
 \description{
 A power calculation for an ERGM needs prior information about the networks
@@ -27,6 +30,33 @@ probability distribution from \link{pow_distributions}, so the prior states not 
 single guess but a range the researcher considers plausible, and the power
 that comes out is averaged over it.
 }
+\section{Two modes}{
+
+
+The prior also decides how the number of edges is handled.
+\itemize{
+\item \strong{Conditional} (the default). \verb{mean_degree ~ <distribution>} gives each
+network a mean degree drawn from the distribution, and so an exact number
+of edges, and every network is simulated conditional on that edge count.
+This is described in the next section.
+\item \strong{Calibrated.} Adding a fixed \code{edges_logn ~ -1} switches to an
+unconditional ERGM. \code{mean_degree} must then be a single number, \code{~ 3},
+the \emph{target} mean degree. Network \eqn{i} is drawn from
+\deqn{P(Y_i = y) \propto \exp\{(\theta_e + \beta \log N_i)\,
+    \mathrm{edges}(y) + \theta^\top s(y)\},}
+where \eqn{\beta} is \code{edges_logn} and \eqn{\theta_e} the edges coefficient,
+which \code{\link[=pow_calibrate]{pow_calibrate()}} chooses so that the mean degree, averaged over the
+prior, equals the target. The edge count of each network is then random.
+\eqn{\beta = -1} (Krivitsky, Handcock and Morris, 2011) keeps the expected
+mean degree roughly constant across network sizes, and is the usual choice;
+any other number can be given. \code{\link[=pow_sim_networks]{pow_sim_networks()}} and \code{\link[=pow_empirical]{pow_empirical()}}
+do not support this mode yet.
+}
+
+A bare number on the right-hand side is a fixed value: \code{mean_degree ~ 3} is
+\code{mean_degree ~ constant(3)}.
+}
+
 \section{What is drawn, and how it is used}{
 
 
@@ -51,7 +81,8 @@ and networks. Nothing correlates attributes with ties except the model
 terms in the specification (for example \code{nodematch}).
 }
 
-The mean-degree prior is not a nuisance. Each network gets a mean degree
+In the conditional mode, the mean-degree prior is not a nuisance. Each
+network gets a mean degree
 drawn from it, which fixes the network's number of edges, and networks are
 simulated and fitted \emph{conditional} on that edge count. This respects the
 prior subject to rounding and clipping to feasible edge counts, avoids the
@@ -89,6 +120,14 @@ terms whose levels come from such an attribute should name the levels (see
 pow_net_prior(
   size           ~ uniform(20, 100),
   mean_degree    ~ uniform(3, 6),
+  node('gender') ~ bernoulli(p = 0.5)
+)
+
+# Calibrated mode: no fixed edge count, a target mean degree of 3.
+pow_net_prior(
+  size           ~ uniform(20, 100),
+  mean_degree    ~ 3,
+  edges_logn     ~ -1,
   node('gender') ~ bernoulli(p = 0.5)
 )
 }

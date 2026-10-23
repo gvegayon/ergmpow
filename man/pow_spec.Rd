@@ -49,8 +49,9 @@ ambiguous next to negative coefficients; write \code{+ -1 * term}.
 \item Any \code{ergm} term with fixed coefficients can be used; the term is checked by
 \code{ergm} when it meets a network drawn from the prior. See \link{pow_terms} for
 the rules, in particular for curved terms and attribute levels.
-\item \code{edges} is rejected with an explanation: the number of edges is set by the
-mean-degree prior, not by the specification.
+\item \code{edges} and \code{edges_logn} are rejected with an explanation: the number of
+edges is set by the mean-degree prior, and \code{edges_logn} belongs in the
+prior, not in the specification.
 }
 
 Coefficients are evaluated in the formula's environment, so they can be
