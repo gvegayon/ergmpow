@@ -115,21 +115,6 @@
 
 ## New features
 
-* **A calibrated, unconditional mode.** Giving the prior a fixed
-  `edges_logn ~ -1` and a scalar target `mean_degree ~ 3` drops the edge-count
-  constraint. Network $i$ is simulated from an unconditional ERGM whose edges
-  coefficient is $\theta_e + \beta \log N_i$, with $\beta$ the `edges_logn`
-  coefficient (Krivitsky, Handcock and Morris, 2011) and $\theta_e$ calibrated
-  so that the mean degree, averaged over the prior, hits the target. The new
-  `pow_calibrate()` does the calibration by the method of moments (Newton steps
-  with common random numbers). `pow_information()` calls it, or takes its
-  result through `calibration`, and `pow_calc()` and `pow_curve()` treat
-  $\theta_e$ as a nuisance parameter. Priors without `edges_logn` behave as
-  before. `pow_sim_networks()` and `pow_empirical()` do not support the new
-  mode yet. The design is in `design/calibrated-mean-degree.md`.
-* A bare number in a prior formula is a fixed value: `mean_degree ~ 3` means
-  `mean_degree ~ constant(3)`.
-
 * **A power model.** `pow_training_data()` runs the simulations of a training
   design, `pow_train()` fits a small network (libtorch) to the resulting power
   curves, `pow_predict()` gives the predicted power of each term at any number
