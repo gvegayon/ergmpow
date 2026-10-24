@@ -36,6 +36,12 @@ reference:
       - pow_fit
       - pow_control
       - pow_empirical
+  - title: Published studies
+    desc: >
+      Inputs for computing the power of published ERGM studies, used in
+      `vignette("published-studies")`.
+    contents:
+      - pow_studies
 
 # pkgdown fails the build if `contents` names an unexported or not-yet-existing
 # topic, or if an exported topic is missing here, so keep this list in sync

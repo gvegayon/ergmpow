@@ -57,6 +57,10 @@
 
 ## New features
 
+* New dataset `pow_studies`: published ERGM studies with null and significant
+  results, with the priors, specifications and published estimates needed to
+  compute the power of their designs. Built by `data-raw/pow_studies.R`.
+
 * **A calibrated, unconditional mode.** Giving the prior a fixed
   `edges_logn ~ -1` and a scalar target `mean_degree ~ 3` drops the edge-count
   constraint. Network $i$ is simulated from an unconditional ERGM whose edges
@@ -80,10 +84,11 @@
 
 ## Documentation
 
-* New vignette, "Were they underpowered? Null results in published ERGM
-  studies" (`vignette("underpowered-nulls")`). It computes the power of the
-  designs behind null results in highly cited ERGM papers, from their
-  published descriptives, and tracks the cases in issue #28.
+* New vignette, "Power behind published ERGM results"
+  (`vignette("published-studies")`). From `pow_studies`, the published
+  descriptives of highly cited ERGM papers, it computes the power their designs had, for the effects
+  that came out null and, as a contrast, for those that came out significant.
+  The cases are tracked in issue #28.
 * Equations render on the pkgdown site, in both the README and the reference
   pages (KaTeX), and so does the README's flowchart.
 * Scott Duxbury is added as an author.
