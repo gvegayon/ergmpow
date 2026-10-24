@@ -80,6 +80,10 @@
 
 ## Documentation
 
+* New vignette, "Were they underpowered? Null results in published ERGM
+  studies" (`vignette("underpowered-nulls")`). It computes the power of the
+  designs behind null results in highly cited ERGM papers, from their
+  published descriptives, and tracks the cases in issue #28.
 * Equations render on the pkgdown site, in both the README and the reference
   pages (KaTeX), and so does the README's flowchart.
 * Scott Duxbury is added as an author.

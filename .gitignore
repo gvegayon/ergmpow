@@ -15,3 +15,8 @@ README_files/
 
 # Simulation cache of pow_empirical(): large, and reproducible from its inputs.
 cache/
+
+# Rendered vignettes.
+vignettes/*.html
+vignettes/*_files/
+vignettes/.quarto/
