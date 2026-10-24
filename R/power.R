@@ -26,9 +26,14 @@ pow_sig <- function(x) {
   if (is.function(x) || is.environment(x)) return(NULL)
   if (inherits(x, "pow_dist")) return(list(name = x$name, args = x$args))
   if (inherits(x, "pow_net_prior")) {
-    return(list(
-      size = pow_sig(x$size), mean_degree = pow_sig(x$mean_degree),
-      nodes = lapply(x$nodes, pow_sig), directed = x$directed
+    # edges_logn is added only when set, so that conditional-mode priors keep
+    # the signature, and the cached fits, they had before it existed.
+    return(c(
+      list(
+        size = pow_sig(x$size), mean_degree = pow_sig(x$mean_degree),
+        nodes = lapply(x$nodes, pow_sig), directed = x$directed
+      ),
+      if (!is.null(x$edges_logn)) list(edges_logn = x$edges_logn)
     ))
   }
   if (inherits(x, "pow_spec")) {
@@ -217,7 +222,8 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' All of it is used. The prior supplies the distribution of network sizes, of
 #' mean degrees and of nodal attributes. Mean degree enters by fixing each network's
 #' edge count, as described in step 1, so the specification contains no `edges`
-#' effect size and none can be given: see [pow_terms].
+#' effect size and none can be given: see [pow_terms]. Priors in the
+#' calibrated mode (with `edges_logn`) are not supported yet.
 #'
 #' @param prior A `pow_net_prior` object. Its size, mean-degree and node-attribute
 #'   distributions are all used; see "What the prior controls". Its directedness
@@ -277,6 +283,7 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
                           cl = NULL, seed = 1L, verbose = FALSE) {
 
   stopifnot(inherits(prior, "pow_net_prior"), inherits(spec, "pow_spec"))
+  pow_stop_calibrated(prior, "pow_empirical()")
   # Check the terms against the prior once, up front: inside the tasks every
   # error is caught and recorded as a failed fit, which would hide a term the
   # user has to fix behind "Every fit failed".

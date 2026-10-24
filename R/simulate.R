@@ -61,6 +61,17 @@ pow_is_degenerate <- function(net) {
   length(unique(as.vector(el))) / n < 0.1
 }
 
+#' Refuse a calibrated-mode prior where only the conditional mode exists yet
+#' @noRd
+pow_stop_calibrated <- function(prior, fun) {
+  if (pow_is_calibrated(prior)) {
+    stop(fun, " does not support priors with `edges_logn` yet: it simulates ",
+         "networks conditional on their edge count. Use pow_calc() or ",
+         "pow_curve() for the calibrated mode, or drop `edges_logn`.",
+         call. = FALSE)
+  }
+}
+
 #' Simulate a sample of networks from a prior and a specification
 #'
 #' Draws, for each network, a size, a mean degree and nodal attributes from
@@ -110,6 +121,9 @@ pow_is_degenerate <- function(net) {
 #' Networks are independent of one another. The function uses R's random
 #' number generator throughout, so `set.seed()` makes a sample reproducible.
 #'
+#' Priors in the calibrated mode (with `edges_logn`, see [pow_net_prior()]) are
+#' not supported yet, and give an error.
+#'
 #' @param prior A `pow_net_prior` object, from [pow_net_prior()]. Its size,
 #'   mean-degree and nodal-attribute distributions are all used, and its
 #'   directedness decides which terms of `spec` are valid.
@@ -143,6 +157,7 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
                              burnin = 20000, max_tries = 5L) {
 
   stopifnot(inherits(prior, "pow_net_prior"), inherits(spec, "pow_spec"))
+  pow_stop_calibrated(prior, "pow_sim_networks()")
 
   if (is.null(sizes)) sizes <- pow_draw_sizes(prior, n_networks)
   sizes <- as.integer(sizes)

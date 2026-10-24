@@ -29,13 +29,16 @@
 #'
 #' The constraints come from the model, not from a list of terms.
 #'
-#' * **No `edges`.** Every network is conditioned on its own edge count, drawn
-#'   from the mean-degree prior in [pow_net_prior()]. The edges statistic is then
-#'   constant, so an `edges` coefficient (or the size-adjusted `edges_logn` of
-#'   Krivitsky, Handcock and Morris, 2011) cannot be estimated and cannot be
-#'   given an effect size. The same holds for any statistic that is a fixed
-#'   multiple of the edge count, such as `kstar(1)`. Those are caught when the
-#'   information matrix turns out singular.
+#' * **No `edges`.** By default every network is conditioned on its own edge
+#'   count, drawn from the mean-degree prior in [pow_net_prior()]. The edges
+#'   statistic is then constant, so an `edges` coefficient cannot be estimated
+#'   and cannot be given an effect size. The same holds for any statistic that
+#'   is a fixed multiple of the edge count, such as `kstar(1)`. Those are caught
+#'   when the information matrix turns out singular. In the calibrated mode
+#'   (a prior with `edges_logn`), the edges coefficient is calibrated to the
+#'   target mean degree by [pow_calibrate()], so it is not given here either,
+#'   and the size adjustment `edges_logn` of Krivitsky, Handcock and Morris
+#'   (2011) goes in the prior.
 #' * **Fixed decay.** A curved term, whose decay `ergm` would estimate, has more
 #'   statistics than coefficients and cannot be simulated at a fixed effect
 #'   size. Fix the decay: write `gwesp(0.5, fixed = TRUE)`, not `gwesp`.
@@ -118,8 +121,9 @@ print.pow_spec <- function(x, ...) {
 #' * Any `ergm` term with fixed coefficients can be used; the term is checked by
 #'   `ergm` when it meets a network drawn from the prior. See [pow_terms] for
 #'   the rules, in particular for curved terms and attribute levels.
-#' * `edges` is rejected with an explanation: the number of edges is set by the
-#'   mean-degree prior, not by the specification.
+#' * `edges` and `edges_logn` are rejected with an explanation: the number of
+#'   edges is set by the mean-degree prior, and `edges_logn` belongs in the
+#'   prior, not in the specification.
 #'
 #' Coefficients are evaluated in the formula's environment, so they can be
 #' variables.
@@ -200,12 +204,18 @@ pow_parse_spec <- function(e, env = baseenv()) {
       stop("Cannot interpret `", deparse(term), "` as a model term.", call. = FALSE)
     }
     nm <- as.character(if (is.call(term)) term[[1L]] else term)
-    if (nm %in% c("edges", "edges_logn")) {
-      stop("`", nm, "` cannot be given an effect size: ergmpow conditions on ",
-           "the edge count, so each network's number of edges is fixed by the ",
-           "mean-degree prior (`mean_degree ~ ...` in pow_net_prior()) and is ",
-           "not a model parameter. Remove it from the specification.",
-           call. = FALSE)
+    if (identical(nm, "edges")) {
+      stop("`edges` cannot be given an effect size: the number of edges is set ",
+           "by the mean-degree prior (`mean_degree ~ ...` in pow_net_prior()), ",
+           "either by fixing each network's edge count or, when the prior has ",
+           "`edges_logn`, by an edges coefficient calibrated to the mean ",
+           "degree. Remove it from the specification.", call. = FALSE)
+    }
+    if (identical(nm, "edges_logn")) {
+      stop("`edges_logn` is not an effect to test: it is a fixed coefficient ",
+           "that belongs in the prior, as `edges_logn ~ -1` in ",
+           "pow_net_prior(), together with a scalar `mean_degree ~ ...` ",
+           "target. Remove it from the specification.", call. = FALSE)
     }
 
     txt <- paste(deparse(term, width.cutoff = 500L), collapse = "")
@@ -329,10 +339,13 @@ pow_resolve_prior <- function(prior, spec) {
 #'
 #' @param spec A `pow_spec`.
 #' @param net A `network` object. The formula's left-hand side refers to it.
+#' @param edges Logical. Put `edges` first, for the unconditional model of the
+#'   calibrated mode.
 #' @return A two-sided formula.
 #' @noRd
-pow_net_formula <- function(spec, net) {
+pow_net_formula <- function(spec, net, edges = FALSE) {
   env <- new.env(parent = baseenv())
   env$net <- net
-  as.formula(paste("net ~", paste(spec$terms, collapse = " + ")), env = env)
+  terms <- c(if (edges) "edges", spec$terms)
+  as.formula(paste("net ~", paste(terms, collapse = " + ")), env = env)
 }

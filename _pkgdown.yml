@@ -19,11 +19,14 @@ reference:
   - title: Power calculation
     desc: >
       How many networks a study needs, and the power at a given sample size,
-      computed from the information matrix of the conditional ERGM.
+      computed from the information matrix of the ERGM, conditional on each
+      network's edge count or with the edges coefficient calibrated to a
+      target mean degree.
     contents:
       - pow_calc
       - pow_curve
       - pow_information
+      - pow_calibrate
   - title: Simulation and fitting
     desc: >
       Simulating networks and fitting the model to them: the brute-force

@@ -34,13 +34,16 @@ information.
 
 The constraints come from the model, not from a list of terms.
 \itemize{
-\item \strong{No \code{edges}.} Every network is conditioned on its own edge count, drawn
-from the mean-degree prior in \code{\link[=pow_net_prior]{pow_net_prior()}}. The edges statistic is then
-constant, so an \code{edges} coefficient (or the size-adjusted \code{edges_logn} of
-Krivitsky, Handcock and Morris, 2011) cannot be estimated and cannot be
-given an effect size. The same holds for any statistic that is a fixed
-multiple of the edge count, such as \code{kstar(1)}. Those are caught when the
-information matrix turns out singular.
+\item \strong{No \code{edges}.} By default every network is conditioned on its own edge
+count, drawn from the mean-degree prior in \code{\link[=pow_net_prior]{pow_net_prior()}}. The edges
+statistic is then constant, so an \code{edges} coefficient cannot be estimated
+and cannot be given an effect size. The same holds for any statistic that
+is a fixed multiple of the edge count, such as \code{kstar(1)}. Those are caught
+when the information matrix turns out singular. In the calibrated mode
+(a prior with \code{edges_logn}), the edges coefficient is calibrated to the
+target mean degree by \code{\link[=pow_calibrate]{pow_calibrate()}}, so it is not given here either,
+and the size adjustment \code{edges_logn} of Krivitsky, Handcock and Morris
+(2011) goes in the prior.
 \item \strong{Fixed decay.} A curved term, whose decay \code{ergm} would estimate, has more
 statistics than coefficients and cannot be simulated at a fixed effect
 size. Fix the decay: write \code{gwesp(0.5, fixed = TRUE)}, not \code{gwesp}.
