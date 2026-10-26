@@ -101,6 +101,19 @@ expect_equal(pow_net_prior(size ~ uniform(min = 10, max = 20),
                            mean_degree ~ 3)$size$args$min, 10)
 rm(min)
 
+# A variable holding NULL is passed as NULL, not dropped from the call:
+# `weights[idx]` is empty and must fail, and `c(optional, 20)` is just 20.
+idx <- NULL
+weights <- c(0.25, 0.75)
+expect_error(
+  pow_net_prior(size ~ 20, mean_degree ~ 3,
+                node('group') ~ categorical(weights[idx])),
+  "Could not evaluate"
+)
+optional <- NULL
+expect_equal(pow_net_prior(size ~ uniform(c(optional, 20), 30),
+                           mean_degree ~ 3)$size$args$min, 20)
+
 # Undefined variables say so.
 expect_error(
   pow_net_prior(size ~ uniform(10, no_such_var), mean_degree ~ 3),

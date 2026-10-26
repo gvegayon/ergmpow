@@ -110,8 +110,10 @@ pow_inline_vars <- function(x, env) {
   # In `pars$n`, `n` is a name, not a variable.
   idx <- seq_along(x)[-1L]
   if (identical(x[[1L]], as.name("$"))) idx <- 2L
+  # `x[i] <- list(v)` rather than `x[[i]] <- v`: assigning a NULL value with
+  # `[[<-` would drop the argument from the call instead of passing NULL.
   for (i in idx) {
-    if (!is.null(x[[i]])) x[[i]] <- pow_inline_vars(x[[i]], env)
+    if (!is.null(x[[i]])) x[i] <- list(pow_inline_vars(x[[i]], env))
   }
   x
 }
