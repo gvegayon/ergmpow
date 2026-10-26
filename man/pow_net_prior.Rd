@@ -55,6 +55,12 @@ do not support this mode yet.
 
 A bare number on the right-hand side is a fixed value: \code{mean_degree ~ 3} is
 \code{mean_degree ~ constant(3)}.
+
+Variables are looked up where the formula is written, so a prior can be
+built inside a loop or a function: with \code{n <- 50}, \code{size ~ uniform(n, 2 * n)}
+and \code{node(attr) ~ bernoulli(p)} work as expected. Only the distributions of
+\link{pow_distributions}, arithmetic, \code{c()} and indexing (\code{x[i]}, \code{x[[i]]},
+\code{x$name}) can be called; any other function is an error.
 }
 
 \section{What is drawn, and how it is used}{
