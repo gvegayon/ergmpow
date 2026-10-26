@@ -2,6 +2,15 @@
 
 # ergmpow 0.1.0
 
+## Bug fixes
+
+* `pow_net_prior()` now finds variables where the formula is written, so
+  `size ~ uniform(n_min, n_max)` or `node(attr) ~ bernoulli(p)` work in a
+  simulation loop or inside a function. Before, every name was looked up only
+  among the distributions, and any variable was "not found". Calling functions
+  other than the distributions, arithmetic, `c()` and indexing is still an
+  error.
+
 ## Testing
 
 * Long-running null-calibration and power-growth checks are opt-in via
