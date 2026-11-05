@@ -18,3 +18,5 @@
 ^pkgdown$
 ^man/figures/logo-svg\.svg$
 ^design$
+^vignettes/\.quarto$
+^vignettes/.*_files$
