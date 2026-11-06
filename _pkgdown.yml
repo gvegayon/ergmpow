@@ -8,6 +8,11 @@ template:
   # both (the MathML default leaves Rd math as raw TeX).
   math-rendering: katex
 
+articles:
+  - title: Understanding a power calculation
+    contents:
+      - how-power-is-calculated
+
 reference:
   - title: Describing the study
     desc: The population of networks being sampled from, and the effects to detect.

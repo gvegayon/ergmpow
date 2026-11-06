@@ -19,3 +19,6 @@
 ^man/figures/logo-svg\.svg$
 ^design$
 ^paper$
+^vignettes/\.quarto$
+^vignettes/.*_files$
+
