@@ -233,12 +233,25 @@ pow_calibrate <- function(
   }
 
   if (!converged) {
+    # The mean degrees on either side of the target, nearest first: a gap
+    # between them that no edges coefficient fills is the mark of a
+    # near-degenerate model.
+    below <- trace[trace$mean_degree < target, ]
+    above <- trace[trace$mean_degree > target, ]
+    side <- function(d) {
+      if (!nrow(d)) return("none")
+      i <- which.min(abs(d$mean_degree - target))
+      paste0(format(d$mean_degree[i], digits = 3), " at edges = ",
+             format(d$edges[i], digits = 3))
+    }
     stop("The edges coefficient did not reach a mean degree of ", target,
          " within ", max_iter, " iterations (last: ",
-         format(kbar, digits = 4), " at edges = ", format(te, digits = 4),
-         "). The specification may be near-degenerate without the edge ",
-         "constraint; raise `max_iter` or `n_draws`, weaken the effects, or use ",
-         "`conditional = TRUE` in the prior.",
+         format(kbar, digits = 4), " at edges = ",
+         format(trace$edges[nrow(trace)], digits = 4), "; closest below: ",
+         side(below), ", above: ", side(above), "). The specification may be ",
+         "near-degenerate without the edge constraint, so that no edges ",
+         "coefficient gives this mean degree; raise `max_iter` or `n_draws`, ",
+         "weaken the effects, or use `conditional = TRUE` in the prior.",
          call. = FALSE)
   }
 
