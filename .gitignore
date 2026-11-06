@@ -15,3 +15,7 @@ README_files/
 
 # Simulation cache of pow_empirical(): large, and reproducible from its inputs.
 cache/
+
+pkgdown/
+.quarto
+
