@@ -1,0 +1,193 @@
+---
+title: "How ergmpow calculates power"
+vignette: >
+  %\VignetteIndexEntry{How ergmpow calculates power}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+---
+
+<!-- Generated using AI (Claude). Not yet reviewed by a human. -->
+
+`ergmpow` estimates the number of independent networks needed to detect
+specified ERGM effects. This vignette explains the calculation from the
+description of the networks that may be observed through the reported sample
+size and its Monte Carlo standard error.
+
+The calculation uses simulation to estimate Fisher information. It does not
+fit an ERGM to every simulated network. Once information has been estimated,
+power at different numbers of networks is calculated in closed form.
+
+## Describe the networks and the effects
+
+Start by describing the networks expected in the study with
+`pow_net_prior()`. The prior gives a distribution for network size and mean
+degree, and it can also give distributions for nodal attributes. The model
+specification gives the ERGM terms and the effect sizes to be detected.
+
+```{r}
+#| eval: false
+library(ergmpow)
+
+prior <- pow_net_prior(
+  size           ~ uniform(20, 40),
+  mean_degree    ~ uniform(3, 5),
+  node("gender") ~ bernoulli(p = 0.5)
+)
+
+spec <- pow_spec(~ 0.5 * nodematch("gender") +
+                   0.1 * gwesp(0.5, fixed = TRUE))
+```
+
+The prior is not a single network. It represents the range of network sizes,
+mean degrees, and attributes that may occur in the study. The calculation
+averages information over that range.
+
+### Two ways to handle the number of edges
+
+The conditional mode is the default. For each network, the package draws a
+mean degree from the prior and converts it to an edge count. Simulation is
+then conditional on that edge count. This means there is no `edges`
+coefficient to estimate.
+
+The calibrated mode is selected by including `edges_logn` in the prior. In
+that mode, `mean_degree` is a single target, edge count is allowed to vary,
+and `pow_calibrate()` finds the `edges` coefficient that reaches the target
+mean degree on average over the prior. The `edges` coefficient is a nuisance
+parameter: it is included when information is calculated, but it is not a
+term for which `pow_calc()` reports power.
+
+```{r}
+#| eval: false
+calibrated_prior <- pow_net_prior(
+  size        ~ uniform(20, 40),
+  mean_degree ~ 4,
+  edges_logn  ~ -1,
+  node("gender") ~ bernoulli(p = 0.5)
+)
+```
+
+Calibration is part of the calibrated mode only. It repeatedly simulates the
+model at the requested effects and adjusts the `edges` coefficient until the
+simulated mean degree, averaged over prior-drawn setups, reaches the target.
+The default calibration uses 20 setups and 10 draws per setup in each
+iteration. `pow_information()` runs this calibration automatically when it is
+needed, or a result from `pow_calibrate()` can be supplied and reused.
+
+## Estimate information for one network
+
+`pow_information()` estimates how much information one network contributes on
+average. Its simulation has two levels.
+
+First, it draws `n_setups` network setups from the prior. A setup contains a
+network size, the nodal attributes, and, in conditional mode, a mean degree
+and its resulting edge count. The default is 40 setups.
+
+Second, for each setup, it simulates `n_draws` networks from the ERGM at the
+specified effect sizes. The default is 25 draws per setup. The package takes
+the covariance of the simulated sufficient statistics within each setup. That
+covariance is the estimated Fisher information for that setup.
+
+For a conditional ERGM with sufficient statistics \(s(Y)\), the information
+for setup \(j\), with size \(N_j\), edge count \(m_j\), and attributes \(x_j\),
+is
+
+\[
+I_j(\theta) =
+\mathrm{Cov}_{\mathcal{Y}_{N_j,m_j,x_j}}\left[s(Y);
+\theta\right].
+\]
+
+Here \(\theta\) is the vector of effect sizes from the specification. In calibrated
+mode the covariance also includes the `edges` statistic, because edge count is
+not fixed.
+
+The package averages the setup-specific matrices:
+
+\[
+\widehat{\bar I} = \frac{1}{J}\sum_{j=1}^{J}\widehat I_j,
+\]
+
+where \(J\) is `n_setups`. This is a Monte Carlo estimate of the information
+averaged over the prior. With the defaults, the calculation simulates
+approximately \(40 \times 25 = 1{,}000\) networks to produce 40
+setup-specific information matrices; it averages the 40 matrices, not 1,000
+separate matrices.
+
+```{r}
+#| eval: false
+info <- pow_information(
+  prior, spec,
+  n_setups = 40,
+  n_draws = 25
+)
+```
+
+## Turn information into power and sample size
+
+If a study has \(n\) independent networks, its information is
+\(n\widehat{\bar I}\). Let \(v_k\) be element \(k\) of the diagonal of
+\(\widehat{\bar I}^{-1}\). The standard error for coefficient \(k\) is
+
+\[
+\mathrm{SE}_k(n) = \sqrt{v_k / n}.
+\]
+
+For a two-sided Wald test at level \(\alpha\), the package calculates
+
+\[
+\mathrm{power}_k(n) =
+\Phi\left(\frac{|\theta_k|}{\mathrm{SE}_k(n)} -
+z_{1-\alpha/2}\right).
+\]
+
+Solving this expression for a desired power \(p\) gives the unrounded required
+number of networks:
+
+\[
+n_k^* = \frac{(z_{1-\alpha/2} + z_p)^2 v_k}{\theta_k^2}.
+\]
+
+`pow_calc()` rounds each \(n_k^*\) up to a whole number of networks and marks
+the term requiring the most networks as `binding`. It uses the full inverse of
+the information matrix, so correlation among ERGM terms is included in the
+standard errors. `pow_curve()` uses the same information estimate to calculate
+power at selected sample sizes.
+
+```{r}
+#| eval: false
+required <- pow_calc(info, pow = c(0.8, 0.9))
+pow_curve(info, n = c(10, 20, 40))
+```
+
+## Check Monte Carlo precision
+
+The reported `n` is based on a finite number of simulations, so it has Monte
+Carlo error. `pow_calc()` reports this as `n_mcse`, the jackknife Monte Carlo
+standard error of the *unrounded* required sample size.
+
+The jackknife does not simulate additional networks. It reuses the
+setup-specific information matrices. For each setup \(j\), it leaves out
+\(\widehat I_j\), averages the remaining \(J - 1\) matrices, and recomputes
+the required sample size. This produces \(J\) leave-one-out estimates,
+\(n^*_{(-1)}, \ldots, n^*_{(-J)}\). Their variation gives
+
+\[
+\mathrm{n\_mcse} =
+\sqrt{\frac{J-1}{J}\sum_{j=1}^{J}
+  \left(n^*_{(-j)} - \overline{n^*_{(-\cdot)}}\right)^2}.
+\]
+
+`n_mcse` describes uncertainty from approximating the prior-averaged
+information with a finite simulation run. It is not a confidence interval for
+the number of networks a future study will need. A small `n_mcse` relative to
+`n` indicates that the simulation-based recommendation is stable. If it is
+large relative to `n`, increase `n_setups`, `n_draws`, or both and compare the
+result.
+
+More setups represent the prior more completely. More draws per setup improve
+the covariance estimate for each individual setup. The appropriate balance is
+design-specific, so the defaults are a starting point rather than a guarantee.
+
+For required sample sizes below about 15 networks, the normal approximation
+used by the Wald calculation is weakest. Treat such a result as a lower bound
+and check it with `pow_empirical()`.
