@@ -77,13 +77,18 @@ pow_sim_stats <- function(spec, base, theta, n_draws, control, edges = NULL) {
 #'    \deqn{\theta_e \leftarrow \theta_e + \frac{k^* - \bar k}
 #'      {\frac1J \sum_j c\,\widehat{\mathrm{Var}}_j(\mathrm{edges}) / N_j},}
 #'    whose denominator, the derivative of \eqn{\bar k}, comes from the same
-#'    draws. Steps are capped at 1 in absolute value.
+#'    draws. Steps are capped at 1 in absolute value. The values tried so far
+#'    bracket \eqn{\theta_e} (the mean degree rises with it): a step that
+#'    would leave the bracket goes to its midpoint instead, and a value whose
+#'    draws collapse (below) counts as too dense, so the next step goes back
+#'    down rather than stopping.
 #'
 #' The function stops with an error if `max_iter` iterations do not reach the
-#' target, or if more than a tenth of the draws collapse to half-complete
-#' graphs or denser. Both are signs that the specification is degenerate
-#' without the edge constraint: weaken the clustering or star effects, or use
-#' the conditional mode (`conditional = TRUE` in [pow_net_prior()]).
+#' target; the message says so when the last values tried still had more than
+#' a tenth of their draws collapse to half-complete graphs or denser. Either
+#' way it is a sign that the specification is near-degenerate without the edge
+#' constraint: weaken the clustering or star effects, or use the conditional
+#' mode (`conditional = TRUE` in [pow_net_prior()]).
 #'
 #' @param prior A `pow_net_prior` for the regular ERGM (not
 #'   `conditional = TRUE`), with its scalar `mean_degree` target and
@@ -187,6 +192,14 @@ pow_calibrate <- function(
   trace <- data.frame(iter = integer(0), edges = numeric(0),
                       mean_degree = numeric(0))
   converged <- FALSE
+  # The mean degree rises with the edges coefficient, so the iterates bracket
+  # the answer: below `hi` every value tried was too dense (or collapsed), above
+  # `lo` too sparse. A Newton step that leaves the bracket is replaced by its
+  # midpoint, so an overshoot into a degenerate region is walked back rather
+  # than ending the calibration.
+  lo <- -Inf
+  hi <- Inf
+  collapsed_last <- 0
   for (it in seq_len(max_iter)) {
     assign(".Random.seed", rng, envir = globalenv())
     e <- lapply(seq_along(bases), function(j) {
@@ -205,31 +218,42 @@ pow_calibrate <- function(
     trace[it, ] <- list(it, te, kbar)
 
     dyads <- sizes * (sizes - 1) / c_deg
-    collapsed <- mean(unlist(lapply(seq_along(e), function(j) {
+    collapsed_last <- mean(unlist(lapply(seq_along(e), function(j) {
       e[[j]] / dyads[j] >= dense[j]
     })))
-    if (collapsed > 0.1) {
-      stop("The simulated networks collapse to nearly complete graphs at ",
-           "edges = ", format(te, digits = 4), " (", round(100 * collapsed),
-           "% of draws). The specification is degenerate without the edge ",
-           "constraint: weaken the clustering or star effects, or use ",
-           "`conditional = TRUE` in the prior to condition on the edge count.",
-           call. = FALSE)
-    }
+    collapsed <- collapsed_last > 0.1
 
-    if (abs(kbar - target) / target < tol) {
+    if (!collapsed && abs(kbar - target) / target < tol) {
       converged <- TRUE
       break
     }
+    if (collapsed || kbar > target) hi <- min(hi, te) else lo <- max(lo, te)
+
     deriv <- mean(vapply(seq_along(e), function(j) {
       c_deg * stats::var(e[[j]]) / sizes[j]
     }, numeric(1)))
-    step <- if (is.finite(deriv) && deriv > 0) {
+    step <- if (!collapsed && is.finite(deriv) && deriv > 0) {
       (target - kbar) / deriv
     } else {
       sign(target - kbar)
     }
-    te <- te + max(-1, min(1, step))
+    if (collapsed) step <- -1
+    nxt <- te + max(-1, min(1, step))
+    if (nxt <= lo || nxt >= hi) {
+      nxt <- if (is.finite(lo) && is.finite(hi)) (lo + hi) / 2 else
+        if (is.finite(hi)) hi - 1 else lo + 1
+    }
+    te <- nxt
+  }
+
+  if (!converged && collapsed_last > 0.1) {
+    stop("The simulated networks collapse to nearly complete graphs at ",
+         "edges = ", format(trace$edges[nrow(trace)], digits = 4), " (",
+         round(100 * collapsed_last), "% of draws), and no smaller edges ",
+         "coefficient tried reached the target. The specification is ",
+         "degenerate without the edge constraint: weaken the clustering or ",
+         "star effects, or use `conditional = TRUE` in the prior to condition ",
+         "on the edge count.", call. = FALSE)
   }
 
   if (!converged) {
