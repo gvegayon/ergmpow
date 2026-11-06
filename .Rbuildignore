@@ -18,3 +18,4 @@
 ^pkgdown$
 ^man/figures/logo-svg\.svg$
 ^design$
+^paper$
