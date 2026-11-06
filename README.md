@@ -32,14 +32,17 @@ rounding and clipping to feasible edge counts, so their distribution can
 still depend on size, especially for small networks. We use the
 `pow_net_prior()` function. It has two modes:
 
-- **Conditional** (the default): each network gets a mean degree drawn
-  from the prior, which fixes its number of edges, and the model is
-  conditional on that edge count. Since the edge count is highly
-  collinear with most ERG terms, this keeps the model well behaved.
-- **Calibrated**: adding `edges_logn ~ -1` switches to an unconditional
-  ERGM, with `mean_degree` a single target. The `edges` coefficient is
+- **Regular ERGM** (the default): an unconditional ERGM with an `edges`
+  term, with `mean_degree` a single target. The `edges` coefficient is
   calibrated (`pow_calibrate()`) so the prior-averaged mean degree
-  matches the target. See `?pow_net_prior`.
+  matches the target, and a fixed size adjustment, `edges_logn ~ -1` by
+  default (Krivitsky, Handcock and Morris, 2011), keeps the mean degree
+  comparable across network sizes.
+- **Conditional** (`conditional = TRUE`): each network gets a mean
+  degree drawn from the prior, which fixes its number of edges, and the
+  model is conditional on that edge count. Since the edge count is
+  highly collinear with most ERG terms, this keeps the model well
+  behaved. See `?pow_net_prior`.
 
 ``` r
 # Loading the package
@@ -50,7 +53,7 @@ library(ergmpow)
 net_desc <- pow_net_prior(
   # Required parameters
   size           ~ uniform(20, 100),
-  mean_degree    ~ uniform(3, 6),
+  mean_degree    ~ 4,
   # Additional parameters
   node('gender') ~ binomial(n = 2, p = 0.5),
   node('age')    ~ normal(mean = 30, sd = 5),
@@ -77,8 +80,8 @@ required_sample_size <- pow_calc(
 
 Power is computed for each coefficient separately, and the study needs
 the largest of the resulting sample sizes. `edges` is never reported: in
-the conditional mode there is no `edges` coefficient to test, and in the
-calibrated mode it is a nuisance parameter.
+the regular ERGM it is a nuisance parameter, and in the conditional mode
+there is no `edges` coefficient to test.
 
 Other `ergm` terms with fixed coefficients can be used too, for example
 `gwdegree(0.5, fixed = TRUE)`, `nodefactor('gender', levels = I(1:2))`
@@ -98,8 +101,9 @@ the result can be reused.
 
 Suppose we plan to collect networks of 30 to 60 nodes with a mean degree
 of about 3, and want to detect a modest clustering effect,
-`gwesp(0.5, fixed = TRUE)` with a coefficient of 0.1. Because `gwesp` is
-strongly tied to the number of edges, we use the calibrated mode:
+`gwesp(0.5, fixed = TRUE)` with a coefficient of 0.1. The regular ERGM,
+the default, calibrates the `edges` coefficient to the target mean
+degree:
 
 ``` r
 library(ergmpow)
@@ -107,8 +111,7 @@ library(ergmpow)
 set.seed(1)
 net_desc <- pow_net_prior(
   size        ~ uniform(30, 60),
-  mean_degree ~ 3,
-  edges_logn  ~ -1
+  mean_degree ~ 3
 )
 
 req <- pow_calc(
@@ -138,9 +141,10 @@ pow_curve(attr(req, "information"), n = c(5, 10, 20, 40))
 ## Method: power from the information matrix
 
 `ergmpow` computes power analytically. It uses the Fisher information of
-the conditional ERGM, so it never fits an ERGM to simulated networks.
+the ERGM, so it never fits an ERGM to simulated networks.
 
-**1. Information from one network.** Each network $i$ has $N_i$ nodes
+**1. Information from one network.** In the conditional mode, each
+network $i$ has $N_i$ nodes
 and is conditioned on its own edge count $m_i$. For the remaining
 coefficients, the information at the true $\theta$ is the covariance of
 their statistics under the conditional model:
@@ -158,8 +162,8 @@ $$
 $$
 
 $\bar I$ is estimated by Monte Carlo. We draw network setups (size, mean
-degree, node attributes) from the prior and simulate from the
-conditional ERGM at the fixed $\theta$ for each one. We then take the
+degree, node attributes) from the prior and simulate from the ERGM at
+the fixed $\theta$ for each one. We then take the
 covariance of the statistics within each setup and average across
 setups.
 
@@ -183,13 +187,13 @@ specifications expensive.
 flowchart LR
   prior((Prior<br>net_desc)) -->|Draw setups| setups[Sizes, densities,<br>attributes]
   spec((Effect<br>sizes θ)) --> sim
-  setups --> sim[Simulate conditional<br>ERGM at θ]
+  setups --> sim[Simulate<br>ERGM at θ]
   sim -->|Covariance of<br>statistics| info[Average<br>information Ī]
   info -->|Wald, closed form| out[Power curve and<br>required sample size]
 ```
 
-In the calibrated mode the networks are not conditioned on their edge
-count. The information then also covers the `edges` coefficient, and
+In the regular ERGM, the default, the networks are not conditioned on
+their edge count. The information then also covers the `edges` coefficient, and
 inverting the full matrix accounts for estimating it.
 
 **Why this approach.** On a set of 30 simulated study designs, power
@@ -204,9 +208,11 @@ small-sample correction is being developed (see
 [\#19](https://github.com/gvegayon/ergmpow/issues/19)).
 
 The simulation and fitting functions (`pow_sim_networks()`, `pow_fit()`,
-`pow_empirical()`) remain in the package as a validation tool (for the
-conditional mode only). You can simulate at the predicted sample size
-and check that realised power lands on target.
+`pow_empirical()`) remain in the package as a validation tool.
+`pow_fit()` fits the regular ERGM with `ergm::ergm()`, and passes any
+further arguments to it (for example `control = ergm::control.ergm(...)`).
+You can simulate at the predicted sample size and check that realised
+power lands on target.
 
 ## Project history
 

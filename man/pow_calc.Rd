@@ -79,7 +79,7 @@ as a lower bound and check it with \code{\link[=pow_empirical]{pow_empirical()}}
 
 \examples{
 \donttest{
-net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
                           node('gender') ~ bernoulli(p = 0.5))
 req <- pow_calc(net_desc ~ 0.5 * nodematch('gender') +
                   0.2 * gwesp(0.5, fixed = TRUE),

@@ -30,7 +30,7 @@ library(ergmpow)
 
 prior <- pow_net_prior(
   size           ~ uniform(20, 40),
-  mean_degree    ~ uniform(3, 5),
+  mean_degree    ~ 4,
   node("gender") ~ bernoulli(p = 0.5)
 )
 
@@ -44,29 +44,33 @@ averages information over that range.
 
 ### Two ways to handle the number of edges
 
-The conditional mode is the default. For each network, the package draws a
-mean degree from the prior and converts it to an edge count. Simulation is
-then conditional on that edge count. This means there is no `edges`
-coefficient to estimate.
+The regular ERGM is the default. In it, `mean_degree` is a single target,
+edge count is allowed to vary, and `pow_calibrate()` finds the `edges`
+coefficient that reaches the target mean degree on average over the prior.
+A fixed size adjustment, `edges_logn`, is added to the `edges` coefficient
+of each network times the log of its size; it defaults to -1 (Krivitsky,
+Handcock and Morris, 2011), which keeps the mean degree comparable across
+network sizes. The `edges` coefficient is a nuisance parameter: it is
+included when information is calculated, but it is not a term for which
+`pow_calc()` reports power.
 
-The calibrated mode is selected by including `edges_logn` in the prior. In
-that mode, `mean_degree` is a single target, edge count is allowed to vary,
-and `pow_calibrate()` finds the `edges` coefficient that reaches the target
-mean degree on average over the prior. The `edges` coefficient is a nuisance
-parameter: it is included when information is calculated, but it is not a
-term for which `pow_calc()` reports power.
+The conditional mode is selected with `conditional = TRUE`. For each network,
+the package draws a mean degree from the prior and converts it to an edge
+count. Simulation is then conditional on that edge count. This means there
+is no `edges` coefficient to estimate, and the mean degree can be a
+distribution.
 
 ```{r}
 #| eval: false
-calibrated_prior <- pow_net_prior(
-  size        ~ uniform(20, 40),
-  mean_degree ~ 4,
-  edges_logn  ~ -1,
-  node("gender") ~ bernoulli(p = 0.5)
+conditional_prior <- pow_net_prior(
+  size           ~ uniform(20, 40),
+  mean_degree    ~ uniform(3, 5),
+  node("gender") ~ bernoulli(p = 0.5),
+  conditional    = TRUE
 )
 ```
 
-Calibration is part of the calibrated mode only. It repeatedly simulates the
+Calibration is part of the regular ERGM only. It repeatedly simulates the
 model at the requested effects and adjusts the `edges` coefficient until the
 simulated mean degree, averaged over prior-drawn setups, reaches the target.
 The default calibration uses 20 setups and 10 draws per setup in each
@@ -87,7 +91,7 @@ specified effect sizes. The default is 25 draws per setup. The package takes
 the covariance of the simulated sufficient statistics within each setup. That
 covariance is the estimated Fisher information for that setup.
 
-For a conditional ERGM with sufficient statistics \(s(Y)\), the information
+For the conditional ERGM, with sufficient statistics \(s(Y)\), the information
 for setup \(j\), with size \(N_j\), edge count \(m_j\), and attributes \(x_j\),
 is
 
@@ -97,9 +101,9 @@ I_j(\theta) =
 \theta\right].
 \]
 
-Here \(\theta\) is the vector of effect sizes from the specification. In calibrated
-mode the covariance also includes the `edges` statistic, because edge count is
-not fixed.
+Here \(\theta\) is the vector of effect sizes from the specification. In the regular
+ERGM the covariance also includes the `edges` statistic, because edge count
+is not fixed.
 
 The package averages the setup-specific matrices:
 

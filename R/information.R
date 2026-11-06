@@ -4,8 +4,8 @@
 #
 # Power for a Wald test depends on the data only through the standard error of
 # the estimate, and the standard error is the inverse square root of the Fisher
-# information. For a conditional ERGM the information about theta carried by one
-# network is the covariance of its statistics under the model, so it can be
+# information. For an ERGM the information about theta carried by one network
+# is the covariance of its statistics under the model, so it can be
 # estimated by simulating from the model at the true theta -- no fit needed.
 # Averaged over the prior, it gives the information per network; n networks
 # carry n times that, and power and the required n follow in closed form.
@@ -17,10 +17,11 @@
 #' behind [pow_calc()] and [pow_curve()]. Compute it once and pass it to both to
 #' ask several questions about the same design without simulating again.
 #'
-#' @section The information of one network:
+#' @section The information of one network (conditional ERGM):
 #'
-#' Network \eqn{i} has \eqn{N_i} nodes, nodal attributes \eqn{x_i}, and is
-#' conditioned on its edge count \eqn{m_i}. Under the conditional ERGM
+#' With `conditional = TRUE` in the prior, network \eqn{i} has \eqn{N_i}
+#' nodes, nodal attributes \eqn{x_i}, and is conditioned on its edge count
+#' \eqn{m_i}. Under the conditional ERGM
 #'
 #' \deqn{P(Y_i = y \mid |y| = m_i) \propto \exp\{\theta^\top s(y)\},}
 #'
@@ -31,10 +32,10 @@
 #' \deqn{I(\theta \mid N_i, m_i, x_i) =
 #'   \mathrm{Cov}_\theta\big[s(Y) \mid |Y| = m_i\big].}
 #'
-#' @section The calibrated mode:
+#' @section The regular ERGM (default):
 #'
-#' When the prior has `edges_logn` (see [pow_net_prior()]), networks are not
-#' conditioned on their edge count. The edges coefficient is first calibrated to
+#' By default (see [pow_net_prior()]), networks are not conditioned on their
+#' edge count. The edges coefficient is first calibrated to
 #' the target mean degree with [pow_calibrate()], unless a `calibration` is
 #' given, and network \eqn{i} is then simulated from the unconditional ERGM with
 #' edges coefficient \eqn{\theta_e + \beta \log N_i}. The information is again
@@ -111,7 +112,7 @@
 #'
 #' @examples
 #' \donttest{
-#' prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+#' prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
 #'                        node('gender') ~ bernoulli(p = 0.5))
 #' spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 #' info  <- pow_information(prior, spec, n_setups = 10)
@@ -137,18 +138,10 @@ pow_information <- function(
                                         MCMC.interval = interval)
 
   if (pow_is_calibrated(prior)) {
-    if (is.null(calibration)) {
-      calibration <- pow_calibrate(prior, spec, burnin = burnin,
-                                   interval = interval)
-    }
-    if (!inherits(calibration, "pow_calibration") ||
-        !identical(pow_sig(calibration$prior), pow_sig(prior)) ||
-        !identical(pow_sig(calibration$spec), pow_sig(spec))) {
-      stop("`calibration` must come from pow_calibrate() with the same prior ",
-           "and specification.", call. = FALSE)
-    }
+    calibration <- pow_check_calibration(calibration, prior, spec,
+                                         burnin = burnin, interval = interval)
   } else if (!is.null(calibration)) {
-    stop("`calibration` applies only to a prior with `edges_logn`; this prior ",
+    stop("`calibration` applies only to the regular ERGM; this prior ",
          "conditions on each network's edge count.", call. = FALSE)
   }
   c_deg <- if (directed) 1 else 2
@@ -310,7 +303,7 @@ pow_unit_variance <- function(info) {
 #'
 #' @examples
 #' \donttest{
-#' net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+#' net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
 #'                           node('gender') ~ bernoulli(p = 0.5))
 #' pow_curve(net_desc ~ 0.5 * nodematch('gender'), n = c(5, 10, 20),
 #'           n_setups = 10)
@@ -391,7 +384,7 @@ pow_curve <- function(x, n, alpha = 0.05, ...) {
 #'
 #' @examples
 #' \donttest{
-#' net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+#' net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
 #'                           node('gender') ~ bernoulli(p = 0.5))
 #' req <- pow_calc(net_desc ~ 0.5 * nodematch('gender') +
 #'                   0.2 * gwesp(0.5, fixed = TRUE),

@@ -48,6 +48,7 @@ pow_net_prior(
   size           ~ poisson(40),
   mean_degree    ~ gamma(shape = 8, rate = 2),
   node('gender') ~ bernoulli(0.5),
-  node('group')  ~ categorical(c(0.5, 0.3, 0.2))
+  node('group')  ~ categorical(c(0.5, 0.3, 0.2)),
+  conditional    = TRUE   # a mean-degree distribution needs the conditional ERGM
 )
 }

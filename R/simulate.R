@@ -61,24 +61,29 @@ pow_is_degenerate <- function(net) {
   length(unique(as.vector(el))) / n < 0.1
 }
 
-#' Refuse a calibrated-mode prior where only the conditional mode exists yet
-#' @noRd
-pow_stop_calibrated <- function(prior, fun) {
-  if (pow_is_calibrated(prior)) {
-    stop(fun, " does not support priors with `edges_logn` yet: it simulates ",
-         "networks conditional on their edge count. Use pow_calc() or ",
-         "pow_curve() for the calibrated mode, or drop `edges_logn`.",
-         call. = FALSE)
-  }
-}
-
 #' Simulate a sample of networks from a prior and a specification
 #'
-#' Draws, for each network, a size, a mean degree and nodal attributes from
-#' `prior`, and then simulates an ERGM *conditional on the number of edges* that
-#' mean degree implies.
+#' Draws, for each network, a size and nodal attributes from `prior`, and then
+#' simulates an ERGM from the specification. Which ERGM depends on the prior's
+#' mode (see [pow_net_prior()]): by default a regular ERGM with an edges term,
+#' whose coefficient is calibrated to the prior's target mean degree; with
+#' `conditional = TRUE`, an ERGM *conditional on the number of edges* each
+#' network's mean-degree draw implies.
 #'
-#' @section Conditioning on the edge count:
+#' @section The regular ERGM (default):
+#'
+#' Network \eqn{i}, with \eqn{N_i} nodes, is drawn from
+#'
+#' \deqn{P(Y_i = y) \propto \exp\Big\{(\theta_e + \beta \log N_i)\,
+#'   \mathrm{edges}(y) + \sum_k \theta_k\, s_k(y) \Big\},}
+#'
+#' where \eqn{\beta} is the prior's `edges_logn` and \eqn{\theta_e} the edges
+#' coefficient from `calibration` (see [pow_calibrate()]), chosen so that the
+#' mean degree averaged over the prior equals its target. The edge count of
+#' each network is random. The model is fitted the same way, with an edges
+#' term, by [pow_fit()].
+#'
+#' @section The conditional ERGM:
 #'
 #' Network \eqn{i} has \eqn{N_i} nodes and \eqn{m_i = \mathrm{round}(k_i N_i / 2)}
 #' edges (\eqn{\mathrm{round}(k_i N_i)} if directed), where \eqn{k_i} is its
@@ -98,31 +103,32 @@ pow_stop_calibrated <- function(prior, fun) {
 #'   given the number of edges.
 #' * Edge-count degeneracy cannot occur, because the edge count cannot move.
 #'
-#' The model must be **fitted conditionally as well** (see [pow_fit()]). Fitting
-#' unconditionally to conditionally simulated networks estimates a different
-#' model and biases the remaining coefficients.
+#' The model must be **fitted conditionally as well**, which [pow_fit()] does
+#' for networks from a conditional prior. Fitting unconditionally to
+#' conditionally simulated networks estimates a different model and biases the
+#' remaining coefficients.
 #'
 #' @section Procedure:
 #'
 #' For each network \eqn{i = 1, \dots, n}:
 #'
 #' 1. Take its size \eqn{N_i} from `sizes`, or draw it from the prior.
-#' 2. Draw its mean degree \eqn{k_i} from the prior and compute \eqn{m_i},
-#'    kept between 1 and \eqn{D_i - 1}, with \eqn{D_i} the number of dyads.
-#' 3. Draw nodal attributes from the prior, and a starting graph with exactly
-#'    \eqn{m_i} edges placed uniformly at random.
-#' 4. Run the MCMC, which swaps ties between dyads and so never changes the edge
-#'    count, for `burnin` steps and keep the final graph.
-#' 5. Reject the graph if it is degenerate and go back to step 3 (new attributes,
+#' 2. Draw nodal attributes from the prior, and a starting graph whose edges are
+#'    placed uniformly at random: about \eqn{k^* N_i / 2} of them for the
+#'    regular ERGM, or exactly \eqn{m_i}, from a mean-degree draw, kept between 1
+#'    and \eqn{D_i - 1} (\eqn{D_i} the number of dyads), for the conditional one.
+#' 3. Run the MCMC for `burnin` steps and keep the final graph. In the
+#'    conditional ERGM the MCMC swaps ties between dyads and so never changes the
+#'    edge count.
+#' 4. Reject the graph if it is degenerate and go back to step 2 (new attributes,
 #'    new starting graph), up to `max_tries` times. A graph is degenerate when it
 #'    has fewer than five nodes, no ties, or ties touching under a tenth of its
-#'    nodes, that is, a dense core surrounded by isolates.
+#'    nodes (a dense core surrounded by isolates), or, in the regular ERGM, when
+#'    it is at least half complete although the target is sparser (the model
+#'    collapsed).
 #'
 #' Networks are independent of one another. The function uses R's random
 #' number generator throughout, so `set.seed()` makes a sample reproducible.
-#'
-#' Priors in the calibrated mode (with `edges_logn`, see [pow_net_prior()]) are
-#' not supported yet, and give an error.
 #'
 #' @param prior A `pow_net_prior` object, from [pow_net_prior()]. Its size,
 #'   mean-degree and nodal-attribute distributions are all used, and its
@@ -135,29 +141,42 @@ pow_stop_calibrated <- function(prior, fun) {
 #' @param burnin MCMC burn-in for each network.
 #' @param max_tries Redraws allowed per network before a degenerate draw is
 #'   accepted with a warning.
+#' @param calibration For the regular ERGM, the result of [pow_calibrate()] for
+#'   the same prior and `spec`. When `NULL`, the calibration is run with its
+#'   default settings, which takes a while: pass it when simulating several
+#'   samples. Not used in the conditional mode.
 #'
 #' @return A list of `network` objects, with attributes `"mean_degree"` (the
-#'   realized mean degree of each network, out-degree if directed, after
-#'   rounding and clipping), `"density"`, `"sizes"`, and `"degenerate"` (logical, whether each network was still
-#'   degenerate when accepted).
+#'   realized mean degree of each network, out-degree if directed), `"density"`,
+#'   `"sizes"`, `"degenerate"` (logical, whether each network was still
+#'   degenerate when accepted), `"conditional"` (logical, the prior's mode) and,
+#'   for the regular ERGM, `"calibration"`. [pow_fit()] reads the last two to fit
+#'   the model the networks came from.
 #'
 #' @examples
 #' \donttest{
 #' prior <- pow_net_prior(
 #'   size           ~ uniform(20, 40),
-#'   mean_degree    ~ uniform(3, 5),
+#'   mean_degree    ~ 3,
 #'   node('gender') ~ bernoulli(p = 0.5)
 #' )
 #' spec <- pow_spec(~ 0.8 * nodematch('gender'))
 #' nets <- pow_sim_networks(prior, spec, n_networks = 3)
-#' vapply(nets, network::network.size, numeric(1))
+#' attr(nets, "mean_degree")
 #' }
 #' @export
 pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
-                             burnin = 20000, max_tries = 5L) {
+                             burnin = 20000, max_tries = 5L,
+                             calibration = NULL) {
 
   stopifnot(inherits(prior, "pow_net_prior"), inherits(spec, "pow_spec"))
-  pow_stop_calibrated(prior, "pow_sim_networks()")
+  uncond <- pow_is_calibrated(prior)
+  if (uncond) {
+    calibration <- pow_check_calibration(calibration, prior, spec)
+  } else if (!is.null(calibration)) {
+    stop("`calibration` applies only to the regular ERGM; this prior ",
+         "conditions on each network's edge count.", call. = FALSE)
+  }
 
   if (is.null(sizes)) sizes <- pow_draw_sizes(prior, n_networks)
   sizes <- as.integer(sizes)
@@ -165,6 +184,7 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
 
   edges <- pow_draw_edges(prior, sizes)
   directed <- prior$directed
+  c_deg <- if (directed) 1 else 2
 
   nets <- vector("list", n_networks)
   degen <- logical(n_networks)
@@ -172,11 +192,13 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
 
   for (i in seq_len(n_networks)) {
     size <- sizes[i]
+    # The regular ERGM's edges coefficient, adjusted for size.
+    te <- if (uncond) calibration$edges + calibration$edges_logn * log(size)
 
     ok <- FALSE
     for (attempt in seq_len(max_tries)) {
-      # The starting graph fixes the edge count, and `constraints = ~edges`
-      # preserves it for the whole simulation.
+      # In the conditional ERGM the starting graph fixes the edge count, and
+      # `constraints = ~edges` preserves it for the whole simulation.
       base <- pow_random_graph(size, edges[i], directed = directed,
                                attrs = pow_draw_attrs(prior, size))
       theta <- pow_resolve_spec(spec, base)
@@ -185,14 +207,23 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
 
       net <- suppressMessages(suppressWarnings(
         ergm::simulate_formula(
-          pow_net_formula(spec, base), coef = unname(theta), nsim = 1L,
-          constraints = ~edges,
+          pow_net_formula(spec, base, edges = uncond),
+          coef = unname(c(te, theta)), nsim = 1L,
+          constraints = if (uncond) ~. else ~edges,
           control = ergm::control.simulate.formula(MCMC.burnin = burnin),
           output = "network"
         )
       ))
 
-      if (!pow_is_degenerate(net)) { ok <- TRUE; break }
+      bad <- pow_is_degenerate(net)
+      if (uncond && !bad) {
+        # A draw this dense when the target is sparse means the model has
+        # collapsed (the same rule as pow_calibrate()).
+        dyads <- size * (size - 1) / c_deg
+        dense <- max(0.5, c_deg * calibration$target / (size - 1))
+        bad <- network::network.edgecount(net) / dyads >= dense
+      }
+      if (!bad) { ok <- TRUE; break }
     }
     degen[i] <- !ok
     nets[[i]] <- net
@@ -204,10 +235,12 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
   }
 
   m <- vapply(nets, network::network.edgecount, numeric(1))
-  attr(nets, "mean_degree") <- (if (directed) 1 else 2) * m / sizes
+  attr(nets, "mean_degree") <- c_deg * m / sizes
   attr(nets, "density") <- vapply(nets, network::network.density, numeric(1))
   attr(nets, "sizes") <- sizes
   attr(nets, "degenerate") <- degen
+  attr(nets, "conditional") <- !uncond
+  attr(nets, "calibration") <- calibration
   nets
 }
 
@@ -215,8 +248,12 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
 
 #' Settings for the conditional estimator
 #'
-#' [pow_fit()] estimates the model by simulation, using the iteration described
-#' here. The settings control its cost and its precision.
+#' For networks from a conditional prior (`conditional = TRUE` in
+#' [pow_net_prior()]), [pow_fit()] estimates the model by simulation, using the
+#' iteration described here, and these settings control its cost and its
+#' precision. Pass them as `pow_fit(..., control = pow_control())`. The regular
+#' ERGM, the default, is fitted by [ergm::ergm()] instead, whose own settings
+#' come from [ergm::control.ergm()].
 #'
 #' @section The iteration:
 #'
@@ -240,7 +277,9 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
 #'
 #' with each coordinate of the step limited to three standard errors, taken from
 #' \eqn{\hat I^{-1}}, so that a noisy early iteration cannot throw the estimate
-#' far away. Iteration starts at \eqn{\theta = 0} and stops after two
+#' far away. On large networks a statistic with a very small standard error can
+#' then need far more than `max_iter` steps to get from zero to its value, and
+#' the fit is reported as not converged. Iteration starts at \eqn{\theta = 0} and stops after two
 #' consecutive steps smaller than `tol` standard errors in every coordinate, or
 #' after `max_iter` iterations, which is reported as not converged. The estimate
 #' is the mean of four further iterates taken once it has settled, so that the
@@ -399,43 +438,132 @@ pow_cmle_worker <- function(nets, rhs_txt, control, seed, rng_kind) {
   list(coef = stats::setNames(theta, nms), vcov = vc, failure = !converged)
 }
 
+#' Estimate the regular ERGM with ergm
+#'
+#' The part of [pow_fit()] that fits the regular ERGM. Like pow_cmle_worker(),
+#' it uses only `::` calls, so it can run in a fresh R session without ergmpow.
+#' The networks are stacked into one block-diagonal network, as `ergm.multi`'s
+#' `Networks()` does, and fitted with ties between networks ruled out
+#' (`constraints = ~blockdiag(...)`), so the pooled likelihood is the product of
+#' the networks' likelihoods.
+#'
+#' @param nets A list of `network` objects.
+#' @param rhs_txt The specification's terms as text.
+#' @param edges_logn The fixed size adjustment: an offset on edges times log
+#'   network size. `0` drops it.
+#' @param dots A list of further arguments to [ergm::ergm()].
+#' @param seed,rng_kind As in pow_cmle_worker().
+#' @return A list with `coef`, `vcov`, `failure` and `message`.
+#' @noRd
+pow_ergm_worker <- function(nets, rhs_txt, edges_logn, dots, seed, rng_kind) {
+  set.seed(seed, kind = rng_kind[1L], normal.kind = rng_kind[2L],
+           sample.kind = rng_kind[3L])
+
+  sizes <- vapply(nets, network::network.size, numeric(1))
+  first <- cumsum(c(0, sizes))[seq_along(nets)]
+  el <- do.call(rbind, lapply(seq_along(nets), function(i) {
+    e <- network::as.edgelist(nets[[i]])
+    matrix(as.numeric(e) + first[i], ncol = 2L)
+  }))
+  big <- network::network.initialize(sum(sizes),
+                                     directed = network::is.directed(nets[[1L]]))
+  if (nrow(el)) {
+    big <- network::add.edges(big, tail = as.list(el[, 1L]),
+                              head = as.list(el[, 2L]))
+  }
+  attrs <- setdiff(network::list.vertex.attributes(nets[[1L]]),
+                   c("na", "vertex.names"))
+  for (a in attrs) {
+    big <- network::set.vertex.attribute(big, a, unlist(lapply(
+      nets, network::get.vertex.attribute, a
+    )))
+  }
+  big <- network::set.vertex.attribute(big, ".ergmpow_net",
+                                       rep(seq_along(nets), sizes))
+  # nodecov adds the attribute of both ends of a tie, so half of log N gives
+  # log N per tie.
+  big <- network::set.vertex.attribute(big, ".ergmpow_logn",
+                                       rep(log(sizes) / 2, sizes))
+
+  offset <- edges_logn != 0
+  env <- new.env(parent = baseenv())
+  env$net <- big
+  f <- stats::as.formula(paste(
+    "net ~", paste(c("edges", if (offset) "offset(nodecov('.ergmpow_logn'))",
+                     rhs_txt), collapse = " + ")
+  ), env = env)
+
+  warns <- character(0)
+  fit <- withCallingHandlers(
+    suppressMessages(do.call(ergm::ergm, c(
+      list(f, constraints = ~blockdiag(".ergmpow_net"),
+           offset.coef = if (offset) edges_logn),
+      dots
+    ))),
+    warning = function(w) {
+      warns <<- c(warns, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  keep <- !fit$offset
+  nonconv <- grep("converge", warns, value = TRUE)
+  list(
+    coef    = stats::coef(fit)[keep],
+    vcov    = stats::vcov(fit)[keep, keep, drop = FALSE],
+    failure = isTRUE(fit$failure) || length(nonconv) > 0L,
+    message = if (length(nonconv)) nonconv[1L] else NA_character_
+  )
+}
+
 #' Fit one multilevel ERGM
 #'
-#' Fits the pooled model implied by `spec` across a list of networks, each
-#' conditional on its own edge count, and tests each coefficient against the
-#' value the data were generated from.
+#' Fits the pooled model implied by `spec` across a list of networks, and tests
+#' each coefficient against the value the data were generated from. Networks
+#' from a regular-ERGM prior (the default) are fitted by [ergm::ergm()], with
+#' its default settings unless others are given in `...`; networks from a
+#' conditional prior are fitted conditional on each network's edge count.
 #'
-#' @section The model:
+#' @section The regular ERGM:
 #'
 #' The networks \eqn{y_1, \dots, y_n} are treated as independent draws sharing
-#' one parameter vector \eqn{\theta}. Network \eqn{i} has \eqn{m_i} edges, and
-#' the model is conditional on that count:
+#' one parameter vector. Network \eqn{i}, with \eqn{N_i} nodes, has
+#'
+#' \deqn{P(Y_i = y) = \frac{\exp\{(\theta_e + \beta \log N_i)\,\mathrm{edges}(y)
+#'   + \theta^\top s(y)\}}{\kappa_i(\theta_e, \theta)},}
+#'
+#' with \eqn{\beta} = `edges_logn` fixed (an offset) and the edges coefficient
+#' \eqn{\theta_e} estimated with the effects \eqn{\theta} of `spec`. The
+#' networks are stacked into one network with no ties allowed between them
+#' (`constraints = ~blockdiag(...)`, as `ergm.multi` does), so its likelihood is
+#' the product of theirs, and the model is fitted by [ergm::ergm()]: maximum
+#' pseudolikelihood for a start, then Monte Carlo MLE when a term is dyad
+#' dependent. Its standard errors come from `vcov()`. `edges` is a nuisance
+#' here, and only the terms of `spec` are tested and returned.
+#'
+#' Everything in `...` goes to [ergm::ergm()], so its defaults can be
+#' overridden, for instance `control = ergm::control.ergm(MCMLE.maxit = 100)`,
+#' or `eval.loglik = FALSE` to skip the log-likelihood, which the tests do not
+#' use. `constraints` and `offset.coef` are set by `pow_fit()` and cannot be
+#' given.
+#'
+#' @section The conditional ERGM:
+#'
+#' For networks from a prior with `conditional = TRUE`, network \eqn{i} has
+#' \eqn{m_i} edges and the model is conditional on that count:
 #'
 #' \deqn{P(Y_i = y \mid |y| = m_i) = \frac{\exp\{\theta^\top s(y)\}}{\kappa_i(\theta)},
 #'   \qquad \kappa_i(\theta) = \sum_{y' : |y'| = m_i} \exp\{\theta^\top s(y')\},}
 #'
-#' so the log-likelihood is
-#'
-#' \deqn{\ell(\theta) = \sum_{i=1}^{n} \Big[\theta^\top s(y_i) - \log \kappa_i(\theta)\Big].}
-#'
-#' The normalising constants \eqn{\kappa_i} cannot be computed, so
-#' \eqn{\hat\theta}, the value at which the simulated statistics match the
-#' observed ones (the maximiser of \eqn{\ell}), is found by simulation: by
-#' Fisher scoring on simulated moments (see "The estimation method"). The
-#' variance of the estimate is approximated by the inverse
-#' of the information matrix,
-#' \eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid m_i\}\big]^{-1}},
-#' again estimated by simulation, and the standard error of coefficient \eqn{k}
-#' is \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}.
-#'
-#' The model is fitted **conditional on each network's edge count**
-#' (`constraints = ~edges`), matching how [pow_sim_networks()] generates the
-#' data. There is therefore no `edges` coefficient: the edges statistic is
-#' constant under the constraint and the edge count is not a parameter. Only the
-#' terms in `spec` are estimated. `ergm` warns that the number of observed
-#' dyads is ill-defined under this constraint; that affects only
-#' likelihood-based model comparison (AIC, BIC), not the Wald tests used here,
-#' so the warning is suppressed.
+#' matching how [pow_sim_networks()] generates the data. There is no `edges`
+#' coefficient: the edges statistic is constant under the constraint. `ergm`
+#' cannot fit this pooled model (its `~edges` constraint on stacked networks
+#' fixes only their total edge count, see [pow_control()]), so it is estimated
+#' by Fisher scoring on simulated moments, each network simulated with its own
+#' edge count fixed. `...` then takes only `control`, a [pow_control()] object.
+#' The variance of the estimate is the inverse of the simulated information,
+#' \eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid m_i\}\big]^{-1}}.
+#' Maximum pseudolikelihood is deliberately *not* used as the estimate: its
+#' standard errors for dyad-dependent terms are far too small.
 #'
 #' @section The tests:
 #'
@@ -460,32 +588,23 @@ pow_cmle_worker <- function(nets, rhs_txt, control, seed, rng_kind) {
 #'
 #' @section Convergence:
 #'
-#' A fit counts as converged when `ergm` reports no failure, every standard
-#' error is finite and positive, and every estimate is plausible, meaning
-#' finite and below 30 in absolute value (a collapsed sample can return
-#' coefficients of order \eqn{10^4}). Otherwise the result is still returned,
-#' flagged as not converged, with the reason in `"message"`.
+#' A fit counts as converged when the estimator reports no failure (for
+#' `ergm`, neither a failed fit nor a warning that the MCMLE did not converge),
+#' every standard error is finite and positive, and every estimate is
+#' plausible, meaning finite and below 30 in absolute value (a collapsed sample
+#' can return coefficients of order \eqn{10^4}). Otherwise the result is still
+#' returned, flagged as not converged, with the reason in `"message"`.
 #'
 #' A fit that cannot be completed at all (a term `ergm` rejects for these
 #' networks, networks whose statistics differ, an error inside `ergm`, or more
-#' than `timeout` seconds) returns a
-#' zero-row result flagged as not converged, never an error, so that callers
-#' such as [pow_empirical()] can skip it and move on.
-#'
-#' @section The estimation method:
-#'
-#' The model is estimated by an iteration that simulates each network separately
-#' with its own edge count fixed; see [pow_control()] for the method and for why
-#' the combined fit offered by `ergm.multi` is not used. Maximum pseudolikelihood
-#' (MPLE) is also deliberately *not* used despite being much faster: its point
-#' estimates are close, but its standard errors for dyad-dependent terms are far
-#' too small, which would inflate every power estimate that depends on them.
+#' than `timeout` seconds) returns a zero-row result flagged as not converged,
+#' never an error, so that callers such as [pow_empirical()] can skip it and
+#' move on.
 #'
 #' @param nets A list of `network` objects, for instance from
 #'   [pow_sim_networks()].
 #' @param spec A model specification, from [pow_spec()]. Its effect sizes are
 #'   the true values the estimates are tested against.
-#' @param control Estimator settings, from [pow_control()].
 #' @param alpha Significance level for the Wald tests.
 #' @param timeout Wall-clock seconds after which a fit is abandoned. Estimation on
 #'   a badly-conditioned specification can grind for minutes and still not
@@ -496,8 +615,16 @@ pow_cmle_worker <- function(nets, rhs_txt, control, seed, rng_kind) {
 #'   of a fresh session, about a second per fit. `Inf` estimates in this session
 #'   instead, with no limit. A fit abandoned this way is reported as not
 #'   converged.
+#' @param ... For the regular ERGM, further arguments to [ergm::ergm()], such
+#'   as `control` or `eval.loglik`. For the conditional ERGM, only `control`, a
+#'   [pow_control()] object.
+#' @param conditional Logical: fit the conditional ERGM? By default, what
+#'   [pow_sim_networks()] recorded for `nets`, or `FALSE` for other networks.
+#' @param edges_logn The fixed size adjustment of the regular ERGM, an offset
+#'   on edges times log network size. By default the one `nets` were simulated
+#'   with, or -1. `0` leaves it out.
 #'
-#' @return A data frame with one row per estimated coefficient:
+#' @return A data frame with one row per estimated coefficient of `spec`:
 #'   \describe{
 #'     \item{`term`}{The statistic, named as `ergm` names it (see [pow_terms]).}
 #'     \item{`estimate`}{\eqn{\hat\theta_k}.}
@@ -508,22 +635,27 @@ pow_cmle_worker <- function(nets, rhs_txt, control, seed, rng_kind) {
 #'     \item{`covered`}{Whether the \eqn{1 - \alpha} interval contains `truth`.}
 #'   }
 #'   Carries attributes `"converged"` (logical) and `"message"` (character, `NA`
-#'   on success). On failure, a zero-row data frame with `converged = FALSE` and
-#'   the reason in `"message"`.
+#'   on success), and for the regular ERGM `"edges"`, the estimate and standard
+#'   error of the edges coefficient. On failure, a zero-row data frame with
+#'   `converged = FALSE` and the reason in `"message"`.
 #'
 #' @examples
 #' \donttest{
-#' prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+#' prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
 #'                        node('gender') ~ bernoulli(p = 0.5))
 #' spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 #' nets  <- pow_sim_networks(prior, spec, n_networks = 5)
 #' pow_fit(nets, spec)
+#' # ergm's settings can be overridden:
+#' pow_fit(nets, spec, eval.loglik = FALSE)
 #' }
 #' @export
-pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
-                    timeout = 120) {
+pow_fit <- function(nets, spec, alpha = 0.05, timeout = 120, ...,
+                    conditional = isTRUE(attr(nets, "conditional")),
+                    edges_logn = NULL) {
 
   stopifnot(inherits(spec, "pow_spec"), is.list(nets), length(nets) >= 1L)
+  dots <- list(...)
 
   empty <- function(msg) {
     out <- data.frame(term = character(0), estimate = numeric(0), se = numeric(0),
@@ -534,7 +666,31 @@ pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
     out
   }
 
-  stopifnot(inherits(control, "pow_control"))
+  if (conditional) {
+    extra <- setdiff(names(dots), "control")
+    if (length(extra) || (length(dots) && is.null(names(dots)))) {
+      stop("The conditional ERGM takes only `control` (a pow_control() object) ",
+           "in `...`; got ", paste0("`", extra, "`", collapse = ", "), ".",
+           call. = FALSE)
+    }
+    control <- dots$control %||% pow_control()
+    if (!inherits(control, "pow_control")) {
+      stop("`control` for the conditional ERGM must come from pow_control().",
+           call. = FALSE)
+    }
+  } else {
+    fixed <- intersect(names(dots), c("formula", "constraints", "offset.coef"))
+    if (length(fixed)) {
+      stop("`", fixed[1L], "` is set by pow_fit() and cannot be passed to ",
+           "ergm().", call. = FALSE)
+    }
+    if (is.null(edges_logn)) {
+      edges_logn <- attr(nets, "calibration")$edges_logn %||% -1
+    }
+    stopifnot(is.numeric(edges_logn), length(edges_logn) == 1L,
+              is.finite(edges_logn))
+  }
+
   theta <- tryCatch(pow_resolve_nets(spec, nets),
                     error = function(e) structure(conditionMessage(e), class = "pow_fit_failed"))
   if (inherits(theta, "pow_fit_failed")) return(empty(unclass(theta)))
@@ -544,6 +700,16 @@ pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
   seed <- sample.int(.Machine$integer.max, 1L)
   rng_kind <- RNGkind()
 
+  # The worker and its arguments. Both workers use only `::` calls, since the
+  # child session has no ergmpow to load.
+  if (conditional) {
+    worker <- pow_cmle_worker
+    wargs <- list(nets, rhs_txt, control, seed, rng_kind)
+  } else {
+    worker <- pow_ergm_worker
+    wargs <- list(nets, rhs_txt, edges_logn, dots, seed, rng_kind)
+  }
+
   # Estimation on a badly-conditioned specification can grind for minutes and still
   # not converge. Such a fit is discarded anyway, so there is no reason to pay
   # for it. The only reliable way to stop one is from outside: the model is
@@ -552,18 +718,19 @@ pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
   # interrupt, which ergm can catch itself and carry on past.
   fit <- tryCatch({
     if (is.finite(timeout) && timeout > 0) {
-      worker <- pow_cmle_worker
       environment(worker) <- globalenv()   # the child has no ergmpow to load
-      callr::r(worker, list(nets, rhs_txt, control, seed, rng_kind), timeout = timeout,
-               stdout = NULL, stderr = NULL)
+      callr::r(worker, wargs, timeout = timeout, stdout = NULL, stderr = NULL)
     } else {
-      pow_cmle_worker(nets, rhs_txt, control, seed, rng_kind)
+      do.call(worker, wargs)
     }
   }, callr_timeout_error = function(e) {
     structure(list(message = sprintf("fit exceeded the %g second time limit", timeout)),
               class = "pow_fit_failed")
   }, error = function(e) {
-    structure(list(message = conditionMessage(e)), class = "pow_fit_failed")
+    msg <- conditionMessage(e)
+    # callr wraps the child's error; keep the child's own message.
+    if (!is.null(e$parent)) msg <- conditionMessage(e$parent)
+    structure(list(message = msg), class = "pow_fit_failed")
   })
 
   if (inherits(fit, "pow_fit_failed")) return(empty(fit$message))
@@ -573,12 +740,13 @@ pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
   if (is.null(vc) || any(!is.finite(diag(vc)))) {
     return(empty("non-finite standard errors"))
   }
-  se <- sqrt(diag(vc))
+  se <- sqrt(pmax(diag(vc), 0))
 
+  keep <- names(theta)
   out <- data.frame(
-    term = names(est),
-    estimate = unname(est),
-    se = unname(se),
+    term = keep,
+    estimate = unname(est[keep]),
+    se = unname(se[keep]),
     stringsAsFactors = FALSE
   )
   out <- pow_wald(out, theta, alpha = alpha)
@@ -587,14 +755,24 @@ pow_fit <- function(nets, spec, control = pow_control(), alpha = 0.05,
   finite_se <- all(is.finite(out$se)) && all(out$se > 0)
 
   # Degeneracy that slipped past the simulator shows up here as coefficients
-  # far outside any plausible range (values of order 1e4 were seen under the
-  # earlier unconditional model). Treating such a fit as converged would feed
-  # nonsense into the power estimates, so a guard stays even though conditioning
-  # on the edge count makes this much rarer.
-  plausible <- all(is.finite(out$estimate)) && max(abs(out$estimate)) < 30
+  # far outside any plausible range (values of order 1e4 were seen). Treating
+  # such a fit as converged would feed nonsense into the power estimates.
+  plausible <- all(is.finite(est)) && max(abs(est)) < 30
 
   attr(out, "converged") <- isTRUE(conv) && finite_se && plausible
-  attr(out, "message") <- if (!plausible) "implausible coefficients" else NA_character_
+  attr(out, "message") <- if (!plausible) {
+    "implausible coefficients"
+  } else if (!is.null(fit$message) && !is.na(fit$message)) {
+    fit$message
+  } else if (!conv) {
+    "the estimator did not converge"
+  } else {
+    NA_character_
+  }
+  if (!conditional && "edges" %in% names(est)) {
+    attr(out, "edges") <- c(estimate = unname(est[["edges"]]),
+                            se = unname(se[["edges"]]))
+  }
   out
 }
 

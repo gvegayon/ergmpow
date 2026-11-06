@@ -4,22 +4,26 @@
 \alias{pow_net_prior}
 \title{Describe the population of networks being sampled from}
 \usage{
-pow_net_prior(..., directed = FALSE)
+pow_net_prior(..., directed = FALSE, conditional = FALSE)
 }
 \arguments{
 \item{...}{Two-sided formulas. The left-hand side must be \code{size},
 \code{mean_degree}, \code{edges_logn}, or \code{node('name')}; the right-hand side a
 distribution from \link{pow_distributions}, or a number for a fixed value.
-\code{size} and \code{mean_degree} are required. \code{edges_logn} takes a number and
-selects the calibrated mode (see "Two modes").}
+\code{size} and \code{mean_degree} are required. \code{edges_logn} takes a number, the
+fixed size adjustment of the regular ERGM (default -1); see "Two modes".}
 
 \item{directed}{Logical. Are the networks directed? Determines which model
 terms are valid (\code{mutual}, for instance, needs directed networks).}
+
+\item{conditional}{Logical. \code{FALSE} (the default) for the regular,
+unconditional ERGM; \code{TRUE} to condition every network on its own edge
+count. See "Two modes".}
 }
 \value{
 An object of class \code{pow_net_prior}, a list with elements \code{size},
 \code{mean_degree}, \code{nodes} (a named list, possibly empty), \code{directed} and
-\code{edges_logn} (\code{NULL} in the conditional mode).
+\code{edges_logn} (\code{NULL} in the conditional mode, a number otherwise).
 }
 \description{
 A power calculation for an ERGM needs prior information about the networks
@@ -35,22 +39,23 @@ that comes out is averaged over it.
 
 The prior also decides how the number of edges is handled.
 \itemize{
-\item \strong{Conditional} (the default). \verb{mean_degree ~ <distribution>} gives each
-network a mean degree drawn from the distribution, and so an exact number
-of edges, and every network is simulated conditional on that edge count.
-This is described in the next section.
-\item \strong{Calibrated.} Adding a fixed \code{edges_logn ~ -1} switches to an
-unconditional ERGM. \code{mean_degree} must then be a single number, \code{~ 3},
-the \emph{target} mean degree. Network \eqn{i} is drawn from
+\item \strong{Regular ERGM} (the default, \code{conditional = FALSE}). The networks are
+unconditional ERGMs with an edges term. \code{mean_degree} must be a single
+number, \code{~ 3}, the \emph{target} mean degree. Network \eqn{i} is drawn from
 \deqn{P(Y_i = y) \propto \exp\{(\theta_e + \beta \log N_i)\,
     \mathrm{edges}(y) + \theta^\top s(y)\},}
 where \eqn{\beta} is \code{edges_logn} and \eqn{\theta_e} the edges coefficient,
 which \code{\link[=pow_calibrate]{pow_calibrate()}} chooses so that the mean degree, averaged over the
 prior, equals the target. The edge count of each network is then random.
-\eqn{\beta = -1} (Krivitsky, Handcock and Morris, 2011) keeps the expected
-mean degree roughly constant across network sizes, and is the usual choice;
-any other number can be given. \code{\link[=pow_sim_networks]{pow_sim_networks()}} and \code{\link[=pow_empirical]{pow_empirical()}}
-do not support this mode yet.
+\code{edges_logn} defaults to \eqn{\beta = -1} (Krivitsky, Handcock and Morris,
+2011), which keeps the expected mean degree roughly constant across network
+sizes; any other number can be given with \verb{edges_logn ~ <number>}. This
+mode is also called \emph{calibrated} in this documentation.
+\item \strong{Conditional} (\code{conditional = TRUE}). \verb{mean_degree ~ <distribution>}
+gives each network a mean degree drawn from the distribution, and so an
+exact number of edges, and every network is simulated and fitted
+conditional on that edge count. There is no edges coefficient, so
+\code{edges_logn} cannot be given. This is described in the next section.
 }
 
 A bare number on the right-hand side is a fixed value: \code{mean_degree ~ 3} is
@@ -72,7 +77,10 @@ network \eqn{i}:
 \item \strong{Size.} \eqn{N_i = \max\{5, \mathrm{round}(S_i)\}} with
 \eqn{S_i \sim} \code{size}. The floor of five nodes is there because an ERGM on
 a handful of nodes is not estimable.
-\item \strong{Mean degree.} \eqn{k_i \sim} \code{mean_degree}, floored at zero. The
+\item \strong{Mean degree.} In the regular ERGM, the target \eqn{k^*}: the starting
+graph of each simulation has about \eqn{k^* N_i / 2} edges, and the
+edge count then moves freely, set by the calibrated edges coefficient. In
+the conditional mode, \eqn{k_i \sim} \code{mean_degree}, floored at zero, and the
 network has exactly
 \deqn{m_i = \mathrm{round}(k_i N_i / 2) \text{ (undirected)}, \qquad
     m_i = \mathrm{round}(k_i N_i) \text{ (directed)}}
@@ -123,18 +131,20 @@ terms whose levels come from such an attribute should name the levels (see
 }
 
 \examples{
-pow_net_prior(
-  size           ~ uniform(20, 100),
-  mean_degree    ~ uniform(3, 6),
-  node('gender') ~ bernoulli(p = 0.5)
-)
-
-# Calibrated mode: no fixed edge count, a target mean degree of 3.
+# A regular ERGM with a target mean degree of 3.
 pow_net_prior(
   size           ~ uniform(20, 100),
   mean_degree    ~ 3,
-  edges_logn     ~ -1,
   node('gender') ~ bernoulli(p = 0.5)
+)
+
+# Conditional mode: each network's mean degree drawn from a distribution,
+# and its edge count held fixed.
+pow_net_prior(
+  size           ~ uniform(20, 100),
+  mean_degree    ~ uniform(3, 6),
+  node('gender') ~ bernoulli(p = 0.5),
+  conditional    = TRUE
 )
 }
 \seealso{

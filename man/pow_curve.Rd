@@ -58,7 +58,7 @@ as optimistic.
 
 \examples{
 \donttest{
-net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
                           node('gender') ~ bernoulli(p = 0.5))
 pow_curve(net_desc ~ 0.5 * nodematch('gender'), n = c(5, 10, 20),
           n_setups = 10)

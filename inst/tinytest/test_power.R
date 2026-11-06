@@ -9,16 +9,19 @@
 
 prior <- pow_net_prior(
   size           ~ uniform(20, 35),
-  mean_degree    ~ uniform(2.5, 3.5),
+  mean_degree    ~ 3,
   node('gender') ~ bernoulli(p = 0.5)
 )
 spec <- pow_spec(~ 1.0 * nodematch('gender'))
+set.seed(2718)
+cal <- pow_calibrate(prior, spec, n_setups = 10L, burnin = 5000L)
 
 cdir <- file.path(tempdir(), paste0("ergmpow-it-", as.integer(runif(1, 1e6, 1e7))))
 on.exit(unlink(cdir, recursive = TRUE), add = TRUE)
 
 options(ergmpow.cores = 2L)
-r <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = cdir)
+r <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = cdir,
+                   calibration = cal)
 
 expect_true(all(c("n", "term", "truth", "E_eff", "rejects", "power",
                   "coverage", "mean_se") %in% names(r)))
@@ -33,16 +36,35 @@ nm <- r[r$term == "nodematch.gender", ]
 expect_true(nm$mean_se[nm$n == 8] < nm$mean_se[nm$n == 4])
 
 # A cache hit must reproduce the first run exactly, not merely approximately.
-r2 <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = cdir)
+r2 <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = cdir,
+                    calibration = cal)
 expect_equal(r$power, r2$power)
 expect_equal(r$rejects, r2$rejects)
 expect_equal(r$mean_se, r2$mean_se)
 
 # Results must not depend on how many cores the work happened to be split over.
 options(ergmpow.cores = 1L)
-r3 <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = NULL)
+r3 <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = NULL,
+                    calibration = cal)
 options(ergmpow.cores = 2L)
 expect_equal(r$rejects, r3$rejects)
+
+# Without a calibration, pow_empirical() runs one from `seed`, so that repeated
+# calls agree too, whatever the caller's random numbers.
+set.seed(1)
+d1 <- pow_empirical(prior, spec, n_grid = 4, E = 2, cache_dir = NULL)
+set.seed(2)
+d2 <- pow_empirical(prior, spec, n_grid = 4, E = 2, cache_dir = NULL)
+expect_equal(d1$mean_se, d2$mean_se)
+
+# Arguments for the fit pass through to ergm(); skipping the log-likelihood
+# leaves the estimates alone.
+q0 <- pow_empirical(prior, spec, n_grid = 4, E = 2, cache_dir = NULL,
+                    calibration = cal)
+q <- pow_empirical(prior, spec, n_grid = 4, E = 2, cache_dir = NULL,
+                   calibration = cal, eval.loglik = FALSE)
+expect_equal(q$rejects, q0$rejects)
+expect_equal(q$mean_se, q0$mean_se)
 
 # ---- a fit that runs out of time is killed, not waited for ---------------------
 #
@@ -51,7 +73,7 @@ expect_equal(r$rejects, r3$rejects)
 # session alone takes longer), so the fit must come back flagged as failed,
 # quickly, and say why.
 
-tn <- pow_sim_networks(prior, spec, n_networks = 3)
+tn <- pow_sim_networks(prior, spec, n_networks = 3, calibration = cal)
 t_out <- system.time(late <- pow_fit(tn, spec, timeout = 0.2))[["elapsed"]]
 expect_false(attr(late, "converged"))
 expect_equal(nrow(late), 0L)
@@ -68,7 +90,7 @@ expect_true(attr(pow_fit(tn, spec, timeout = Inf), "converged"))
 # Those failures must be cached, or a resumed run repeats all the work.
 
 dprior <- pow_net_prior(size ~ uniform(30, 30), mean_degree ~ constant(0),
-                        node('gender') ~ bernoulli(p = 0.5))
+                        node('gender') ~ bernoulli(p = 0.5), conditional = TRUE)
 dspec <- pow_spec(~ 0.5 * nodematch('gender'))
 dd <- tempfile("ergmpow-degenerate-"); dir.create(dd)
 for (i in 1:2) {
@@ -97,14 +119,17 @@ if (!is.null(utils::packageDescription("ergmpow")$Built) &&
   set_libs <- function(p) .libPaths(p)
   environment(set_libs) <- globalenv()   # `.libPaths` itself is a closure: shipping it would change a copy
   parallel::clusterCall(cl, set_libs, .libPaths())
-  rc <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = NULL, cl = cl)
+  rc <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = NULL,
+                      cl = cl, calibration = cal)
   expect_equal(rc$rejects, r3$rejects)
   expect_equal(rc$mean_se, r3$mean_se)
 
   # ...also under a non-default generator, which workers must be told about.
   old_kind <- RNGkind("L'Ecuyer-CMRG")
-  rs <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 3, cache_dir = NULL)
-  rcl <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 3, cache_dir = NULL, cl = cl)
+  rs <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 3, cache_dir = NULL,
+                      calibration = cal)
+  rcl <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 3, cache_dir = NULL,
+                       cl = cl, calibration = cal)
   RNGkind(old_kind[1L], old_kind[2L], old_kind[3L])
   parallel::stopCluster(cl)
   expect_equal(rcl$mean_se, rs$mean_se)

@@ -55,11 +55,12 @@ Monte Carlo estimate of the Fisher information that one network, drawn from
 behind \code{\link[=pow_calc]{pow_calc()}} and \code{\link[=pow_curve]{pow_curve()}}. Compute it once and pass it to both to
 ask several questions about the same design without simulating again.
 }
-\section{The information of one network}{
+\section{The information of one network (conditional ERGM)}{
 
 
-Network \eqn{i} has \eqn{N_i} nodes, nodal attributes \eqn{x_i}, and is
-conditioned on its edge count \eqn{m_i}. Under the conditional ERGM
+With \code{conditional = TRUE} in the prior, network \eqn{i} has \eqn{N_i}
+nodes, nodal attributes \eqn{x_i}, and is conditioned on its edge count
+\eqn{m_i}. Under the conditional ERGM
 
 \deqn{P(Y_i = y \mid |y| = m_i) \propto \exp\{\theta^\top s(y)\},}
 
@@ -71,11 +72,11 @@ therefore exactly the covariance of the statistics,
   \mathrm{Cov}_\theta\big[s(Y) \mid |Y| = m_i\big].}
 }
 
-\section{The calibrated mode}{
+\section{The regular ERGM (default)}{
 
 
-When the prior has \code{edges_logn} (see \code{\link[=pow_net_prior]{pow_net_prior()}}), networks are not
-conditioned on their edge count. The edges coefficient is first calibrated to
+By default (see \code{\link[=pow_net_prior]{pow_net_prior()}}), networks are not conditioned on their
+edge count. The edges coefficient is first calibrated to
 the target mean degree with \code{\link[=pow_calibrate]{pow_calibrate()}}, unless a \code{calibration} is
 given, and network \eqn{i} is then simulated from the unconditional ERGM with
 edges coefficient \eqn{\theta_e + \beta \log N_i}. The information is again
@@ -133,7 +134,7 @@ standard error over setups for the required sample size, which captures both.
 
 \examples{
 \donttest{
-prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
                        node('gender') ~ bernoulli(p = 0.5))
 spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 info  <- pow_information(prior, spec, n_setups = 10)

@@ -4,7 +4,15 @@
 \alias{pow_fit}
 \title{Fit one multilevel ERGM}
 \usage{
-pow_fit(nets, spec, control = pow_control(), alpha = 0.05, timeout = 120)
+pow_fit(
+  nets,
+  spec,
+  alpha = 0.05,
+  timeout = 120,
+  ...,
+  conditional = isTRUE(attr(nets, "conditional")),
+  edges_logn = NULL
+)
 }
 \arguments{
 \item{nets}{A list of \code{network} objects, for instance from
@@ -12,8 +20,6 @@ pow_fit(nets, spec, control = pow_control(), alpha = 0.05, timeout = 120)
 
 \item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}. Its effect sizes are
 the true values the estimates are tested against.}
-
-\item{control}{Estimator settings, from \code{\link[=pow_control]{pow_control()}}.}
 
 \item{alpha}{Significance level for the Wald tests.}
 
@@ -26,9 +32,20 @@ is up, so the limit holds however \code{ergm} behaves. The cost is the start-up
 of a fresh session, about a second per fit. \code{Inf} estimates in this session
 instead, with no limit. A fit abandoned this way is reported as not
 converged.}
+
+\item{...}{For the regular ERGM, further arguments to \code{\link[ergm:ergm]{ergm::ergm()}}, such
+as \code{control} or \code{eval.loglik}. For the conditional ERGM, only \code{control}, a
+\code{\link[=pow_control]{pow_control()}} object.}
+
+\item{conditional}{Logical: fit the conditional ERGM? By default, what
+\code{\link[=pow_sim_networks]{pow_sim_networks()}} recorded for \code{nets}, or \code{FALSE} for other networks.}
+
+\item{edges_logn}{The fixed size adjustment of the regular ERGM, an offset
+on edges times log network size. By default the one \code{nets} were simulated
+with, or -1. \code{0} leaves it out.}
 }
 \value{
-A data frame with one row per estimated coefficient:
+A data frame with one row per estimated coefficient of \code{spec}:
 \describe{
 \item{\code{term}}{The statistic, named as \code{ergm} names it (see \link{pow_terms}).}
 \item{\code{estimate}}{\eqn{\hat\theta_k}.}
@@ -39,46 +56,61 @@ sign (the power indicator).}
 \item{\code{covered}}{Whether the \eqn{1 - \alpha} interval contains \code{truth}.}
 }
 Carries attributes \code{"converged"} (logical) and \code{"message"} (character, \code{NA}
-on success). On failure, a zero-row data frame with \code{converged = FALSE} and
-the reason in \code{"message"}.
+on success), and for the regular ERGM \code{"edges"}, the estimate and standard
+error of the edges coefficient. On failure, a zero-row data frame with
+\code{converged = FALSE} and the reason in \code{"message"}.
 }
 \description{
-Fits the pooled model implied by \code{spec} across a list of networks, each
-conditional on its own edge count, and tests each coefficient against the
-value the data were generated from.
+Fits the pooled model implied by \code{spec} across a list of networks, and tests
+each coefficient against the value the data were generated from. Networks
+from a regular-ERGM prior (the default) are fitted by \code{\link[ergm:ergm]{ergm::ergm()}}, with
+its default settings unless others are given in \code{...}; networks from a
+conditional prior are fitted conditional on each network's edge count.
 }
-\section{The model}{
+\section{The regular ERGM}{
 
 
 The networks \eqn{y_1, \dots, y_n} are treated as independent draws sharing
-one parameter vector \eqn{\theta}. Network \eqn{i} has \eqn{m_i} edges, and
-the model is conditional on that count:
+one parameter vector. Network \eqn{i}, with \eqn{N_i} nodes, has
+
+\deqn{P(Y_i = y) = \frac{\exp\{(\theta_e + \beta \log N_i)\,\mathrm{edges}(y)
+  + \theta^\top s(y)\}}{\kappa_i(\theta_e, \theta)},}
+
+with \eqn{\beta} = \code{edges_logn} fixed (an offset) and the edges coefficient
+\eqn{\theta_e} estimated with the effects \eqn{\theta} of \code{spec}. The
+networks are stacked into one network with no ties allowed between them
+(\code{constraints = ~blockdiag(...)}, as \code{ergm.multi} does), so its likelihood is
+the product of theirs, and the model is fitted by \code{\link[ergm:ergm]{ergm::ergm()}}: maximum
+pseudolikelihood for a start, then Monte Carlo MLE when a term is dyad
+dependent. Its standard errors come from \code{vcov()}. \code{edges} is a nuisance
+here, and only the terms of \code{spec} are tested and returned.
+
+Everything in \code{...} goes to \code{\link[ergm:ergm]{ergm::ergm()}}, so its defaults can be
+overridden, for instance \code{control = ergm::control.ergm(MCMLE.maxit = 100)},
+or \code{eval.loglik = FALSE} to skip the log-likelihood, which the tests do not
+use. \code{constraints} and \code{offset.coef} are set by \code{pow_fit()} and cannot be
+given.
+}
+
+\section{The conditional ERGM}{
+
+
+For networks from a prior with \code{conditional = TRUE}, network \eqn{i} has
+\eqn{m_i} edges and the model is conditional on that count:
 
 \deqn{P(Y_i = y \mid |y| = m_i) = \frac{\exp\{\theta^\top s(y)\}}{\kappa_i(\theta)},
   \qquad \kappa_i(\theta) = \sum_{y' : |y'| = m_i} \exp\{\theta^\top s(y')\},}
 
-so the log-likelihood is
-
-\deqn{\ell(\theta) = \sum_{i=1}^{n} \Big[\theta^\top s(y_i) - \log \kappa_i(\theta)\Big].}
-
-The normalising constants \eqn{\kappa_i} cannot be computed, so
-\eqn{\hat\theta}, the value at which the simulated statistics match the
-observed ones (the maximiser of \eqn{\ell}), is found by simulation: by
-Fisher scoring on simulated moments (see "The estimation method"). The
-variance of the estimate is approximated by the inverse
-of the information matrix,
-\eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid m_i\}\big]^{-1}},
-again estimated by simulation, and the standard error of coefficient \eqn{k}
-is \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}.
-
-The model is fitted \strong{conditional on each network's edge count}
-(\code{constraints = ~edges}), matching how \code{\link[=pow_sim_networks]{pow_sim_networks()}} generates the
-data. There is therefore no \code{edges} coefficient: the edges statistic is
-constant under the constraint and the edge count is not a parameter. Only the
-terms in \code{spec} are estimated. \code{ergm} warns that the number of observed
-dyads is ill-defined under this constraint; that affects only
-likelihood-based model comparison (AIC, BIC), not the Wald tests used here,
-so the warning is suppressed.
+matching how \code{\link[=pow_sim_networks]{pow_sim_networks()}} generates the data. There is no \code{edges}
+coefficient: the edges statistic is constant under the constraint. \code{ergm}
+cannot fit this pooled model (its \code{~edges} constraint on stacked networks
+fixes only their total edge count, see \code{\link[=pow_control]{pow_control()}}), so it is estimated
+by Fisher scoring on simulated moments, each network simulated with its own
+edge count fixed. \code{...} then takes only \code{control}, a \code{\link[=pow_control]{pow_control()}} object.
+The variance of the estimate is the inverse of the simulated information,
+\eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid m_i\}\big]^{-1}}.
+Maximum pseudolikelihood is deliberately \emph{not} used as the estimate: its
+standard errors for dyad-dependent terms are far too small.
 }
 
 \section{The tests}{
@@ -107,36 +139,28 @@ size, and is returned as a check on the simulator and the fit.
 \section{Convergence}{
 
 
-A fit counts as converged when \code{ergm} reports no failure, every standard
-error is finite and positive, and every estimate is plausible, meaning
-finite and below 30 in absolute value (a collapsed sample can return
-coefficients of order \eqn{10^4}). Otherwise the result is still returned,
-flagged as not converged, with the reason in \code{"message"}.
+A fit counts as converged when the estimator reports no failure (for
+\code{ergm}, neither a failed fit nor a warning that the MCMLE did not converge),
+every standard error is finite and positive, and every estimate is
+plausible, meaning finite and below 30 in absolute value (a collapsed sample
+can return coefficients of order \eqn{10^4}). Otherwise the result is still
+returned, flagged as not converged, with the reason in \code{"message"}.
 
 A fit that cannot be completed at all (a term \code{ergm} rejects for these
 networks, networks whose statistics differ, an error inside \code{ergm}, or more
-than \code{timeout} seconds) returns a
-zero-row result flagged as not converged, never an error, so that callers
-such as \code{\link[=pow_empirical]{pow_empirical()}} can skip it and move on.
-}
-
-\section{The estimation method}{
-
-
-The model is estimated by an iteration that simulates each network separately
-with its own edge count fixed; see \code{\link[=pow_control]{pow_control()}} for the method and for why
-the combined fit offered by \code{ergm.multi} is not used. Maximum pseudolikelihood
-(MPLE) is also deliberately \emph{not} used despite being much faster: its point
-estimates are close, but its standard errors for dyad-dependent terms are far
-too small, which would inflate every power estimate that depends on them.
+than \code{timeout} seconds) returns a zero-row result flagged as not converged,
+never an error, so that callers such as \code{\link[=pow_empirical]{pow_empirical()}} can skip it and
+move on.
 }
 
 \examples{
 \donttest{
-prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
                        node('gender') ~ bernoulli(p = 0.5))
 spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 nets  <- pow_sim_networks(prior, spec, n_networks = 5)
 pow_fit(nets, spec)
+# ergm's settings can be overridden:
+pow_fit(nets, spec, eval.loglik = FALSE)
 }
 }

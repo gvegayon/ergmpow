@@ -16,8 +16,9 @@ pow_calibrate(
 )
 }
 \arguments{
-\item{prior}{A \code{pow_net_prior} in the calibrated mode, with a scalar
-\code{mean_degree} target and an \code{edges_logn} coefficient.}
+\item{prior}{A \code{pow_net_prior} for the regular ERGM (not
+\code{conditional = TRUE}), with its scalar \code{mean_degree} target and
+\code{edges_logn} coefficient.}
 
 \item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}.}
 
@@ -46,8 +47,7 @@ An object of class \code{pow_calibration}: a list with
 }
 }
 \description{
-In the calibrated mode, chosen by giving the prior an \code{edges_logn}
-coefficient (see \code{\link[=pow_net_prior]{pow_net_prior()}}), networks are simulated without fixing
+In the regular ERGM, the default mode of \code{\link[=pow_net_prior]{pow_net_prior()}}, networks are simulated without fixing
 their edge count. Their density is then set by an edges coefficient
 \eqn{\theta_e}, which the user does not give: \code{pow_calibrate()} finds the
 value at which the mean degree, averaged over the prior, equals the prior's
@@ -98,7 +98,7 @@ The function stops with an error if \code{max_iter} iterations do not reach the
 target, or if more than a tenth of the draws collapse to half-complete
 graphs or denser. Both are signs that the specification is degenerate
 without the edge constraint: weaken the clustering or star effects, or use
-the conditional mode.
+the conditional mode (\code{conditional = TRUE} in \code{\link[=pow_net_prior]{pow_net_prior()}}).
 }
 
 \examples{

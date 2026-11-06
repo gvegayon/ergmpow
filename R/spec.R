@@ -12,15 +12,23 @@
 #' @section The model these terms define:
 #'
 #' A specification assigns an effect size \eqn{\theta_k} to each statistic
-#' \eqn{s_k(y)} of the terms it uses. The probability of a network, given that
-#' it has \eqn{m} edges, is
+#' \eqn{s_k(y)} of the terms it uses. In the regular ERGM, the default, the
+#' probability of a network with \eqn{N} nodes is
+#'
+#' \deqn{P(Y = y) \propto \exp\Big\{(\theta_e + \beta \log N)\,
+#'   \mathrm{edges}(y) + \sum_k \theta_k\, s_k(y)\Big\},}
+#'
+#' with the edges coefficient \eqn{\theta_e} calibrated to the prior's mean
+#' degree and \eqn{\beta} its `edges_logn` (see [pow_net_prior()]). In the
+#' conditional ERGM (`conditional = TRUE` in the prior), the probability of a
+#' network given that it has \eqn{m} edges is
 #'
 #' \deqn{P(Y = y \mid |y| = m) = \frac{\exp\{\sum_k \theta_k\, s_k(y)\}}
 #'   {\sum_{y' : |y'| = m} \exp\{\sum_k \theta_k\, s_k(y')\}}.}
 #'
-#' Read \eqn{\theta_k} as the log of the factor by which a network's relative
-#' probability is multiplied for each extra unit of \eqn{s_k}, with the number
-#' of edges and every other statistic held fixed. A positive value makes
+#' Either way, read \eqn{\theta_k} as the log of the factor by which a
+#' network's relative probability is multiplied for each extra unit of
+#' \eqn{s_k}, with the number of edges and every other statistic held fixed. A positive value makes
 #' networks that are rich in that statistic more likely than chance would, a
 #' negative value less likely, and zero means the statistic carries no
 #' information.
@@ -29,16 +37,15 @@
 #'
 #' The constraints come from the model, not from a list of terms.
 #'
-#' * **No `edges`.** By default every network is conditioned on its own edge
-#'   count, drawn from the mean-degree prior in [pow_net_prior()]. The edges
-#'   statistic is then constant, so an `edges` coefficient cannot be estimated
-#'   and cannot be given an effect size. The same holds for any statistic that
-#'   is a fixed multiple of the edge count, such as `kstar(1)`. Those are caught
-#'   when the information matrix turns out singular. In the calibrated mode
-#'   (a prior with `edges_logn`), the edges coefficient is calibrated to the
-#'   target mean degree by [pow_calibrate()], so it is not given here either,
-#'   and the size adjustment `edges_logn` of Krivitsky, Handcock and Morris
-#'   (2011) goes in the prior.
+#' * **No `edges`.** In the regular ERGM, the default, the edges coefficient is
+#'   calibrated to the prior's target mean degree by [pow_calibrate()], so it
+#'   is not given here, and the size adjustment `edges_logn` of Krivitsky,
+#'   Handcock and Morris (2011) goes in the prior. In the conditional ERGM
+#'   (`conditional = TRUE`), every network is conditioned on its own edge
+#'   count; the edges statistic is then constant, so an `edges` coefficient
+#'   cannot be estimated either. The same holds there for any statistic that is
+#'   a fixed multiple of the edge count, such as `kstar(1)`. Those are caught
+#'   when the information matrix turns out singular.
 #' * **Fixed decay.** A curved term, whose decay `ergm` would estimate, has more
 #'   statistics than coefficients and cannot be simulated at a fixed effect
 #'   size. Fix the decay: write `gwesp(0.5, fixed = TRUE)`, not `gwesp`.
@@ -207,15 +214,15 @@ pow_parse_spec <- function(e, env = baseenv()) {
     if (identical(nm, "edges")) {
       stop("`edges` cannot be given an effect size: the number of edges is set ",
            "by the mean-degree prior (`mean_degree ~ ...` in pow_net_prior()), ",
-           "either by fixing each network's edge count or, when the prior has ",
-           "`edges_logn`, by an edges coefficient calibrated to the mean ",
-           "degree. Remove it from the specification.", call. = FALSE)
+           "through an edges coefficient calibrated to the mean degree or, ",
+           "with `conditional = TRUE`, by fixing each network's edge count. ",
+           "Remove it from the specification.", call. = FALSE)
     }
     if (identical(nm, "edges_logn")) {
       stop("`edges_logn` is not an effect to test: it is a fixed coefficient ",
            "that belongs in the prior, as `edges_logn ~ -1` in ",
-           "pow_net_prior(), together with a scalar `mean_degree ~ ...` ",
-           "target. Remove it from the specification.", call. = FALSE)
+           "pow_net_prior() (-1 by default). Remove it from the ",
+           "specification.", call. = FALSE)
     }
 
     txt <- paste(deparse(term, width.cutoff = 500L), collapse = "")

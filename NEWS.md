@@ -19,6 +19,29 @@
 
 ## Breaking changes
 
+* **The regular (unconditional) ERGM is now the default.** `pow_net_prior()`
+  gains `conditional = FALSE`. By default the networks are ERGMs with an
+  `edges` term whose coefficient is calibrated to the prior's mean degree,
+  which must then be a single target (`mean_degree ~ 3`), with the size
+  adjustment `edges_logn` defaulting to -1. The previous default, conditioning
+  each network on its own edge count with a mean degree drawn from a
+  distribution, needs `conditional = TRUE`; a mean-degree distribution without
+  it is an error that says so, and `edges_logn` with it is an error too.
+  `pow_sim_networks()` and `pow_empirical()` now support the regular ERGM
+  (both take a `calibration`, and run `pow_calibrate()` when it is not given),
+  and `pow_sim_networks()` records the mode and calibration on the networks.
+
+* **`pow_fit()` fits the regular ERGM with `ergm::ergm()`, using its
+  defaults.** The networks are stacked into one block-diagonal network (as
+  `ergm.multi` does) with `constraints = ~blockdiag(...)` and the size
+  adjustment as an offset. Further arguments in `...` go to `ergm()`, so its
+  settings can be overridden (`control = ergm::control.ergm(...)`,
+  `eval.loglik = FALSE`, ...). The signature is now
+  `pow_fit(nets, spec, alpha, timeout, ..., conditional, edges_logn)`; the
+  conditional ERGM keeps the package's own estimator, whose settings are passed
+  as `control = pow_control()`. In `pow_empirical()`, `control` likewise moves
+  into `...`, which is passed to `pow_fit()`.
+
 * **Power now comes from the information matrix, not from a trained model.**
   `pow_calc()` takes a design formula, `prior ~ effect sizes`, and returns the
   required number of networks for each term in closed form from $\bar I$, the

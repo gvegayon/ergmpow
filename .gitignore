@@ -25,7 +25,10 @@ paper/results/cache/
 paper/results/analytic/
 paper/results-smoke/
 paper/results-pilot/
+paper/results-conditional/
+paper/results/calibration/
 paper/logs/
+paper/verify-*/
 paper/report.html
 paper/report-*.html
 paper/report_files/
