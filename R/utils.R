@@ -51,37 +51,15 @@ pow_hash <- function(x) {
 #' @param FUN Function applied to each element.
 #' @param ... Further arguments passed to `FUN`.
 #' @param cl Optional cluster from [parallel::makeCluster()] (or a compatible
-#'   one such as from \pkg{snow}). Overrides `mc.cores`.
-#' @param mc.cores Number of forked processes when `cl` is `NULL`. Defaults to
-#'   the `ergmpow.cores` option, which itself defaults to 5.
+#'   one such as from \pkg{snow}). Overrides `ncores`.
+#' @param ncores Number of forked processes when `cl` is `NULL`. One runs
+#'   sequentially.
 #' @return A list of the same length as `X`.
 #' @noRd
-pow_lapply <- function(X, FUN, ..., cl = NULL, mc.cores = pow_cores()) {
+pow_lapply <- function(X, FUN, ..., cl = NULL, ncores = 1L) {
   if (!is.null(cl)) return(parallel::parLapplyLB(cl, X, FUN, ...))
-  if (mc.cores <= 1L || .Platform$OS.type == "windows") {
+  if (ncores <= 1L || .Platform$OS.type == "windows") {
     return(lapply(X, FUN, ...))
   }
-  parallel::mclapply(X, FUN, ..., mc.cores = mc.cores)
-}
-
-#' Number of cores used by ergmpow
-#'
-#' Defaults to five, overridable with `options(ergmpow.cores = ...)`.
-#'
-#' Two guards matter. `R CMD check` (and CRAN) refuse more than two simultaneous
-#' worker processes and signal this through `_R_CHECK_LIMIT_CORES_`; ignoring it
-#' makes every parallel example fail the check. The result is also capped at the
-#' number of cores actually present, so a stale option cannot ask for more
-#' workers than the machine has.
-#'
-#' @return A positive integer.
-#' @noRd
-pow_cores <- function() {
-  n <- getOption("ergmpow.cores", NULL)
-  if (is.null(n)) {
-    n <- if (nzchar(Sys.getenv("_R_CHECK_LIMIT_CORES_"))) 2L else 5L
-  }
-  avail <- tryCatch(parallel::detectCores(), error = function(e) 1L)
-  if (!is.finite(avail) || avail < 1L) avail <- 1L
-  max(1L, min(as.integer(n), as.integer(avail)))
+  parallel::mclapply(X, FUN, ..., mc.cores = ncores)
 }

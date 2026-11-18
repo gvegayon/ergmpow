@@ -15,7 +15,8 @@ pow_empirical(
   timeout = 120,
   cl = NULL,
   seed = 1L,
-  verbose = FALSE
+  verbose = FALSE,
+  ncores = 1L
 )
 }
 \arguments{
@@ -52,6 +53,9 @@ seed from this, so results are reproducible and independent of the order
 tasks happen to complete in under parallel execution.}
 
 \item{verbose}{Print progress.}
+
+\item{ncores}{Number of forked processes to run the replicates on when \code{cl}
+is \code{NULL}. The default, \code{1L}, runs them sequentially.}
 }
 \value{
 A data frame with one row per (sample size, fitted term), ordered by
@@ -191,10 +195,10 @@ not depend on the order tasks complete in, or on how many workers there are:
 the same call gives the same answer on a laptop and on a cluster.
 
 The \eqn{|\texttt{n\_grid}| \times E} tasks are independent. By default they
-run in forked processes on \code{getOption("ergmpow.cores", 5)} cores (capped at
-the number available, and at two under \verb{R CMD check}); that is limited to one
-machine and falls back to sequential on Windows. To use more machines, or any
-parallel backend, pass a cluster in \code{cl}: tasks are then handed out one at a
+run one after the other. With \code{ncores} above one they run in that many forked
+processes; that is limited to one machine and falls back to sequential on
+Windows. To use more machines, or any parallel backend, pass a cluster in
+\code{cl}: tasks are then handed out one at a
 time to whichever worker is free, so slow fits do not hold up the rest. Each
 worker needs \pkg{ergmpow} and its dependencies (\pkg{ergm},
 \pkg{callr}) installed, not just loaded in the calling session, and \code{cache_dir}

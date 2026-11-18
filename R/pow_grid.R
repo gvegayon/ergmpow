@@ -43,9 +43,8 @@
 #' @param plot Whether to draw a 3D scatter plot of the power against the
 #'   number of networks and the network size, one colour per term. Needs
 #'   \pkg{plotly}. Defaults to `TRUE` in an interactive session only.
-#' @param ncores Number of cores to run the sizes on. Defaults to the
-#'   `ergmpow.cores` option, as in [pow_empirical()], which itself defaults to
-#'   5 (2 under `R CMD check`).
+#' @param ncores Number of cores to run the sizes on. The default, `1L`, runs
+#'   them one after the other.
 #' @param ... Simulation settings passed to [pow_information()]: `n_setups`,
 #'   `n_draws`, `burnin` and `interval`.
 #'
@@ -72,7 +71,6 @@
 #'   net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE),
 #'   n         = 1:20,
 #'   net_sizes = c(20, 35, 50),
-#'   ncores    = 1,
 #'   plot      = FALSE,
 #'   n_setups  = 10
 #' )
@@ -83,7 +81,8 @@
 #' pow_grid(
 #'   net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE),
 #'   n         = 1:20,
-#'   net_sizes = 20:50
+#'   net_sizes = 20:50,
+#'   ncores    = 4
 #' )
 #'
 #' # A larger study, 1 to 50 networks of 30 to 400 nodes: about 20 minutes
@@ -91,7 +90,8 @@
 #'   net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE) +
 #'     2 * mutual,
 #'   n         = 1:50,
-#'   net_sizes = 30:400
+#'   net_sizes = 30:400,
+#'   ncores    = 4
 #' )
 #' }
 #' @export
@@ -101,7 +101,7 @@ pow_grid <- function(
     net_sizes,
     alpha  = 0.05,
     plot   = interactive(),
-    ncores = pow_cores(),
+    ncores = 1L,
     ...
 ) {
   stopifnot(
@@ -149,7 +149,7 @@ pow_grid <- function(
     on.exit(parabar::stop_backend(backend), add = TRUE)
     parabar::par_lapply(backend, net_sizes, one_size, ...)
   } else {
-    pow_lapply(net_sizes, one_size, ..., mc.cores = as.integer(ncores))
+    pow_lapply(net_sizes, one_size, ..., ncores = as.integer(ncores))
   }
 
   # mclapply() hands a failed size back as a "try-error" instead of stopping.

@@ -4,15 +4,7 @@
 \alias{pow_grid}
 \title{Power over a grid of numbers of networks and network sizes}
 \usage{
-pow_grid(
-  x,
-  n,
-  net_sizes,
-  alpha = 0.05,
-  plot = interactive(),
-  ncores = pow_cores(),
-  ...
-)
+pow_grid(x, n, net_sizes, alpha = 0.05, plot = interactive(), ncores = 1L, ...)
 }
 \arguments{
 \item{x}{A design formula \verb{prior ~ effect sizes}, for example
@@ -32,9 +24,8 @@ Sizes below five are raised to five, as in \code{\link[=pow_net_prior]{pow_net_p
 number of networks and the network size, one colour per term. Needs
 \pkg{plotly}. Defaults to \code{TRUE} in an interactive session only.}
 
-\item{ncores}{Number of cores to run the sizes on. Defaults to the
-\code{ergmpow.cores} option, as in \code{\link[=pow_empirical]{pow_empirical()}}, which itself defaults to
-5 (2 under \verb{R CMD check}).}
+\item{ncores}{Number of cores to run the sizes on. The default, \code{1L}, runs
+them one after the other.}
 
 \item{...}{Simulation settings passed to \code{\link[=pow_information]{pow_information()}}: \code{n_setups},
 \code{n_draws}, \code{burnin} and \code{interval}.}
@@ -95,7 +86,6 @@ pow_grid(
   net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE),
   n         = 1:20,
   net_sizes = c(20, 35, 50),
-  ncores    = 1,
   plot      = FALSE,
   n_setups  = 10
 )
@@ -106,7 +96,8 @@ pow_grid(
 pow_grid(
   net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE),
   n         = 1:20,
-  net_sizes = 20:50
+  net_sizes = 20:50,
+  ncores    = 4
 )
 
 # A larger study, 1 to 50 networks of 30 to 400 nodes: about 20 minutes
@@ -114,7 +105,8 @@ pow_grid(
   net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE) +
     2 * mutual,
   n         = 1:50,
-  net_sizes = 30:400
+  net_sizes = 30:400,
+  ncores    = 4
 )
 }
 }

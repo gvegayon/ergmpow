@@ -56,6 +56,10 @@
   `pow_sim_networks()` returns a `"mean_degree"` attribute alongside
   `"density"`, and a new `gamma(shape, rate)` distribution suits mean-degree
   priors.
+* **Parallelism is opt-in, through an `ncores` argument.** There is no
+  `ergmpow.cores` option and no default of several cores any more:
+  `pow_empirical()` and `pow_grid()` take `ncores`, default `1L` (sequential).
+  A cluster can still be passed to `pow_empirical()` as `cl`.
 * Results are labelled by `ergm`'s statistic names in a `term` column (e.g.
   `nodematch.gender`, `gwesp.fixed.0.5`), replacing the `key` column of
   `pow_calc()`, `pow_curve()`, `pow_fit()` and `pow_empirical()`.

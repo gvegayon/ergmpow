@@ -17,8 +17,8 @@ spec <- pow_spec(~ 1.0 * nodematch('gender'))
 cdir <- file.path(tempdir(), paste0("ergmpow-it-", as.integer(runif(1, 1e6, 1e7))))
 on.exit(unlink(cdir, recursive = TRUE), add = TRUE)
 
-options(ergmpow.cores = 2L)
-r <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = cdir)
+r <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = cdir,
+                   ncores = 2L)
 
 expect_true(all(c("n", "term", "truth", "E_eff", "rejects", "power",
                   "coverage", "mean_se") %in% names(r)))
@@ -39,9 +39,8 @@ expect_equal(r$rejects, r2$rejects)
 expect_equal(r$mean_se, r2$mean_se)
 
 # Results must not depend on how many cores the work happened to be split over.
-options(ergmpow.cores = 1L)
-r3 <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = NULL)
-options(ergmpow.cores = 2L)
+r3 <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = NULL,
+                    ncores = 1L)
 expect_equal(r$rejects, r3$rejects)
 
 # ---- a fit that runs out of time is killed, not waited for ---------------------

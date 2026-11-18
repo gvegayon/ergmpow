@@ -14,7 +14,6 @@ g <- pow_grid(
   n         = c(5, 20),
   net_sizes = c(15, 25),
   plot      = FALSE,
-  ncores    = 1,
   n_setups  = 6,
   n_draws   = 10,
   burnin    = 2000
