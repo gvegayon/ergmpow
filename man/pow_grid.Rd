@@ -4,7 +4,16 @@
 \alias{pow_grid}
 \title{Power over a grid of numbers of networks and network sizes}
 \usage{
-pow_grid(x, n, net_sizes, alpha = 0.05, plot = interactive(), ncores = 1L, ...)
+pow_grid(
+  x,
+  n,
+  net_sizes,
+  alpha = 0.05,
+  plot = interactive(),
+  ncores = 1L,
+  cl = NULL,
+  ...
+)
 }
 \arguments{
 \item{x}{A design formula \verb{prior ~ effect sizes}, for example
@@ -24,8 +33,11 @@ Sizes below five are raised to five, as in \code{\link[=pow_net_prior]{pow_net_p
 number of networks and the network size, one colour per term. Needs
 \pkg{plotly}. Defaults to \code{TRUE} in an interactive session only.}
 
-\item{ncores}{Number of cores to run the sizes on. The default, \code{1L}, runs
-them one after the other.}
+\item{ncores}{Number of local workers to run the sizes on when \code{cl} is
+\code{NULL}. The default, \code{1L}, runs them one after the other.}
+
+\item{cl}{Optional cluster made with \code{\link[parallel:makeCluster]{parallel::makeCluster()}} to run the
+sizes on. Overrides \code{ncores}. See "Parallelism".}
 
 \item{...}{Simulation settings passed to \code{\link[=pow_information]{pow_information()}}: \code{n_setups},
 \code{n_draws}, \code{burnin} and \code{interval}.}
@@ -54,17 +66,26 @@ figure, which is easy to read for a parsimonious model and cluttered for one
 with many terms. In the latter case, subset the returned data frame and plot
 the terms of interest yourself.
 }
+\section{Parallelism}{
+
+
+The sizes are independent, so they can run on several workers. Pass a
+cluster in \code{cl} (from \code{\link[parallel:makeCluster]{parallel::makeCluster()}}) or a number of local workers
+in \code{ncores}; with neither, they run one after the other. The workers need
+\pkg{ergmpow} and its dependencies installed. They are given the calling
+session's library paths and \pkg{ergmpow} is loaded on them for you (from
+source, if you have it loaded with \code{devtools::load_all()}), or an error says
+why that was not possible.
+}
+
 \section{Optional packages}{
 
 
 Both are in \code{Suggests}, and neither is needed to get the results.
 \itemize{
-\item \pkg{parabar} runs the sizes in a background cluster and shows a progress
-bar. It is used when installed and \code{ncores > 1}. Otherwise the sizes are
-spread over forked processes, as in \code{\link[=pow_empirical]{pow_empirical()}} (not on Windows,
-where they run one after the other). The cluster's workers are fresh R
-sessions that load the \emph{installed} \pkg{ergmpow}, so with
-\code{devtools::load_all()} use \code{ncores = 1} or install the package first.
+\item \pkg{parabar} adds a progress bar. It is used when installed, \code{cl} is
+\code{NULL} and \code{ncores > 1}, and then it starts and stops the workers. Without
+it, \code{ncores} starts a plain \code{\link[parallel:makeCluster]{parallel::makeCluster()}} cluster instead.
 \item \pkg{plotly} draws the interactive figure of \code{plot = TRUE}. Without it the
 figure is skipped, with a warning, and the data frame is returned as usual.
 }

@@ -18,16 +18,23 @@
 #' with many terms. In the latter case, subset the returned data frame and plot
 #' the terms of interest yourself.
 #'
+#' @section Parallelism:
+#'
+#' The sizes are independent, so they can run on several workers. Pass a
+#' cluster in `cl` (from [parallel::makeCluster()]) or a number of local workers
+#' in `ncores`; with neither, they run one after the other. The workers need
+#' \pkg{ergmpow} and its dependencies installed. They are given the calling
+#' session's library paths and \pkg{ergmpow} is loaded on them for you (from
+#' source, if you have it loaded with `devtools::load_all()`), or an error says
+#' why that was not possible.
+#'
 #' @section Optional packages:
 #'
 #' Both are in `Suggests`, and neither is needed to get the results.
 #'
-#' * \pkg{parabar} runs the sizes in a background cluster and shows a progress
-#'   bar. It is used when installed and `ncores > 1`. Otherwise the sizes are
-#'   spread over forked processes, as in [pow_empirical()] (not on Windows,
-#'   where they run one after the other). The cluster's workers are fresh R
-#'   sessions that load the *installed* \pkg{ergmpow}, so with
-#'   `devtools::load_all()` use `ncores = 1` or install the package first.
+#' * \pkg{parabar} adds a progress bar. It is used when installed, `cl` is
+#'   `NULL` and `ncores > 1`, and then it starts and stops the workers. Without
+#'   it, `ncores` starts a plain [parallel::makeCluster()] cluster instead.
 #' * \pkg{plotly} draws the interactive figure of `plot = TRUE`. Without it the
 #'   figure is skipped, with a warning, and the data frame is returned as usual.
 #'
@@ -43,8 +50,10 @@
 #' @param plot Whether to draw a 3D scatter plot of the power against the
 #'   number of networks and the network size, one colour per term. Needs
 #'   \pkg{plotly}. Defaults to `TRUE` in an interactive session only.
-#' @param ncores Number of cores to run the sizes on. The default, `1L`, runs
-#'   them one after the other.
+#' @param ncores Number of local workers to run the sizes on when `cl` is
+#'   `NULL`. The default, `1L`, runs them one after the other.
+#' @param cl Optional cluster made with [parallel::makeCluster()] to run the
+#'   sizes on. Overrides `ncores`. See "Parallelism".
 #' @param ... Simulation settings passed to [pow_information()]: `n_setups`,
 #'   `n_draws`, `burnin` and `interval`.
 #'
@@ -102,6 +111,7 @@ pow_grid <- function(
     alpha  = 0.05,
     plot   = interactive(),
     ncores = 1L,
+    cl     = NULL,
     ...
 ) {
   stopifnot(
@@ -109,7 +119,8 @@ pow_grid <- function(
     is.numeric(net_sizes), length(net_sizes) >= 1L, all(net_sizes > 0),
     is.numeric(alpha), length(alpha) == 1L, alpha > 0, alpha < 1,
     is.logical(plot), length(plot) == 1L, !is.na(plot),
-    is.numeric(ncores), length(ncores) == 1L, ncores >= 1
+    is.numeric(ncores), length(ncores) == 1L, ncores >= 1,
+    is.null(cl) || inherits(cl, "cluster")
   )
   if (!inherits(x, "formula") || length(x) != 3L) {
     stop("`x` must be a design formula such as ",
@@ -139,7 +150,8 @@ pow_grid <- function(
     out
   }
 
-  use_parabar <- ncores > 1 && requireNamespace("parabar", quietly = TRUE)
+  use_parabar <- is.null(cl) && ncores > 1 &&
+    requireNamespace("parabar", quietly = TRUE)
   experiments <- if (use_parabar) {
     backend <- parabar::start_backend(
       cores        = ncores,
@@ -147,17 +159,10 @@ pow_grid <- function(
       backend_type = "async"
     )
     on.exit(parabar::stop_backend(backend), add = TRUE)
+    pow_backend_ready(backend)
     parabar::par_lapply(backend, net_sizes, one_size, ...)
   } else {
-    pow_lapply(net_sizes, one_size, ..., ncores = as.integer(ncores))
-  }
-
-  # mclapply() hands a failed size back as a "try-error" instead of stopping.
-  failed <- vapply(experiments, inherits, logical(1L), what = "try-error")
-  if (any(failed)) {
-    stop("Failed for network size ", net_sizes[failed][1L], ": ",
-         conditionMessage(attr(experiments[failed][[1L]], "condition")),
-         call. = FALSE)
+    pow_lapply(net_sizes, one_size, ..., cl = cl, ncores = as.integer(ncores))
   }
 
   out <- do.call(rbind, experiments)

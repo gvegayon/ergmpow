@@ -81,30 +81,24 @@ unlink(dd, recursive = TRUE)
 
 # ---- running on a cluster -------------------------------------------------------
 #
-# A cluster replaces forked processes, and must give the same answer: each task
-# seeds itself, so nothing depends on which worker ran it. Workers need the
-# package installed, so this runs only when ergmpow is (as under R CMD check),
-# not when it is loaded from source with devtools.
+# A cluster you bring must give the same answer as `ncores`: each task seeds
+# itself, so nothing depends on which worker ran it. The workers are made ready
+# for you (library paths, ergmpow loaded), whether ergmpow is installed or loaded
+# from source with devtools.
 
 expect_error(
   pow_empirical(prior, spec, n_grid = 4, E = 2, cache_dir = NULL, cl = "not a cluster"),
   "cluster"
 )
-if (!is.null(utils::packageDescription("ergmpow")$Built) &&
-    requireNamespace("parallel", quietly = TRUE)) {
-  cl <- parallel::makeCluster(2L)
-  set_libs <- function(p) .libPaths(p)
-  environment(set_libs) <- globalenv()   # `.libPaths` itself is a closure: shipping it would change a copy
-  parallel::clusterCall(cl, set_libs, .libPaths())
-  rc <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = NULL, cl = cl)
-  expect_equal(rc$rejects, r3$rejects)
-  expect_equal(rc$mean_se, r3$mean_se)
+cl <- parallel::makeCluster(2L)
+rc <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = NULL, cl = cl)
+expect_equal(rc$rejects, r3$rejects)
+expect_equal(rc$mean_se, r3$mean_se)
 
-  # ...also under a non-default generator, which workers must be told about.
-  old_kind <- RNGkind("L'Ecuyer-CMRG")
-  rs <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 3, cache_dir = NULL)
-  rcl <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 3, cache_dir = NULL, cl = cl)
-  RNGkind(old_kind[1L], old_kind[2L], old_kind[3L])
-  parallel::stopCluster(cl)
-  expect_equal(rcl$mean_se, rs$mean_se)
-}
+# ...also under a non-default generator, which workers must be told about.
+old_kind <- RNGkind("L'Ecuyer-CMRG")
+rs <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 3, cache_dir = NULL)
+rcl <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 3, cache_dir = NULL, cl = cl)
+RNGkind(old_kind[1L], old_kind[2L], old_kind[3L])
+parallel::stopCluster(cl)
+expect_equal(rcl$mean_se, rs$mean_se)

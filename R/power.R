@@ -199,15 +199,15 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' the same call gives the same answer on a laptop and on a cluster.
 #'
 #' The \eqn{|\texttt{n\_grid}| \times E} tasks are independent. By default they
-#' run one after the other. With `ncores` above one they run in that many forked
-#' processes; that is limited to one machine and falls back to sequential on
-#' Windows. To use more machines, or any parallel backend, pass a cluster in
-#' `cl`: tasks are then handed out one at a
-#' time to whichever worker is free, so slow fits do not hold up the rest. Each
-#' worker needs \pkg{ergmpow} and its dependencies (\pkg{ergm},
-#' \pkg{callr}) installed, not just loaded in the calling session, and `cache_dir`
-#' must be on a file system every worker can see if you want the cache to be
-#' shared.
+#' run one after the other. With `ncores` above one, a cluster of that many local
+#' workers is started for the call and stopped afterwards. To use more machines,
+#' or any parallel backend, pass your own cluster in `cl`. Either way tasks are
+#' handed out one at a time to whichever worker is free, so slow fits do not
+#' hold up the rest. Each worker needs \pkg{ergmpow} and its dependencies
+#' (\pkg{ergm}, \pkg{callr}) installed, and gets the calling session's library
+#' paths and \pkg{ergmpow} loaded for you, or an error saying it could not.
+#' `cache_dir` must be on a file system every worker can see if you want the
+#' cache to be shared.
 #'
 #' When `cache_dir` is not `NULL`, every task's result is stored under a key made
 #' of the prior, the specification, \eqn{n}, \eqn{r}, `seed`, `control`, `alpha`
@@ -242,10 +242,10 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #'   which kills the fit's R session at that point. A fit that times out counts
 #'   as failed. `Inf` disables the limit.
 #' @param cl Optional cluster made with [parallel::makeCluster()], to run the
-#'   replicates on instead of forked processes, for instance on an HPC system.
-#'   See "Reproducibility, caching and parallelism".
-#' @param ncores Number of forked processes to run the replicates on when `cl`
-#'   is `NULL`. The default, `1L`, runs them sequentially.
+#'   replicates on, for instance on an HPC system. Overrides `ncores`. See
+#'   "Reproducibility, caching and parallelism".
+#' @param ncores Number of local workers to run the replicates on when `cl` is
+#'   `NULL`. The default, `1L`, runs them sequentially.
 #' @param seed Base seed. Each (sample size, replicate) task derives its own
 #'   seed from this, so results are reproducible and independent of the order
 #'   tasks happen to complete in under parallel execution.
@@ -365,7 +365,7 @@ pow_empirical <- function(
     message("pow_empirical(): ", nrow(tasks), " fits over ",
             length(n_grid), " sample sizes on ",
             if (is.null(cl)) ncores else length(cl),
-            if (is.null(cl)) " cores" else " cluster workers")
+            if (is.null(cl)) " local workers" else " cluster workers")
   }
   res <- pow_lapply(seq_len(nrow(tasks)), run_one, cl = cl, ncores = ncores)
 
