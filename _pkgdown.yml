@@ -30,6 +30,7 @@ reference:
     contents:
       - pow_calc
       - pow_curve
+      - pow_grid
       - pow_information
       - pow_calibrate
   - title: Simulation and fitting

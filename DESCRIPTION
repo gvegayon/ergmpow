@@ -33,6 +33,8 @@ Imports:
     tools,
     utils
 Suggests:
+    parabar,
+    plotly,
     tinytest,
     quarto,
     pkgdown

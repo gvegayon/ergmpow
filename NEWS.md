@@ -66,6 +66,13 @@
 
 ## New features
 
+* **`pow_grid()` maps power over the number of networks and the network
+  size.** It evaluates `pow_curve()` at every size in `net_sizes`, replacing the
+  prior's size distribution with that size, and returns the usual `term`, `n`,
+  `power` and `se` columns plus `net_size`. `parabar` (a progress bar and a
+  background cluster) and `plotly` (an interactive 3D figure) are optional:
+  without them the sizes run on forked processes and the figure is skipped.
+
 * **A calibrated, unconditional mode.** Giving the prior a fixed
   `edges_logn ~ -1` and a scalar target `mean_degree ~ 3` drops the edge-count
   constraint. Network $i$ is simulated from an unconditional ERGM whose edges
