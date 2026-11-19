@@ -56,6 +56,14 @@
   `pow_sim_networks()` returns a `"mean_degree"` attribute alongside
   `"density"`, and a new `gamma(shape, rate)` distribution suits mean-degree
   priors.
+* **Parallelism is opt-in and runs on clusters.** There is no `ergmpow.cores`
+  option and no default of several cores any more: `pow_empirical()` and
+  `pow_grid()` take `ncores`, default `1L` (sequential), which starts a local
+  cluster for the call, or a cluster of your own in `cl`. Workers are set up for
+  you: they get the calling session's library paths and load `ergmpow`
+  (from source, under `devtools::load_all()`), or an error says why they
+  could not. Forked processes are no longer used, so this also works on
+  Windows.
 * Results are labelled by `ergm`'s statistic names in a `term` column (e.g.
   `nodematch.gender`, `gwesp.fixed.0.5`), replacing the `key` column of
   `pow_calc()`, `pow_curve()`, `pow_fit()` and `pow_empirical()`.
@@ -65,6 +73,13 @@
   term has to follow.
 
 ## New features
+
+* **`pow_grid()` maps power over the number of networks and the network
+  size.** It evaluates `pow_curve()` at every size in `net_sizes`, replacing the
+  prior's size distribution with that size, and returns the usual `term`, `n`,
+  `power` and `se` columns plus `net_size`. `parabar` (a progress bar and a
+  background cluster) and `plotly` (an interactive 3D figure) are optional:
+  without them the sizes run on forked processes and the figure is skipped.
 
 * **A calibrated, unconditional mode.** Giving the prior a fixed
   `edges_logn ~ -1` and a scalar target `mean_degree ~ 3` drops the edge-count
