@@ -31,6 +31,9 @@ effects <- function(...) {
   out
 }
 
+# Studies with their own build script, which defines the study's element.
+source("data-raw/studies/goodreau2009.R", local = TRUE)
+
 pow_studies <- list(
 
   lubbers2007 = list(
@@ -136,68 +139,7 @@ pow_studies <- list(
     )
   ),
 
-  goodreau2009 = list(
-    citation    = "Goodreau, Kitts & Morris (2009)",
-    journal     = "Demography",
-    doi         = "10.1353/dem.0.0045",
-    design      = paste(
-      "One ERGM per Add Health school (59 schools, 71-2,209 students), on",
-      "mutual, undirected friendship ties, with GWESP at decay 0.25."
-    ),
-    data        = "Add Health, restricted-use contract.",
-    note        = "The paper gives the share of positive estimates, not tests.",
-    assumptions = c(
-      "A small school: 100-300 students.",
-      "60% White, 15% Black, 5% Hispanic and 20% other.",
-      "Mean degree of 3-4.",
-      "GWESP of 1.8, the level the paper reports for larger schools."
-    ),
-    priors      = list(
-      school = list(
-        size         ~ uniform(100, 300),
-        mean_degree  ~ uniform(3, 4),
-        node('race') ~ categorical(c(0.6, 0.15, 0.05, 0.2))
-      )
-    ),
-    models      = list(
-      main = list(
-        prior = "school",
-        spec  = ~ c(0.777, 2.486, 0.492) *
-          nodematch('race', diff = TRUE, levels = I(1:3)) +
-          1.8 * gwesp(0.25, fixed = TRUE)
-      )
-    ),
-    effects     = effects(
-      list(
-        effect = "Hispanic homophily, one school",
-        hypothesis = "Students prefer same-race friends",
-        observed = "Assortative in 25 of 40 schools (median 0.492)",
-        result = "null", model = "main", term = "nodematch.race.3", n = 1,
-        estimate = 0.492
-      ),
-      list(
-        effect = "Hispanic homophily, pooled over 40 schools",
-        hypothesis = "Students prefer same-race friends",
-        observed = "Not fitted (per-school models only)",
-        result = "null", model = "main", term = "nodematch.race.3", n = 40,
-        estimate = 0.492
-      ),
-      list(
-        effect = "White homophily, one school",
-        hypothesis = "Students prefer same-race friends",
-        observed = "Assortative in 53 of 58 schools (median 0.777)",
-        result = "significant", model = "main", term = "nodematch.race.1",
-        n = 1, estimate = 0.777
-      ),
-      list(
-        effect = "Black homophily, one school",
-        hypothesis = "Students prefer same-race friends",
-        observed = "Assortative in 35 of 37 schools (median 2.486)",
-        result = "significant", model = "main", term = "nodematch.race.2",
-        n = 1, estimate = 2.486
-      )
-    )
-  ),
+  goodreau2009 = goodreau2009,
 
   mcfarland2014 = list(
     citation    = "McFarland et al. (2014)",

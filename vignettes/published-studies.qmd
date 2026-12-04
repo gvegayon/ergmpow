@@ -100,15 +100,29 @@ res$lubbers2007[, c("effect", "result", "n", "power", "se_ergmpow", "n_80")]
 
 ## 2. Goodreau, Kitts & Morris (2009): racial homophily across schools
 
-- **Design.** One ERGM per Add Health school (71--2,209 students), on mutual, undirected friendship ties, with GWESP at decay 0.25.
+From @goodreauBirdsFeatherFriend2009:
+
+- **Design.** One ERGM per Add Health school group (59 groups, 71--2,209 students). A group is a school covering grades 7--12, or a high school together with its feeder school; ties between students of the two buildings count. Ties are mutual friendships among students on the rosters who took the survey, and the models are fit without conditioning on the edge count, with GWESP at decay 0.25.
 
 - **Hypothesis.** Students prefer same-race friends, over and above triad closure.
 
 - **Null.** Hispanic students were assortative in only 25 of 40 schools (median 0.492), with negative estimates concentrated where Hispanics were a small minority.
 
-- **Significant.** White students were assortative in 53 of 58 schools (median 0.777), and Black students in 35 of 37 (median 2.486). The paper gives the share of positive estimates, not tests.
+- **Significant.** White students were assortative in 53 of 58 schools (median 0.777), and Black students in 35 of 37 (median 2.486). The paper gives the share of positive estimates (its Table 1), not tests.
 
-The prior describes a small school: 100--300 students, 60% White, 15% Black, 5% Hispanic and 20% other, and a mean degree of 3--4 **(assumed)**. The GWESP effect is 1.8, the level the paper reports for larger schools. The question is the power of one school, as each was fitted on its own, and of a model pooled over 40 schools.
+The paper fits each school on its own and reports neither school sizes nor compositions. Instead of an average school, the case uses two real profiles that the `ergm` package makes public. `faux.magnolia.high` and `faux.mesa.high` were simulated from ERGMs fit to Add Health schools, keeping each school's size, race composition and number of mutual friendships, and `data-raw/studies/goodreau2009.R` reads those numbers off them:
+
+- **A large school**, Magnolia: 1,461 students, mean degree 1.33, 4.7% Hispanic, so the Hispanic students are a small minority.
+
+- **A small school**, Mesa: 205 students, mean degree 1.98, 53.2% Hispanic, so they are the majority.
+
+Each school gets the paper's Table 1 medians for White, Black and Hispanic homophily, and two terms that compete with them:
+
+- race sociality (`nodefactor`) at 0, about the level in the paper's Figure 3;
+
+- GWESP read from Figure 4 **(assumed)**: about 1.8 for the large school, the level it settles at above about 750 students, and about 1.0 for the small one.
+
+Grade and sex terms are left out, as they barely change the power of the race effects. As in the paper, the edge count is not fixed: the edges coefficient is calibrated to each school's mean degree, with `edges_logn = -1`. Power is for one school, as each was fitted on its own. The number of networks for 80% power is then the number of schools like each one, of the same size and composition, that a model pooled over them would need.
 
 ```{r}
 #| label: goodreau
@@ -310,7 +324,7 @@ Volume and page numbers are left out until they are checked; the DOIs are from i
 
 - de la Haye, Robins, Mohr & Wilson (2010). Obesity-related behaviors in adolescent friendship networks. *Social Networks*. <https://doi.org/10.1016/j.socnet.2009.09.001>
 
-- Goodreau, Kitts & Morris (2009). Birds of a feather, or friend of a friend? *Demography*. <https://doi.org/10.1353/dem.0.0045>
+<!-- - Goodreau, Kitts & Morris (2009). Birds of a feather, or friend of a friend? *Demography*. <https://doi.org/10.1353/dem.0.0045> -->
 
 - Kretschmer et al. (2023). Comment on Smith et al. (2016). *American Journal of Sociology*. <https://doi.org/10.1086/727823>
 
