@@ -24,47 +24,22 @@ This is **scaffolding**:
 
 - it reports the power that `ergmpow` gives at the study's sample size.
 
-No data are used, only published numbers. Values the papers do not report are assumptions, marked **(assumed)**, and still need to be checked against the papers. Every input (priors, specifications and published effects) is in the `pow_studies` dataset, so this vignette only reads it; see `?pow_studies`. The cases and sources are tracked in [issue #28](https://github.com/gvegayon/ergmpow/issues/28).
+No data are used, only published numbers. Values the papers do not report are assumptions, marked **(assumed)**, and still need to be checked against the papers. Every input (priors, specifications and published effects) is in the `pow_studies` dataset, a list of `pow_study()` objects, and `pow_study_power()` computes the power of each effect, so this vignette only reads and summarizes them; see `?pow_studies` and `?pow_study`. The cases and sources are tracked in [issue #28](https://github.com/gvegayon/ergmpow/issues/28).
 
-Within a paper, the null and the significant effects come from one model, so they share the same prior and specification. Only terms that `ergmpow` can express are kept: dyadic covariates that are not functions of node attributes (such as common committee membership) are left out.
+A study holds one prior and one specification, the model behind its effects. A paper with several models, or with the same model fit to different kinds of networks, is split into several studies with the same citation and a `label` telling them apart. Only terms that `ergmpow` can express are kept: dyadic covariates that are not functions of node attributes (such as common committee membership) are left out.
 
-All cases use the package's default mode, which conditions each network on its edge count. Power is for a two-sided Wald test at the 5% level.
+Each case follows its paper on the edge count: Lubbers & Snijders and Snijders et al. condition on it, as the package does by default, while Goodreau et al. do not, so that case calibrates the edges coefficient to the mean degree instead. Power is for a two-sided Wald test at the 5% level.
 
 ```{r}
 #| label: setup
 library(ergmpow)
 set.seed(2810)
 
-# Power of each effect of a study in `pow_studies` at the study's number of
-# networks, and the number of networks of the same kind needed for 80% power.
-# Effects ergmpow cannot compute get NA.
-study_power <- function(study) {
-  eff <- study$effects
-  eff$power <- eff$se_ergmpow <- eff$n_80 <- NA_real_
-  info <- lapply(study$models, function(m) {
-    pow_information(
-      do.call(pow_net_prior, study$priors[[m$prior]]),
-      pow_spec(m$spec)
-    )
-  })
-  for (i in which(!is.na(eff$term))) {
-    x  <- info[[eff$model[i]]]
-    pc <- pow_curve(x, n = eff$n[i])
-    pc <- pc[pc$term == eff$term[i], ]
-    rq <- pow_calc(x, pow = 0.8)
-    eff$power[i]      <- pc$power
-    eff$se_ergmpow[i] <- pc$se
-    eff$n_80[i]       <- rq$n[rq$term == eff$term[i]]
-  }
-  cbind(study = study$citation, eff)
-}
+pow_studies
 
-# The inputs of a study: its priors and specifications.
-show_inputs <- function(study) {
-  str(study$priors, give.attr = FALSE)
-  lapply(study$models, `[[`, "spec")
-}
-res <- list()
+# The power of every effect, computed once; each case below shows its rows.
+res  <- pow_study_power(pow_studies)
+cols <- c("label", "effect", "result", "n", "power", "se_ergmpow", "n_required")
 ```
 
 ## 1. Lubbers (2003); Lubbers & Snijders (2007): classroom friendship
@@ -93,9 +68,9 @@ From @lubbersGroupCompositionNetwork2003 and @lubbersComparisonVariousApproaches
 
 ```{r}
 #| label: lubbers
-show_inputs(pow_studies$lubbers2007)
-res$lubbers2007 <- study_power(pow_studies$lubbers2007)
-res$lubbers2007[, c("effect", "result", "n", "power", "se_ergmpow", "n_80")]
+pow_studies$lubbers2007_boys
+pow_studies$lubbers2007_girls
+res[res$id %in% c("lubbers2007_boys", "lubbers2007_girls"), cols]
 ```
 
 ## 2. Goodreau, Kitts & Morris (2009): racial homophily across schools
@@ -126,9 +101,9 @@ Grade and sex terms are left out, as they barely change the power of the race ef
 
 ```{r}
 #| label: goodreau
-show_inputs(pow_studies$goodreau2009)
-res$goodreau2009 <- study_power(pow_studies$goodreau2009)
-res$goodreau2009[, c("effect", "result", "n", "power", "se_ergmpow", "n_80")]
+pow_studies$goodreau2009_large
+pow_studies$goodreau2009_small
+res[res$id %in% c("goodreau2009_large", "goodreau2009_small"), cols]
 ```
 
 ## 3. McFarland et al. (2014): network ecology and adolescent social structure
@@ -165,9 +140,10 @@ Preference similarity is the maximum distance minus the Euclidean distance betwe
 
 ```{r}
 #| label: leifeld
-show_inputs(pow_studies$leifeld2012)
-res$leifeld2012 <- study_power(pow_studies$leifeld2012)
-res$leifeld2012[, c("effect", "result", "n", "power", "se_ergmpow", "n_80")]
+pow_studies$leifeld2012_m1
+pow_studies$leifeld2012_m2
+pow_studies$leifeld2012_m4
+res[res$id %in% c("leifeld2012_m1", "leifeld2012_m2", "leifeld2012_m4"), cols]
 ```
 
 ## 5. Cranmer & Desmarais (2011): inferential network analysis
@@ -222,9 +198,8 @@ The data are public, so these shares can be replaced by the observed ones.
 
 ```{r}
 #| label: lazega
-show_inputs(pow_studies$snijders2006)
-res$snijders2006 <- study_power(pow_studies$snijders2006)
-res$snijders2006[, c("effect", "result", "n", "power", "se_ergmpow", "n_80")]
+pow_studies$snijders2006
+res[res$id %in% c("snijders2006"), cols]
 ```
 
 ## Cases not computed or excluded
@@ -239,22 +214,17 @@ res$snijders2006[, c("effect", "result", "n", "power", "se_ergmpow", "n_80")]
 
 ## Summary
 
-Power is at the study's own number of networks, with the published estimate as the effect size. The last column is the number of networks of the same kind needed for 80% power.
+Power is at the study's own number of networks, with the published estimate as the effect size. The last column is the number of networks of the same kind needed for 80% power. Studies that cannot be computed are in the tables too.
 
 ```{r}
 #| label: summary-helpers
-# Studies that cannot be computed still go in the tables.
-for (k in setdiff(names(pow_studies), names(res))) {
-  res[[k]] <- study_power(pow_studies[[k]])
-}
-all_effects <- do.call(rbind, res[names(pow_studies)])
-rownames(all_effects) <- NULL
-
 summary_table <- function(result) {
-  x <- all_effects[all_effects$result == result, ]
+  x <- res[res$result == result, ]
   knitr::kable(
     data.frame(
-      Paper                 = x$study,
+      Paper                 = ifelse(
+        is.na(x$label), x$citation, paste0(x$citation, ", ", x$label)
+      ),
       Effect                = x$effect,
       `Expected hypothesis` = x$hypothesis,
       Observed              = x$observed,
@@ -263,7 +233,8 @@ summary_table <- function(result) {
         is.na(x$power), "not computed", sprintf("%.2f", x$power)
       ),
       `Networks for 80%`    = ifelse(
-        is.na(x$n_80), "", format(ceiling(x$n_80), big.mark = ",")
+        is.na(x$n_required), "",
+        format(ceiling(x$n_required), big.mark = ",")
       ),
       check.names           = FALSE
     )
@@ -293,10 +264,12 @@ As a rough check on the priors, the standard errors `ergmpow` predicts at each s
 
 ```{r}
 #| label: se-check
-x <- all_effects[!is.na(all_effects$se) & !is.na(all_effects$se_ergmpow), ]
+x <- res[!is.na(res$se) & !is.na(res$se_ergmpow), ]
 knitr::kable(
   data.frame(
-    Paper          = x$study,
+    Paper          = ifelse(
+      is.na(x$label), x$citation, paste0(x$citation, ", ", x$label)
+    ),
     Effect         = x$effect,
     `Published SE` = x$se,
     `ergmpow SE`   = signif(x$se_ergmpow, 2),

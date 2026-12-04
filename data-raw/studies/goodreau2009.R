@@ -8,7 +8,8 @@
 # to real Add Health schools, keeping each school's size, race composition and
 # number of mutual friendships, so these three numbers are read off them here.
 #
-# Defines `goodreau2009`, the study's element of `pow_studies`.
+# Defines `goodreau2009_large` and `goodreau2009_small`, one pow_study() per
+# school.
 
 utils::data(
   list    = c("faux.magnolia.high", "faux.mesa.high"),
@@ -31,11 +32,11 @@ school_profile <- function(net) {
   )
 }
 
-# Arguments to pow_net_prior(): the school's size and race shares, and its mean
-# degree as the target of the calibrated (unconditional) mode.
+# The school's prior: its size and race shares, and its mean degree as the
+# target of the calibrated (unconditional) mode.
 school_prior <- function(p) {
   f <- function(x) stats::as.formula(x, env = globalenv())
-  list(
+  pow_net_prior(
     f(bquote(size ~ .(p$size))),
     f(bquote(mean_degree ~ .(p$mean_degree))),
     f(bquote(edges_logn ~ -1)),
@@ -59,20 +60,17 @@ school_spec <- function(p, gwesp) {
   )
 }
 
-large <- school_profile(faux.magnolia.high)
-small <- school_profile(faux.mesa.high)
-
-# One row per race effect and school; every effect is for a single school, as
-# the paper fit each school on its own.
-race_effects <- function(school, model, p) {
+# The three race effects for a school; each is for a single school, as the
+# paper fit each school on its own.
+race_effects <- function(school, p) {
   pct <- function(r) round(100 * p$shares[p$race == r], 1)
-  list(
+  effects(
     list(
       effect     = sprintf("Hispanic homophily, %s school (%s%% Hispanic)",
                            school, pct("Hisp")),
       hypothesis = "Students prefer same-race friends",
       observed   = "Assortative in 25 of 40 schools (median 0.492)",
-      result     = "null", model = model, term = "nodematch.race.3", n = 1,
+      result     = "null", term = "nodematch.race.3", n = 1,
       estimate   = 0.492
     ),
     list(
@@ -80,41 +78,25 @@ race_effects <- function(school, model, p) {
                            school, pct("White")),
       hypothesis = "Students prefer same-race friends",
       observed   = "Assortative in 53 of 58 schools (median 0.777)",
-      result     = "significant", model = model, term = "nodematch.race.1",
-      n = 1, estimate = 0.777
+      result     = "significant", term = "nodematch.race.1", n = 1,
+      estimate   = 0.777
     ),
     list(
       effect     = sprintf("Black homophily, %s school (%s%% Black)",
                            school, pct("Black")),
       hypothesis = "Students prefer same-race friends",
       observed   = "Assortative in 35 of 37 schools (median 2.486)",
-      result     = "significant", model = model, term = "nodematch.race.2",
-      n = 1, estimate = 2.486
+      result     = "significant", term = "nodematch.race.2", n = 1,
+      estimate   = 2.486
     )
   )
 }
 
-goodreau2009 <- list(
+# What the two studies share.
+goodreau <- list(
   citation    = "Goodreau, Kitts & Morris (2009)",
   journal     = "Demography",
   doi         = "10.1353/dem.0.0045",
-  design      = paste(
-    "One ERGM per Add Health school group (59 groups of grades 7-12, a high",
-    "school and its feeder school when needed; 71-2,209 students), on mutual",
-    "friendship ties within the group, fit without conditioning on the edge",
-    "count. The paper reports neither sizes nor compositions, so the case uses",
-    "two school profiles from the ergm package:",
-    sprintf(
-      "faux.magnolia.high (%d students, mean degree %.2f, %.1f%% Hispanic)",
-      large$size, large$mean_degree,
-      100 * large$shares[large$race == "Hisp"]
-    ),
-    sprintf(
-      "and faux.mesa.high (%d students, mean degree %.2f, %.1f%% Hispanic).",
-      small$size, small$mean_degree,
-      100 * small$shares[small$race == "Hisp"]
-    )
-  ),
   data        = paste(
     "Add Health (restricted use). The ergm package's faux.magnolia.high and",
     "faux.mesa.high are public networks simulated from fits to two schools."
@@ -126,9 +108,9 @@ goodreau2009 <- list(
   ),
   assumptions = c(
     paste(
-      "School size, race composition and mean degree are those of the ergm",
-      "package's faux.magnolia.high and faux.mesa.high, two of the Add Health",
-      "school profiles, not an average over the 59 schools."
+      "School size, race composition and mean degree are those of an ergm",
+      "package network, one of the Add Health school profiles, not an",
+      "average over the 59 schools."
     ),
     paste(
       "GWESP coefficient read from Figure 4: about 1.8 for the large school,",
@@ -143,20 +125,41 @@ goodreau2009 <- list(
       "Not conditioned on the edge count: the edges coefficient is calibrated",
       "to the school's mean degree, with edges_logn = -1."
     )
-  ),
-  priors      = list(
-    large = school_prior(large),
-    small = school_prior(small)
-  ),
-  models      = list(
-    large = list(prior = "large", spec = school_spec(large, 1.8)),
-    small = list(prior = "small", spec = school_spec(small, 1.0))
-  ),
-  effects     = do.call(effects, c(
-    race_effects("large", "large", large),
-    race_effects("small", "small", small)
-  ))
+  )
 )
 
-rm(faux.magnolia.high, faux.mesa.high, large, small, school_profile,
-   school_prior, school_spec, race_effects)
+design <- function(net, p) {
+  paste(
+    "One ERGM per Add Health school group (59 groups of grades 7-12, a high",
+    "school and its feeder school when needed; 71-2,209 students), on mutual",
+    "friendship ties within the group, fit without conditioning on the edge",
+    "count. The paper reports neither sizes nor compositions; this study uses",
+    sprintf(
+      "the profile of the ergm package's %s: %d students, mean degree %.2f,",
+      net, p$size, p$mean_degree
+    ),
+    sprintf("%.1f%% Hispanic.", 100 * p$shares[p$race == "Hisp"])
+  )
+}
+
+large <- school_profile(faux.magnolia.high)
+small <- school_profile(faux.mesa.high)
+
+goodreau2009_large <- do.call(pow_study, c(goodreau, list(
+  label   = "large school (faux.magnolia.high)",
+  design  = design("faux.magnolia.high", large),
+  prior   = school_prior(large),
+  spec    = school_spec(large, 1.8),
+  effects = race_effects("large", large)
+)))
+
+goodreau2009_small <- do.call(pow_study, c(goodreau, list(
+  label   = "small school (faux.mesa.high)",
+  design  = design("faux.mesa.high", small),
+  prior   = school_prior(small),
+  spec    = school_spec(small, 1.0),
+  effects = race_effects("small", small)
+)))
+
+rm(faux.magnolia.high, faux.mesa.high, large, small, goodreau, design,
+   school_profile, school_prior, school_spec, race_effects)

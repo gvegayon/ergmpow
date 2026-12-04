@@ -5,34 +5,12 @@
 \alias{pow_studies}
 \title{Published ERGM studies, as inputs to a power analysis}
 \format{
-A named list with one element per study. Each study is a list with:
-\describe{
-\item{\code{citation}, \code{journal}, \code{doi}}{The paper(s).}
-\item{\code{design}}{The networks the study used.}
-\item{\code{data}}{Where the data are, if they are available.}
-\item{\code{note}}{Why the study cannot be computed, or a caveat. \code{NULL} if
-none.}
-\item{\code{assumptions}}{Character vector of the values the paper does not
-report.}
-\item{\code{priors}}{Named list. Each element is a list of arguments to
-\code{\link[=pow_net_prior]{pow_net_prior()}} (formulas, and \code{directed} when the network is
-directed). \code{NULL} if the study cannot be computed.}
-\item{\code{models}}{Named list. Each element has \code{prior}, the name of an
-element of \code{priors}, and \code{spec}, a formula for \code{\link[=pow_spec]{pow_spec()}} with the
-published estimates as effect sizes. \code{NULL} if the study cannot be
-computed.}
-\item{\code{effects}}{A data frame with one row per published effect:
-\code{effect} (a label), \code{hypothesis}, \code{observed} (as published), \code{result}
-(\code{"null"} or \code{"significant"}), \code{model} and \code{term} (the element of
-\code{models} and the statistic it is tested on, \code{NA} if not computable),
-\code{n} (the number of networks), and the published \code{estimate} and \code{se}
-(\code{NA} if not reported). \code{estimate} is on the paper's scale, which can
-differ in sign from the term (see \code{assumptions}).}
-}
+A \link{pow_study_list}: a named list of \code{\link[=pow_study]{pow_study()}} objects, one per
+study. See \code{\link[=pow_study]{pow_study()}} for the elements of each.
 }
 \source{
-The papers' DOIs; the build script is \code{data-raw/pow_studies.R} in
-the package sources.
+The papers' DOIs; the build scripts are \code{data-raw/pow_studies.R}
+and \verb{data-raw/studies/} in the package sources.
 }
 \usage{
 pow_studies
@@ -42,19 +20,25 @@ Highly cited ERGM studies with null and significant results, and what is
 needed to compute with \code{ergmpow} the power their designs had. Only published
 numbers are used: the priors are built from each paper's descriptives, and
 the effect sizes are its estimates. Values a paper does not report are
-assumptions, listed in \code{assumptions}. \code{vignette("published-studies")} uses
-this dataset, and issue #28 tracks the cases.
+assumptions, listed in each study's \code{assumptions}.
+\code{vignette("published-studies")} uses this dataset, and issue #28 tracks the
+cases.
+}
+\details{
+Each study has one prior and one specification, so a paper with several
+models, or with the same model fit to different kinds of networks, is split
+into several studies that share the citation and differ in \code{label}: boys'
+and girls' networks for Lubbers, a large and a small school for Goodreau et
+al., and three models for Leifeld & Schneider.
 }
 \examples{
-names(pow_studies)
-s <- pow_studies$snijders2006
-s$effects[, c("effect", "observed", "term", "n")]
+pow_studies
+pow_studies$snijders2006
 \donttest{
-info <- pow_information(
-  do.call(pow_net_prior, s$priors[[s$models$m2$prior]]),
-  pow_spec(s$models$m2$spec)
-)
-pow_curve(info, n = 1)
+pow_study_power(pow_studies$snijders2006)
 }
+}
+\seealso{
+\code{\link[=pow_study_power]{pow_study_power()}} to compute the power of each effect.
 }
 \keyword{datasets}
