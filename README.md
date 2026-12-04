@@ -6,29 +6,40 @@
 
 ## Overview
 
-The `ergmpow` package provides functions to assist researchers in power
-calculations for ERG models. With `ergmpow`, users can estimate (a) the
-required number of networks for a multilevel ERG model, (b) the number
-of networks for egocentric models, (c) the number of nodes for snowball
-sampling, and (d) the number of time points for TERGM and STERGM models.
+The `ergmpow` package computes power and sample size for multilevel ERG
+models: given what you expect your networks to look like and the effect
+sizes you want to detect, it returns the number of networks you need to
+collect. It works for collections of independent, whole networks,
+directed or undirected, with nodal attributes. It does not (yet) cover
+egocentric designs, snowball sampling, or longitudinal models
+(TERGM/STERGM).
+
+Any `ergm` term with fixed coefficients can be part of the
+specification, including curved terms such as
+`gwesp(0.5, fixed = TRUE)`. Power is computed from the Fisher
+information of the model, estimated by simulation, so no ERGM is fitted
+to simulated data (see “Method” below).
 
 ## Usage
 
-A key aspect of power calculation is that we still need to some prior
-information about the networks we are sampling from. Two fundamental
-pieces of information the user must provide are a prior for the node
-count and a prior for the mean degree of the network. The mean degree is
-particularly important since it fixes each network’s number of edges,
-and we use that to compute conditional ERGMs: given the edge count is
-highly colinear with most ERG terms, this provides a strong prior for
-the model as a whole. We use mean degree rather than density because it
-stays comparable across network sizes: a density of 0.1 is a mean degree
-of about 1 in a 10-node network but about 10 in a 100-node one, whereas
-a mean-degree prior keeps the requested number of ties per node
-comparable across sizes. Realized mean degrees are subject to rounding
-and clipping to feasible edge counts, so their distribution can still
-depend on size, especially for small networks. We use the
-`pow_net_prior()` function:
+Power calculation needs prior information about the networks we are
+sampling from. The user provides a prior for the node count and for the
+mean degree, plus optionally priors for nodal attributes. Mean degree is
+used rather than density because it stays comparable across network
+sizes: a density of 0.1 is a mean degree of about 1 in a 10-node network
+but about 10 in a 100-node one. Realized mean degrees are subject to
+rounding and clipping to feasible edge counts, so their distribution can
+still depend on size, especially for small networks. We use the
+`pow_net_prior()` function. It has two modes:
+
+- **Conditional** (the default): each network gets a mean degree drawn
+  from the prior, which fixes its number of edges, and the model is
+  conditional on that edge count. Since the edge count is highly
+  collinear with most ERG terms, this keeps the model well behaved.
+- **Calibrated**: adding `edges_logn ~ -1` switches to an unconditional
+  ERGM, with `mean_degree` a single target. The `edges` coefficient is
+  calibrated (`pow_calibrate()`) so the prior-averaged mean degree
+  matches the target. See `?pow_net_prior`.
 
 ``` r
 # Loading the package
@@ -65,11 +76,11 @@ required_sample_size <- pow_calc(
 ```
 
 Power is computed for each coefficient separately, and the study needs
-the largest of the resulting sample sizes. `edges` is never reported:
-every network is conditioned on its own edge count, so there is no
-`edges` coefficient to test.
+the largest of the resulting sample sizes. `edges` is never reported: in
+the conditional mode there is no `edges` coefficient to test, and in the
+calibrated mode it is a nuisance parameter.
 
-Any `ergm` term with fixed coefficients can be used, for example
+Other `ergm` terms with fixed coefficients can be used too, for example
 `gwdegree(0.5, fixed = TRUE)`, `nodefactor('gender', levels = I(1:2))`
 or `absdiff('age')`. A curved term needs its decay fixed
 (`fixed = TRUE`), and a term that takes its levels from an attribute
@@ -82,6 +93,47 @@ a `binding` flag marking the term that sets the study’s sample size.
 `pow_curve()` gives power at chosen sample sizes instead. Both simulate
 the information once; `pow_information()` does that step on its own so
 the result can be reused.
+
+## Example: power for a GWESP term
+
+Suppose we plan to collect networks of 30 to 60 nodes with a mean degree
+of about 3, and want to detect a modest clustering effect,
+`gwesp(0.5, fixed = TRUE)` with a coefficient of 0.1. Because `gwesp` is
+strongly tied to the number of edges, we use the calibrated mode:
+
+``` r
+library(ergmpow)
+
+set.seed(1)
+net_desc <- pow_net_prior(
+  size        ~ uniform(30, 60),
+  mean_degree ~ 3,
+  edges_logn  ~ -1
+)
+
+req <- pow_calc(
+  net_desc ~ 0.1 * gwesp(0.5, fixed = TRUE),
+  pow = c(0.8, 0.9)
+)
+req
+```
+
+                 term theta power  n    n_mcse binding
+    1 gwesp.fixed.0.5   0.1   0.8 21 0.9125611    TRUE
+    2 gwesp.fixed.0.5   0.1   0.9 28 1.2216605    TRUE
+
+Here `n` is the number of networks needed for 80% and 90% power. The
+power at other sample sizes comes from the simulation already done:
+
+``` r
+pow_curve(attr(req, "information"), n = c(5, 10, 20, 40))
+```
+
+                 term  n     power         se
+    1 gwesp.fixed.0.5  5 0.2835975 0.07205770
+    2 gwesp.fixed.0.5 10 0.5010566 0.05095249
+    3 gwesp.fixed.0.5 20 0.7926325 0.03602885
+    4 gwesp.fixed.0.5 40 0.9753080 0.02547625
 
 ## Method: power from the information matrix
 
@@ -136,6 +188,10 @@ flowchart LR
   info -->|Wald, closed form| out[Power curve and<br>required sample size]
 ```
 
+In the calibrated mode the networks are not conditioned on their edge
+count. The information then also covers the `edges` coefficient, and
+inverting the full matrix accounts for estimating it.
+
 **Why this approach.** On a set of 30 simulated study designs, power
 from the information matrix had a correlation of 0.994 with empirical
 power from fitted ERGMs (mean absolute error 0.020). Each design took
@@ -148,9 +204,9 @@ small-sample correction is being developed (see
 [\#19](https://github.com/gvegayon/ergmpow/issues/19)).
 
 The simulation and fitting functions (`pow_sim_networks()`, `pow_fit()`,
-`pow_empirical()`) remain in the package as a validation tool. You can
-simulate at the predicted sample size and check that realised power
-lands on target.
+`pow_empirical()`) remain in the package as a validation tool (for the
+conditional mode only). You can simulate at the predicted sample size
+and check that realised power lands on target.
 
 ## Project history
 

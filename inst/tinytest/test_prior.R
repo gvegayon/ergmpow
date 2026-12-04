@@ -76,6 +76,50 @@ expect_error(
   "Could not evaluate"
 )
 
+# Variables come from where the formula is written, so priors can be built in
+# a simulation loop or inside a function; functions are still restricted.
+n_min <- 30
+pars <- list(n_max = 60, k = c(2, 4))
+attr_name <- "gender"
+p3 <- pow_net_prior(
+  size            ~ uniform(n_min, pars$n_max),
+  mean_degree     ~ uniform(pars$k[1], pars[["k"]][2]),
+  node(attr_name) ~ bernoulli(p = 0.5)
+)
+expect_equal(p3$size$args, list(min = 30, max = 60))
+expect_equal(p3$mean_degree$args, list(min = 2, max = 4))
+expect_equal(names(p3$nodes), "gender")
+
+make_prior <- function(n) {
+  pow_net_prior(size ~ constant(n), mean_degree ~ 3)
+}
+expect_equal(make_prior(40)$size$args$value, 40)
+
+# A variable named like a distribution parameter does not leak into the DSL.
+min <- 1000
+expect_equal(pow_net_prior(size ~ uniform(min = 10, max = 20),
+                           mean_degree ~ 3)$size$args$min, 10)
+rm(min)
+
+# A variable holding NULL is passed as NULL, not dropped from the call:
+# `weights[idx]` is empty and must fail, and `c(optional, 20)` is just 20.
+idx <- NULL
+weights <- c(0.25, 0.75)
+expect_error(
+  pow_net_prior(size ~ 20, mean_degree ~ 3,
+                node('group') ~ categorical(weights[idx])),
+  "Could not evaluate"
+)
+optional <- NULL
+expect_equal(pow_net_prior(size ~ uniform(c(optional, 20), 30),
+                           mean_degree ~ 3)$size$args$min, 20)
+
+# Undefined variables say so.
+expect_error(
+  pow_net_prior(size ~ uniform(10, no_such_var), mean_degree ~ 3),
+  "no_such_var"
+)
+
 # Density is no longer a prior: the error says what to use instead and how to
 # convert.
 expect_error(
