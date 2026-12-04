@@ -8,36 +8,27 @@ knitr:
   opts_chunk:
     collapse: true
     comment: "#>"
+bibliography: 
+  - references.bib
 ---
 
 <!-- Generated using AI (Claude). Not yet reviewed by a human. -->
 
-Several highly cited ERGM studies report that a hypothesized effect was not
-significant. A null result means little unless the study had a reasonable
-chance of detecting the effect. This vignette asks what power each study's
-design had according to `ergmpow`, both for the effects that came out null and,
-as a contrast, for effects that came out significant.
+Several highly cited ERGM studies report that a hypothesized effect was not significant. A null result means little unless the study had a reasonable chance of detecting the effect. This vignette asks what power each study's design had according to `ergmpow`, both for the effects that came out null and, as a contrast, for effects that came out significant.
 
 This is **scaffolding**:
-- each case builds a prior from the study's published descriptives (number and
-  size of networks, ties per node, attribute shares);
+
+- each case builds a prior from the study's published descriptives (number and size of networks, ties per node, attribute shares);
+
 - the published estimates are the effect sizes;
+
 - it reports the power that `ergmpow` gives at the study's sample size.
 
-No data are used, only published numbers. Values the papers do not report are
-assumptions, marked **(assumed)**, and still need to be checked against the
-papers. Every input (priors, specifications and published effects) is in
-the `pow_studies` dataset, so this vignette only reads it; see `?pow_studies`.
-The cases and sources are tracked in
-[issue #28](https://github.com/gvegayon/ergmpow/issues/28).
+No data are used, only published numbers. Values the papers do not report are assumptions, marked **(assumed)**, and still need to be checked against the papers. Every input (priors, specifications and published effects) is in the `pow_studies` dataset, so this vignette only reads it; see `?pow_studies`. The cases and sources are tracked in [issue #28](https://github.com/gvegayon/ergmpow/issues/28).
 
-Within a paper, the null and the significant effects come from one model, so
-they share the same prior and specification. Only terms that `ergmpow` can
-express are kept: dyadic covariates that are not functions of node attributes
-(such as common committee membership) are left out.
+Within a paper, the null and the significant effects come from one model, so they share the same prior and specification. Only terms that `ergmpow` can express are kept: dyadic covariates that are not functions of node attributes (such as common committee membership) are left out.
 
-All cases use the package's default mode, which conditions each network on its
-edge count. Power is for a two-sided Wald test at the 5% level.
+All cases use the package's default mode, which conditions each network on its edge count. Power is for a two-sided Wald test at the 5% level.
 
 ```{r}
 #| label: setup
@@ -78,23 +69,20 @@ res <- list()
 
 ## 1. Lubbers (2003); Lubbers & Snijders (2007): classroom friendship
 
-- **Design.** Boys' and girls' liking networks in 57 Dutch junior-high
-  classes, 10--20 students each, at most three nominations. The ML Markov
-  estimates pool 35 boys' and 34 girls' networks; the ethnicity effect only
-  pools the 23 and 24 networks with any ethnic variation.
-- **Null.** Students prefer classmates with the same ethnic status:
-  `difethnic` of -0.070 (SE 0.105) for boys and -0.161 (SE 0.095) for girls.
-- **Significant.** Students who attended the same primary school are more
-  likely to be friends: 0.750 (SE 0.066) for boys and 0.671 (SE 0.053) for
-  girls. Reciprocity is 2.015 (boys) and 2.048 (girls).
+From @lubbersGroupCompositionNetwork2003 and @lubbersComparisonVariousApproaches2007:
 
-`difethnic` is the negative of `nodematch()` on a binary minority indicator,
-so the effects are 0.070 and 0.161 on `nodematch('minority')`. Some
-assumptions:
-- Minority students are 11% overall, but concentrated in the networks that
-  have any, so the prior uses 20% **(assumed)**.
-- The primary-school shares (40%, 30%, 20%, 10%) and the mean out-degree of
-  2.5--3 are **(assumed)**.
+- **Design.** Boys' and girls' liking networks in 57 Dutch junior-high classes, 10--20 students each, at most three nominations. The ML Markov estimates pool 35 boys' and 34 girls' networks; the ethnicity effect only pools the 23 and 24 networks with any ethnic variation.
+
+- **Null.** Students prefer classmates with the same ethnic status: `difethnic` of -0.070 (SE 0.105) for boys and -0.161 (SE 0.095) for girls.
+
+- **Significant.** Students who attended the same primary school are more likely to be friends: 0.750 (SE 0.066) for boys and 0.671 (SE 0.053) for girls. Reciprocity is 2.015 (boys) and 2.048 (girls).
+
+`difethnic` is the negative of `nodematch()` on a binary minority indicator, so the effects are 0.070 and 0.161 on `nodematch('minority')`. Some assumptions:
+
+- Minority students are 11% overall, but concentrated in the networks that have any, so the prior uses 20% **(assumed)**.
+
+- The primary-school shares (40%, 30%, 20%, 10%) and the mean out-degree of 2.5--3 are **(assumed)**.
+
 - The 2-star, transitivity and cyclicity terms are left out.
 
 ```{r}
@@ -106,22 +94,15 @@ res$lubbers2007[, c("effect", "result", "n", "power", "se_ergmpow", "n_80")]
 
 ## 2. Goodreau, Kitts & Morris (2009): racial homophily across schools
 
-- **Design.** One ERGM per Add Health school (71--2,209 students), on mutual,
-  undirected friendship ties, with GWESP at decay 0.25.
-- **Hypothesis.** Students prefer same-race friends, over and above triad
-  closure.
-- **Null.** Hispanic students were assortative in only 25 of 40 schools
-  (median 0.492), with negative estimates concentrated where Hispanics were a
-  small minority.
-- **Significant.** White students were assortative in 53 of 58 schools
-  (median 0.777), and Black students in 35 of 37 (median 2.486). The paper
-  gives the share of positive estimates, not tests.
+- **Design.** One ERGM per Add Health school (71--2,209 students), on mutual, undirected friendship ties, with GWESP at decay 0.25.
 
-The prior describes a small school: 100--300 students, 60% White, 15% Black,
-5% Hispanic and 20% other, and a mean degree of 3--4 **(assumed)**. The GWESP
-effect is 1.8, the level the paper reports for larger schools. The question is
-the power of one school, as each was fitted on its own, and of a model pooled
-over 40 schools.
+- **Hypothesis.** Students prefer same-race friends, over and above triad closure.
+
+- **Null.** Hispanic students were assortative in only 25 of 40 schools (median 0.492), with negative estimates concentrated where Hispanics were a small minority.
+
+- **Significant.** White students were assortative in 53 of 58 schools (median 0.777), and Black students in 35 of 37 (median 2.486). The paper gives the share of positive estimates, not tests.
+
+The prior describes a small school: 100--300 students, 60% White, 15% Black, 5% Hispanic and 20% other, and a mean degree of 3--4 **(assumed)**. The GWESP effect is 1.8, the level the paper reports for larger schools. The question is the power of one school, as each was fitted on its own, and of a model pooled over 40 schools.
 
 ```{r}
 #| label: goodreau
@@ -132,43 +113,35 @@ res$goodreau2009[, c("effect", "result", "n", "power", "se_ergmpow", "n_80")]
 
 ## 3. McFarland et al. (2014): network ecology and adolescent social structure
 
-- **Hypothesis.** Classroom features (electivity, selectivity) shape the
-  hierarchy of the friendship network.
-- **Null.** "Electivity and selectivity have no effect on hierarchy", in 35
-  classrooms; the authors say they "lack the statistical power".
+- **Hypothesis.** Classroom features (electivity, selectivity) shape the hierarchy of the friendship network.
 
-**Not computed.** These are network-level moderators, which `ergmpow` cannot
-specify yet.
+- **Null.** "Electivity and selectivity have no effect on hierarchy", in 35 classrooms; the authors say they "lack the statistical power".
+
+**Not computed.** These are network-level moderators, which `ergmpow` cannot specify yet.
 
 ## 4. Leifeld & Schneider (2012): information exchange in policy networks
 
-- **Design.** One directed network of 30 actors (German toxic chemicals
-  policy, 1983/84), for political and for technical information exchange.
-- **Null.** Similar policy preferences lead to more political information
-  exchange (H1a) and less technical exchange (H1b). With controls, preference
-  similarity is 0.09 (SE 0.07) in the political network and -0.04 (SE 0.13)
-  in the technical one. H1a is only partly supported and H1b is not.
-- **Significant.**
-  - Without controls (Model 1), preference similarity is 0.18 (SE 0.06) in
-    the political network.
-  - Governmental actors receive more political information: 0.58 (SE 0.06).
-  - Scientific actors send more technical information: 1.40 (SE 0.11).
-  - Interest groups exchange political information among themselves: 1.27
-    (SE 0.16).
+- **Design.** One directed network of 30 actors (German toxic chemicals policy, 1983/84), for political and for technical information exchange.
 
-Preference similarity is the maximum distance minus the Euclidean distance
-between actors' positions on six issues, so it runs from 0 to about 4.9. Here
-it is approximated by `absdiff()` on a one-dimensional preference score with
-SD 2, which gives a mean distance of about 2.3; the effect changes sign
-**(assumed)**. Other assumptions:
-- The actor types are 30% governmental, 15% scientific, 40% interest groups
-  and 15% other **(assumed)**.
-- The mean out-degree is 9--12 in the political network and 2--3 in the
-  technical one **(assumed)**. That is a rough reading of the edges
-  coefficients in Models 1 and 3.
-- The full models also include common committees, influence attribution and
-  the other type of communication. Those are dyadic covariates that do not
-  come from node attributes, so they are left out.
+- **Null.** Similar policy preferences lead to more political information exchange (H1a) and less technical exchange (H1b). With controls, preference similarity is 0.09 (SE 0.07) in the political network and -0.04 (SE 0.13) in the technical one. H1a is only partly supported and H1b is not.
+
+- **Significant.**
+
+  - Without controls (Model 1), preference similarity is 0.18 (SE 0.06) in the political network.
+
+  - Governmental actors receive more political information: 0.58 (SE 0.06).
+
+  - Scientific actors send more technical information: 1.40 (SE 0.11).
+
+  - Interest groups exchange political information among themselves: 1.27 (SE 0.16).
+
+Preference similarity is the maximum distance minus the Euclidean distance between actors' positions on six issues, so it runs from 0 to about 4.9. Here it is approximated by `absdiff()` on a one-dimensional preference score with SD 2, which gives a mean distance of about 2.3; the effect changes sign **(assumed)**. Other assumptions:
+
+- The actor types are 30% governmental, 15% scientific, 40% interest groups and 15% other **(assumed)**.
+
+- The mean out-degree is 9--12 in the political network and 2--3 in the technical one **(assumed)**. That is a rough reading of the edges coefficients in Models 1 and 3.
+
+- The full models also include common committees, influence attribution and the other type of communication. Those are dyadic covariates that do not come from node attributes, so they are left out.
 
 ```{r}
 #| label: leifeld
@@ -179,49 +152,50 @@ res$leifeld2012[, c("effect", "result", "n", "power", "se_ergmpow", "n_80")]
 
 ## 5. Cranmer & Desmarais (2011): inferential network analysis
 
-- **Hypotheses.** (a) Members of Congress of the same party cosponsor each
-  other's bills more. (b) Pairs of democracies fight less (the democratic
-  peace).
-- **Null.** (a) Shared party goes from 0.0688 (SE 0.0257) to 0.0029 (SE
-  0.0062) once network terms are added. (b) In a temporal ERGM the
-  democratic-peace effect cannot be told apart from zero.
-- **Significant.** Same state, 2.09 (SE 0.029), and ideological distance,
-  -1.05 (SE 0.027), in the full cosponsorship model.
+- **Hypotheses.** (a) Members of Congress of the same party cosponsor each other's bills more. (b) Pairs of democracies fight less (the democratic peace).
 
-**Not computed.** The cosponsorship network has 435 members and a density of
-20--50%, too large and dense for a quick scaffold. Its standard errors are
-already small, so (a) looks like collinearity with ideology rather than low
-power. (b) is a temporal ERGM, which is outside the package.
+- **Null.** (a) Shared party goes from 0.0688 (SE 0.0257) to 0.0029 (SE 0.0062) once network terms are added. (b) In a temporal ERGM the democratic-peace effect cannot be told apart from zero.
+
+- **Significant.** Same state, 2.09 (SE 0.029), and ideological distance, -1.05 (SE 0.027), in the full cosponsorship model.
+
+**Not computed.** The cosponsorship network has 435 members and a density of 20--50%, too large and dense for a quick scaffold. Its standard errors are already small, so (a) looks like collinearity with ideology rather than low power. (b) is a temporal ERGM, which is outside the package.
 
 ## 6. Smith et al. (2016); Kretschmer et al. (2023): ethnic composition
 
-- **Hypothesis.** The ethnic diversity of a class changes immigrant homophily,
-  in a curvilinear way.
-- **Null.** The re-analysis finds "no conclusive relationship" and no
-  curvilinear effect.
+- **Hypothesis.** The ethnic diversity of a class changes immigrant homophily, in a curvilinear way.
+
+- **Null.** The re-analysis finds "no conclusive relationship" and no curvilinear effect.
 
 **Not computed.** The hypothesis is a class-level moderator.
 
 ## 7. Snijders, Pattison, Robins & Handcock (2006): Lazega's lawyers
 
-A highly cited methods paper with only significant covariate effects, and a
-model that, like `ergmpow`'s default mode, conditions on the number of ties.
+A highly cited methods paper with only significant covariate effects, and a model that, like `ergmpow`'s default mode, conditions on the number of ties.
 
-- **Design.** The collaboration network among the 36 partners of a law firm,
-  undirected, with a mean degree of 6.4.
+- **Design.** The collaboration network among the 36 partners of a law firm, undirected, with a mean degree of 6.4.
+
 - **Significant (Model 2).**
+
   - Same office: 0.567 (SE 0.103).
+
   - Same practice: 0.382 (SE 0.095).
+
   - Same gender: 0.354 (SE 0.116).
+
   - Corporate practice: 0.373 (SE 0.109).
+
   - Seniority: 0.024 (SE 0.006).
-  - Alternating k-triangles at λ = 3: 0.610 (SE 0.094). This equals GWESP at
-    decay log(3).
+
+  - Alternating k-triangles at λ = 3: 0.610 (SE 0.094). This equals GWESP at decay log(3).
 
 The attribute shares are **(assumed)**:
+
 - seniority uniform over the ranks 1--36;
+
 - 45% corporate lawyers;
+
 - 10% women;
+
 - three offices with 60%, 30% and 10% of the partners.
 
 The data are public, so these shares can be replaced by the observed ones.
@@ -235,21 +209,17 @@ res$snijders2006[, c("effect", "result", "n", "power", "se_ergmpow", "n_80")]
 
 ## Cases not computed or excluded
 
-- **Block & Grund (2014).** Excluded: their models are stochastic
-  actor-oriented models (RSiena), not ERGMs. Issue #28 listed them by mistake.
-- **de la Haye et al. (2010).** Physical-activity homophily in only two of
-  three school networks. Checked only from the abstract; the estimates are
-  still needed.
-- **Wimmer & Lewis (2010).** Racial homophily weaker than expected. The null
-  terms are not verified.
-- **Krivitsky, Coletti & Hens (2023).** Population density, 0.04 (SE 0.031),
-  and Brussels, 0.1 (SE 0.19). Network-level effects, like cases 3 and 6.
+- **Block & Grund (2014).** Excluded: their models are stochastic actor-oriented models (RSiena), not ERGMs. Issue #28 listed them by mistake.
+
+- **de la Haye et al. (2010).** Physical-activity homophily in only two of three school networks. Checked only from the abstract; the estimates are still needed.
+
+- **Wimmer & Lewis (2010).** Racial homophily weaker than expected. The null terms are not verified.
+
+- **Krivitsky, Coletti & Hens (2023).** Population density, 0.04 (SE 0.031), and Brussels, 0.1 (SE 0.19). Network-level effects, like cases 3 and 6.
 
 ## Summary
 
-Power is at the study's own number of networks, with the published estimate as
-the effect size. The last column is the number of networks of the same kind
-needed for 80% power.
+Power is at the study's own number of networks, with the published estimate as the effect size. The last column is the number of networks of the same kind needed for 80% power.
 
 ```{r}
 #| label: summary-helpers
@@ -290,8 +260,7 @@ summary_table("null")
 
 ### Significant results
 
-If the priors are reasonable, these should mostly show high power. A
-significant estimate at about 2 standard errors corresponds to power near 0.5.
+If the priors are reasonable, these should mostly show high power. A significant estimate at about 2 standard errors corresponds to power near 0.5.
 
 ```{r}
 #| label: summary-significant
@@ -300,9 +269,7 @@ summary_table("significant")
 
 ### Standard errors
 
-As a rough check on the priors, the standard errors `ergmpow` predicts at each
-study's design can be set beside the published ones. Large gaps point to an
-assumption that needs revisiting.
+As a rough check on the priors, the standard errors `ergmpow` predicts at each study's design can be set beside the published ones. Large gaps point to an assumption that needs revisiting.
 
 ```{r}
 #| label: se-check
@@ -321,48 +288,40 @@ knitr::kable(
 
 ## Next steps
 
-- Check every **(assumed)** value against the papers, starting with the
-  attribute shares and mean degrees. For Lazega's lawyers, use the public
-  data.
-- For each case, add the smallest effect of substantive interest next to the
-  published estimate.
-- Network-level moderators (cases 3 and 6, and Krivitsky et al.) need
-  network-level attributes in the prior; see
-  [issue #25](https://github.com/gvegayon/ergmpow/issues/25).
+- Check every **(assumed)** value against the papers, starting with the attribute shares and mean degrees. For Lazega's lawyers, use the public data.
+
+- For each case, add the smallest effect of substantive interest next to the published estimate.
+
+- Network-level moderators (cases 3 and 6, and Krivitsky et al.) need network-level attributes in the prior; see [issue #25](https://github.com/gvegayon/ergmpow/issues/25).
 
 ## References
 
-Volume and page numbers are left out until they are checked; the DOIs are
-from issue #28.
+Volume and page numbers are left out until they are checked; the DOIs are from issue #28.
 
-- Block & Grund (2014). Multidimensional homophily in friendship networks.
-  *Network Science*. <https://doi.org/10.1017/nws.2014.17> (excluded: SAOM)
-- Cranmer & Desmarais (2011). Inferential network analysis with exponential
-  random graph models. *Political Analysis*.
-  <https://doi.org/10.1093/pan/mpq037>
-- de la Haye, Robins, Mohr & Wilson (2010). Obesity-related behaviors in
-  adolescent friendship networks. *Social Networks*.
-  <https://doi.org/10.1016/j.socnet.2009.09.001>
-- Goodreau, Kitts & Morris (2009). Birds of a feather, or friend of a friend?
-  *Demography*. <https://doi.org/10.1353/dem.0.0045>
-- Kretschmer et al. (2023). Comment on Smith et al. (2016). *American Journal
-  of Sociology*. <https://doi.org/10.1086/727823>
-- Krivitsky, Coletti & Hens (2023). *Journal of the American Statistical
-  Association*. <https://arxiv.org/abs/2202.03685>
-- Leifeld & Schneider (2012). Information exchange in policy networks.
-  *American Journal of Political Science*.
-  <https://doi.org/10.1111/j.1540-5907.2011.00580.x>
-- Lubbers (2003). Group composition and network structure in school classes.
-  *Social Networks*. <https://doi.org/10.1016/s0378-8733(03)00013-3>
-- Lubbers & Snijders (2007). A comparison of various approaches to the
-  exponential random graph model. *Social Networks*.
-  <https://doi.org/10.1016/j.socnet.2007.03.002>
-- McFarland et al. (2014). Network ecology and adolescent social structure.
-  *American Sociological Review*. <https://doi.org/10.1177/0003122414554001>
-- Snijders, Pattison, Robins & Handcock (2006). New specifications for
-  exponential random graph models. *Sociological Methodology*.
-  <https://doi.org/10.1111/j.1467-9531.2006.00176.x>
-- Smith et al. (2016). Ethnic composition and friendship segregation.
-  *American Journal of Sociology*. <https://doi.org/10.1086/684032>
-- Wimmer & Lewis (2010). Beyond and below racial homophily. *American Journal
-  of Sociology*. <https://doi.org/10.1086/653658>
+- Block & Grund (2014). Multidimensional homophily in friendship networks. *Network Science*. <https://doi.org/10.1017/nws.2014.17> (excluded: SAOM)
+
+- Cranmer & Desmarais (2011). Inferential network analysis with exponential random graph models. *Political Analysis*. <https://doi.org/10.1093/pan/mpq037>
+
+- de la Haye, Robins, Mohr & Wilson (2010). Obesity-related behaviors in adolescent friendship networks. *Social Networks*. <https://doi.org/10.1016/j.socnet.2009.09.001>
+
+- Goodreau, Kitts & Morris (2009). Birds of a feather, or friend of a friend? *Demography*. <https://doi.org/10.1353/dem.0.0045>
+
+- Kretschmer et al. (2023). Comment on Smith et al. (2016). *American Journal of Sociology*. <https://doi.org/10.1086/727823>
+
+- Krivitsky, Coletti & Hens (2023). *Journal of the American Statistical Association*. <https://arxiv.org/abs/2202.03685>
+
+- Leifeld & Schneider (2012). Information exchange in policy networks. *American Journal of Political Science*. <https://doi.org/10.1111/j.1540-5907.2011.00580.x>
+
+<!-- - Lubbers (2003). Group composition and network structure in school classes *Social Networks*. <https://doi.org/10.1016/s0378-8733(03)00013-3> -->
+
+<!-- - Lubbers & Snijders (2007). A comparison of various approaches to the exponential random graph model. *Social Networks*. <https://doi.org/10.1016/j.socnet.2007.03.002> -->
+
+- McFarland et al. (2014). Network ecology and adolescent social structure. *American Sociological Review*. <https://doi.org/10.1177/0003122414554001>
+
+- Snijders, Pattison, Robins & Handcock (2006). New specifications for exponential random graph models. *Sociological Methodology*. <https://doi.org/10.1111/j.1467-9531.2006.00176.x>
+
+- Smith et al. (2016). Ethnic composition and friendship segregation. *American Journal of Sociology*. <https://doi.org/10.1086/684032>
+
+- Wimmer & Lewis (2010). Beyond and below racial homophily. *American Journal of Sociology*. <https://doi.org/10.1086/653658>
+
+## Refs
