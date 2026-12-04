@@ -41,37 +41,65 @@ pow_studies <- list(
       "10.1016/j.socnet.2007.03.002"
     ),
     design      = paste(
-      "Boys' and girls' liking networks in 57 Dutch junior-high classes,",
-      "10-20 students each, at most three nominations. ML Markov estimates",
-      "pooled over 35 boys' and 34 girls' networks; the ethnicity effect",
-      "over the 23 and 24 networks with any ethnic variation."
+      "Liking networks in 57 Dutch junior-high classes, at most three",
+      "nominations. Each class is split into a boys' and a girls' network",
+      "(10-20 students; averages 13 and 14), keeping those with at least 10",
+      "students: 48 boys' and 54 girls' networks from the same 57 classes.",
+      "Estimates are the ML Markov columns of Table 2 in Lubbers & Snijders",
+      "(2007), which pool the 35 boys' and 34 girls' networks where the PL",
+      "estimates of Lubbers (2003) converged; the ethnicity effect pools the",
+      "23 and 24 of them with any ethnic-minority student."
     ),
     data        = "Not public; contact the authors.",
-    note        = NULL,
+    note        = paste(
+      "Effects, standard errors and numbers of networks come from Table 2",
+      "(ML Markov) of Lubbers & Snijders (2007); network sizes, minority and",
+      "same-primary-school shares from Table 2 of Lubbers (2003); mean",
+      "out-degrees from Section 5.2.1 of Lubbers & Snijders (2007)."
+    ),
     assumptions = c(
-      "Minority share of 20% in the networks with any minority students (11% overall).",
-      "Primary-school shares of 40%, 30%, 20% and 10%.",
-      "Mean out-degree of 2.5-3.",
+      paste(
+        "Network size uniform over the published range of 10-20 (mean 15,",
+        "against published averages of 13 boys and 14 girls)."
+      ),
+      paste(
+        "Minority share of 10.8% (boys) and 11.5% (girls), the averages over",
+        "all networks. The 23 and 24 networks behind the ethnicity effect",
+        "have at least one minority student, so their share is likely higher",
+        "and the power computed here is, if anything, too low."
+      ),
+      paste(
+        "Primary school drawn from six equally likely schools, so that 1/6",
+        "(16.7%) of dyads share a school, against the published 16.3% (boys)",
+        "and 16.6% (girls)."
+      ),
       "Two-star, transitivity and cyclicity terms left out.",
       "difethnic is the negative of nodematch('minority'), so the effect sign flips."
     ),
     priors      = list(
-      classes = list(
+      boys  = list(
         size             ~ uniform(10, 20),
-        mean_degree      ~ uniform(2.5, 3),
-        node('minority') ~ bernoulli(0.2),
-        node('primary')  ~ categorical(c(0.4, 0.3, 0.2, 0.1)),
+        mean_degree      ~ 2.63,
+        node('minority') ~ bernoulli(0.108),
+        node('primary')  ~ categorical(c(1, 1, 1, 1, 1, 1)),
+        directed         = TRUE
+      ),
+      girls = list(
+        size             ~ uniform(10, 20),
+        mean_degree      ~ 2.77,
+        node('minority') ~ bernoulli(0.115),
+        node('primary')  ~ categorical(c(1, 1, 1, 1, 1, 1)),
         directed         = TRUE
       )
     ),
     models      = list(
       boys  = list(
-        prior = "classes",
+        prior = "boys",
         spec  = ~ 2.015 * mutual + 0.070 * nodematch('minority') +
           0.750 * nodematch('primary')
       ),
       girls = list(
-        prior = "classes",
+        prior = "girls",
         spec  = ~ 2.048 * mutual + 0.161 * nodematch('minority') +
           0.671 * nodematch('primary')
       )

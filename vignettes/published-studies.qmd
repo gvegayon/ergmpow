@@ -71,17 +71,23 @@ res <- list()
 
 From @lubbersGroupCompositionNetwork2003 and @lubbersComparisonVariousApproaches2007:
 
-- **Design.** Boys' and girls' liking networks in 57 Dutch junior-high classes, 10--20 students each, at most three nominations. The ML Markov estimates pool 35 boys' and 34 girls' networks; the ethnicity effect only pools the 23 and 24 networks with any ethnic variation.
+- **Design.** Liking networks in 57 Dutch junior-high classes, at most three nominations. Boys and girls almost never nominate each other, so each class is split into a boys' and a girls' network of 10--20 students (averages 13 and 14), keeping those with at least 10 students: 48 boys' and 54 girls' networks, coming from the same 57 classes.
+
+- **Source of the estimates.** The effects, standard errors and numbers of networks below are the ML Markov columns of Table 2 in @lubbersComparisonVariousApproaches2007. That table pools the 35 boys' and 34 girls' networks where the PL estimates of @lubbersGroupCompositionNetwork2003 converged; the ethnicity effect only pools the 23 and 24 of them with any ethnic-minority student. ML converged on more networks (47 and 50, their Table 1), but the table reports ML on the same subset as PL, for comparison.
 
 - **Null.** Students prefer classmates with the same ethnic status: `difethnic` of -0.070 (SE 0.105) for boys and -0.161 (SE 0.095) for girls.
 
 - **Significant.** Students who attended the same primary school are more likely to be friends: 0.750 (SE 0.066) for boys and 0.671 (SE 0.053) for girls. Reciprocity is 2.015 (boys) and 2.048 (girls).
 
-`difethnic` is the negative of `nodematch()` on a binary minority indicator, so the effects are 0.070 and 0.161 on `nodematch('minority')`. Some assumptions:
+`difethnic` is the negative of `nodematch()` on a binary minority indicator, so the effects are 0.070 and 0.161 on `nodematch('minority')`. Boys and girls get separate priors, built from published numbers:
 
-- Minority students are 11% overall, but concentrated in the networks that have any, so the prior uses 20% **(assumed)**.
+- The mean out-degree is 2.63 for boys and 2.77 for girls [@lubbersComparisonVariousApproaches2007, sec. 5.2.1].
 
-- The primary-school shares (40%, 30%, 20%, 10%) and the mean out-degree of 2.5--3 are **(assumed)**.
+- Minority students are 10.8% of boys and 11.5% of girls, averaged over all networks [@lubbersGroupCompositionNetwork2003, Table 2]. The 23 and 24 networks behind the ethnicity effect all have at least one minority student, so their share is likely higher, and the power below is, if anything, too low.
+
+- 16.3% of boys' dyads and 16.6% of girls' dyads attended the same primary school [@lubbersGroupCompositionNetwork2003, Table 2]. Drawing each student's school from six equally likely schools gives 1/6 = 16.7%.
+
+- The network size is uniform over the published range of 10--20 **(assumed)**. Its mean, 15, is above the published averages of 13 and 14.
 
 - The 2-star, transitivity and cyclicity terms are left out.
 
