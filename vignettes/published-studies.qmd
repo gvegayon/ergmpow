@@ -37,9 +37,9 @@ set.seed(2810)
 
 pow_studies
 
-# The power of every effect, computed once; each case below shows its rows.
-res  <- pow_study_power(pow_studies)
-cols <- c("label", "effect", "result", "n", "power", "se_ergmpow", "n_required")
+# The power of each study's effects, filled in case by case below.
+res  <- list()
+cols <- c("effect", "result", "n", "power", "se_ergmpow", "n_required")
 ```
 
 ## 1. Lubbers (2003); Lubbers & Snijders (2007): classroom friendship
@@ -69,8 +69,12 @@ From @lubbersGroupCompositionNetwork2003 and @lubbersComparisonVariousApproaches
 ```{r}
 #| label: lubbers
 pow_studies$lubbers2007_boys
+res$lubbers2007_boys <- pow_study_power(pow_studies$lubbers2007_boys)
+res$lubbers2007_boys[, cols]
+
 pow_studies$lubbers2007_girls
-res[res$id %in% c("lubbers2007_boys", "lubbers2007_girls"), cols]
+res$lubbers2007_girls <- pow_study_power(pow_studies$lubbers2007_girls)
+res$lubbers2007_girls[, cols]
 ```
 
 ## 2. Goodreau, Kitts & Morris (2009): racial homophily across schools
@@ -102,8 +106,12 @@ Grade and sex terms are left out, as they barely change the power of the race ef
 ```{r}
 #| label: goodreau
 pow_studies$goodreau2009_large
+res$goodreau2009_large <- pow_study_power(pow_studies$goodreau2009_large)
+res$goodreau2009_large[, cols]
+
 pow_studies$goodreau2009_small
-res[res$id %in% c("goodreau2009_large", "goodreau2009_small"), cols]
+res$goodreau2009_small <- pow_study_power(pow_studies$goodreau2009_small)
+res$goodreau2009_small[, cols]
 ```
 
 ## 3. McFarland et al. (2014): network ecology and adolescent social structure
@@ -141,9 +149,16 @@ Preference similarity is the maximum distance minus the Euclidean distance betwe
 ```{r}
 #| label: leifeld
 pow_studies$leifeld2012_m1
+res$leifeld2012_m1 <- pow_study_power(pow_studies$leifeld2012_m1)
+res$leifeld2012_m1[, cols]
+
 pow_studies$leifeld2012_m2
+res$leifeld2012_m2 <- pow_study_power(pow_studies$leifeld2012_m2)
+res$leifeld2012_m2[, cols]
+
 pow_studies$leifeld2012_m4
-res[res$id %in% c("leifeld2012_m1", "leifeld2012_m2", "leifeld2012_m4"), cols]
+res$leifeld2012_m4 <- pow_study_power(pow_studies$leifeld2012_m4)
+res$leifeld2012_m4[, cols]
 ```
 
 ## 5. Cranmer & Desmarais (2011): inferential network analysis
@@ -199,7 +214,8 @@ The data are public, so these shares can be replaced by the observed ones.
 ```{r}
 #| label: lazega
 pow_studies$snijders2006
-res[res$id %in% c("snijders2006"), cols]
+res$snijders2006 <- pow_study_power(pow_studies$snijders2006)
+res$snijders2006[, cols]
 ```
 
 ## Cases not computed or excluded
@@ -218,6 +234,13 @@ Power is at the study's own number of networks, with the published estimate as t
 
 ```{r}
 #| label: summary-helpers
+# Studies that cannot be computed go in the tables too.
+for (id in setdiff(names(pow_studies), names(res))) {
+  res[[id]] <- pow_study_power(pow_studies[[id]])
+}
+res <- do.call(rbind, res[names(pow_studies)])
+rownames(res) <- NULL
+
 summary_table <- function(result) {
   x <- res[res$result == result, ]
   knitr::kable(
