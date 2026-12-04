@@ -2,6 +2,15 @@
 
 # ergmpow 0.1.0
 
+## Bug fixes
+
+* `pow_net_prior()` now finds variables where the formula is written, so
+  `size ~ uniform(n_min, n_max)` or `node(attr) ~ bernoulli(p)` work in a
+  simulation loop or inside a function. Before, every name was looked up only
+  among the distributions, and any variable was "not found". Calling functions
+  other than the distributions, arithmetic, `c()` and indexing is still an
+  error.
+
 ## Testing
 
 * Long-running null-calibration and power-growth checks are opt-in via
@@ -47,6 +56,14 @@
   `pow_sim_networks()` returns a `"mean_degree"` attribute alongside
   `"density"`, and a new `gamma(shape, rate)` distribution suits mean-degree
   priors.
+* **Parallelism is opt-in and runs on clusters.** There is no `ergmpow.cores`
+  option and no default of several cores any more: `pow_empirical()` and
+  `pow_grid()` take `ncores`, default `1L` (sequential), which starts a local
+  cluster for the call, or a cluster of your own in `cl`. Workers are set up for
+  you: they get the calling session's library paths and load `ergmpow`
+  (from source, under `devtools::load_all()`), or an error says why they
+  could not. Forked processes are no longer used, so this also works on
+  Windows.
 * Results are labelled by `ergm`'s statistic names in a `term` column (e.g.
   `nodematch.gender`, `gwesp.fixed.0.5`), replacing the `key` column of
   `pow_calc()`, `pow_curve()`, `pow_fit()` and `pow_empirical()`.
@@ -60,7 +77,12 @@
 * New dataset `pow_studies`: published ERGM studies with null and significant
   results, with the priors, specifications and published estimates needed to
   compute the power of their designs. Built by `data-raw/pow_studies.R`.
-
+* **`pow_grid()` maps power over the number of networks and the network
+  size.** It evaluates `pow_curve()` at every size in `net_sizes`, replacing the
+  prior's size distribution with that size, and returns the usual `term`, `n`,
+  `power` and `se` columns plus `net_size`. `parabar` (a progress bar and a
+  background cluster) and `plotly` (an interactive 3D figure) are optional:
+  without them the sizes run on forked processes and the figure is skipped.
 * **A calibrated, unconditional mode.** Giving the prior a fixed
   `edges_logn ~ -1` and a scalar target `mean_degree ~ 3` drops the edge-count
   constraint. Network $i$ is simulated from an unconditional ERGM whose edges

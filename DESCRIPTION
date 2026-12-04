@@ -33,6 +33,9 @@ Imports:
     tools,
     utils
 Suggests:
+    parabar,
+    pkgload,
+    plotly,
     tinytest,
     knitr,
     quarto,

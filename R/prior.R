@@ -8,6 +8,8 @@
 # `binomial(n = 2, p = 0.5)` against the base definition would silently produce
 # something unusable. Evaluating in a restricted environment also means a typo
 # raises "unknown distribution" rather than calling an arbitrary function.
+# Variables, unlike functions, come from the formula's environment: see
+# pow_inline_vars().
 
 #' Build a distribution object
 #'
@@ -85,13 +87,44 @@ print.pow_dist <- function(x, ...) {
 #' )
 NULL
 
+#' Replace the variables of a prior expression by their values
+#'
+#' Only the functions of the DSL may be called in a prior, but the values passed
+#' to them can come from the caller: `size ~ uniform(n_min, n_max)` with `n_min`
+#' and `n_max` defined where the formula was written. Every symbol that is not
+#' in a function position is looked up in `env`, the formula's environment, and
+#' replaced by its value; function names are left alone, so they still resolve
+#' only against pow_dist_env().
+#'
+#' @param x An unevaluated expression.
+#' @param env The environment variables are looked up in.
+#' @return `x` with its variables inlined.
+#' @noRd
+pow_inline_vars <- function(x, env) {
+  if (is.symbol(x)) {
+    nm <- as.character(x)
+    if (nzchar(nm) && exists(nm, envir = env)) return(get(nm, envir = env))
+    return(x)
+  }
+  if (!is.call(x)) return(x)
+  # In `pars$n`, `n` is a name, not a variable.
+  idx <- seq_along(x)[-1L]
+  if (identical(x[[1L]], as.name("$"))) idx <- 2L
+  # `x[i] <- list(v)` rather than `x[[i]] <- v`: assigning a NULL value with
+  # `[[<-` would drop the argument from the call instead of passing NULL.
+  for (i in idx) {
+    if (!is.null(x[[i]])) x[i] <- list(pow_inline_vars(x[[i]], env))
+  }
+  x
+}
+
 pow_dist_env <- function() {
   # Arithmetic and `c()` are needed to write `normal(-1, 2)`, `uniform(1/10, 1/5)`
   # or `categorical(c(0.5, 0.3, 0.2))`. They live in a parent environment so the
   # distributions stay the only things listed as "available" in error messages,
   # while anything else (a typo, an arbitrary function) is still not found.
   ops <- new.env(parent = emptyenv())
-  for (nm in c("+", "-", "*", "/", "^", "(", ":", "c")) {
+  for (nm in c("+", "-", "*", "/", "^", "(", ":", "c", "[", "[[", "$")) {
     assign(nm, get(nm, envir = baseenv()), envir = ops)
   }
   e <- new.env(parent = ops)
@@ -180,6 +213,12 @@ pow_dist_env <- function() {
 #'
 #' A bare number on the right-hand side is a fixed value: `mean_degree ~ 3` is
 #' `mean_degree ~ constant(3)`.
+#'
+#' Variables are looked up where the formula is written, so a prior can be
+#' built inside a loop or a function: with `n <- 50`, `size ~ uniform(n, 2 * n)`
+#' and `node(attr) ~ bernoulli(p)` work as expected. Only the distributions of
+#' [pow_distributions], arithmetic, `c()` and indexing (`x[i]`, `x[[i]]`,
+#' `x$name`) can be called; any other function is an error.
 #'
 #' @section What is drawn, and how it is used:
 #'
@@ -295,7 +334,7 @@ pow_net_prior <- function(..., directed = FALSE) {
     rhs <- f[[3L]]
 
     dist <- tryCatch(
-      eval(rhs, envir = env),
+      eval(pow_inline_vars(rhs, environment(f)), envir = env),
       error = function(e) {
         stop("Could not evaluate `", deparse(rhs), "`: ", conditionMessage(e),
              ".\nAvailable distributions: ",
@@ -328,7 +367,8 @@ pow_net_prior <- function(..., directed = FALSE) {
            "sizes. A density d at a typical size N is a mean degree of ",
            "d * (N - 1). See ?pow_net_prior.", call. = FALSE)
     } else if (is.call(lhs) && identical(as.character(lhs[[1L]]), "node")) {
-      nm <- tryCatch(eval(lhs[[2L]], envir = baseenv()),
+      nm <- tryCatch(eval(pow_inline_vars(lhs[[2L]], environment(f)),
+                          envir = baseenv()),
                      error = function(e) NULL)
       if (!is.character(nm) || length(nm) != 1L) {
         stop("`node()` needs a single attribute name, as in `node('gender')`; ",

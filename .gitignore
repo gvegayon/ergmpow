@@ -20,3 +20,6 @@ cache/
 vignettes/*.html
 vignettes/*_files/
 vignettes/.quarto/
+pkgdown/
+.quarto
+
