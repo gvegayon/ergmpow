@@ -148,23 +148,13 @@ source("data-raw/studies/leifeld2012.R", local = TRUE)
 # Defines snijders2006.
 source("data-raw/studies/snijders2006.R", local = TRUE)
 
-# Cases checked only in part --------------------------------------------------
+# de la Haye, Robins, Mohr & Wilson (2010) ------------------------------------
 
-delahaye2010 <- pow_study(
-  citation    = "de la Haye, Robins, Mohr & Wilson (2010)",
-  journal     = "Social Networks",
-  doi         = "10.1016/j.socnet.2009.09.001",
-  design      = "Three school friendship networks, one ERGM each.",
-  data        = "Not public.",
-  note        = "Checked only from the abstract; the estimates are still needed.",
-  effects     = effects(
-    list(
-      effect = "Physical-activity homophily",
-      hypothesis = "Friends are similar in physical activity",
-      observed = "In 2 of 3 networks", result = "null", n = 3
-    )
-  )
-)
+# Defines delahaye2010_m1 to delahaye2010_m3 and delahaye2010_f1 to
+# delahaye2010_f3.
+source("data-raw/studies/delahaye2010.R", local = TRUE)
+
+# Cases checked only in part --------------------------------------------------
 
 wimmer2010 <- pow_study(
   citation    = "Wimmer & Lewis (2010)",
@@ -193,7 +183,12 @@ pow_studies <- c(
   leifeld2012_m3     = leifeld2012_m3,
   leifeld2012_m4     = leifeld2012_m4,
   snijders2006       = snijders2006,
-  delahaye2010       = delahaye2010,
+  delahaye2010_m1    = delahaye2010_m1,
+  delahaye2010_m2    = delahaye2010_m2,
+  delahaye2010_m3    = delahaye2010_m3,
+  delahaye2010_f1    = delahaye2010_f1,
+  delahaye2010_f2    = delahaye2010_f2,
+  delahaye2010_f3    = delahaye2010_f3,
   wimmer2010         = wimmer2010
 )
 

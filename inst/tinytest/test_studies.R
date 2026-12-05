@@ -22,7 +22,7 @@ expect_true(all(c("id", "citation", "label", "effect", "result", "term",
 expect_true(all(eff$result %in% c("null", "significant")))
 expect_equal(nrow(eff), sum(s$null + s$significant))
 
-expect_stdout(print(pow_studies), "published ERGM studies")
+expect_stdout(print(pow_studies), "published ERGM papers")
 expect_stdout(print(pow_studies$snijders2006), "Same office")
 expect_stdout(print(pow_studies$wimmer2010), "Not computable")
 

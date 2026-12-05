@@ -24,7 +24,7 @@ This is **scaffolding**:
 
 - it reports the power that `ergmpow` gives at the study's sample size.
 
-No data are used, only published numbers. Values the papers do not report are assumptions, marked **(assumed)**, and still need to be checked against the papers. Every input (priors, specifications and published effects) is in the `pow_studies` dataset, a list of `pow_study()` objects, and `pow_study_power()` computes the power of each effect, so this vignette only reads and summarizes them; see `?pow_studies` and `?pow_study`. The cases and sources are tracked in [issue #28](https://github.com/gvegayon/ergmpow/issues/28).
+The inputs are published numbers, except where the data are public: then the build script reads the network's size, mean degree and attribute shares from the data. Values the papers do not report are assumptions, marked **(assumed)**. Every input (priors, specifications and published effects) is in the `pow_studies` dataset, a list of `pow_study()` objects with one entry per model (a paper with several models or networks has several entries), and `pow_study_power()` computes the power of each effect, so this vignette only reads and summarizes them; see `?pow_studies` and `?pow_study`. The cases and sources are tracked in [issue #28](https://github.com/gvegayon/ergmpow/issues/28).
 
 A study holds one prior and one specification, the model behind its effects. A paper with several models, or with the same model fit to different kinds of networks, is split into several studies with the same citation and a `label` telling them apart. Only terms that `ergmpow` can express are kept: dyadic covariates that are not functions of node attributes (such as common committee membership) are left out.
 
@@ -190,11 +190,60 @@ res$snijders2006[, cols]
 
 At the paper's estimates, every effect except gender has power near or above 0.9 in a single firm. The standard errors `ergmpow` predicts are close to the published ones (on `ergm`'s scale), except for gender. Gender is about 1.4 times larger, with power of about 0.6. A likely reason is that women are few among the partners: drawing gender independently for each simulated firm sometimes leaves very few of them, which costs information the observed firm, with its fixed composition, does not lose. Before the change of scale, this case ran the homophily effects at half their size and understated their power.
 
+## 5. de la Haye, Robins, Mohr & Wilson (2010): obesity-related behaviors among friends
+
+From @delahayeObesityrelatedBehaviorsAdolescent2010 (Tables 1, 4 and 5).
+
+- **Design.** Three school year groups in two Australian middle schools, each split into boys' and girls' networks of same-sex friendship ties: six directed networks of 51 to 90 students, with mean out-degrees of 5.0 to 6.2. One ERGM per network, fit in PNet with density fixed.
+
+- **Hypothesis.** Friends are similar in five obesity-related behaviors (high-calorie food, organized and non-organized physical activity, TV/movies and other screen activities), tested with the absolute difference of each standardized behavior; a negative estimate means friends are alike.
+
+- **Nulls.** Organized physical activity is similar in networks 1 and 3 but not in network 2, the paper's "two out of three". Non-organized physical activity and TV/movies are null in all six networks, which the authors read as evidence that these behaviors "were not the bases of friendship formation". The authors note that the "small number of networks sampled" limits comparisons across contexts.
+
+The data are not public. Each network is its own study, with the estimates of the preliminary models, the only ones that report every behavior in every network; the final models keep only the significant ones after backward selection. The assumptions:
+
+- The preliminary models fit each behavior on its own; here the five are in one model, drawn independently of each other **(assumed)**.
+
+- The structural estimates are from the final models (Table 4), as the preliminary ones are not reported, and each behavior's sender and receiver effects are 0 **(assumed)**.
+
+- PNet's alternating k-stars and k-triangles are at λ = 2, PNet's default, which the paper does not state **(assumed)**. At that value transitive closure and multiple connectivity equal `ergm`'s `dgwesp()` and `dgwdsp()` (type `"OTP"`) at decay log(2), and popularity and expansiveness equal `gwidegree()` and `gwodegree()` at decay log(2) with the coefficient multiplied by −2.
+
+- Behaviors are standard normal, and the BMI terms are left out **(assumed)**.
+
+```{r}
+#| label: delahaye
+pow_studies$delahaye2010_m1
+res$delahaye2010_m1 <- pow_study_power(pow_studies$delahaye2010_m1)
+res$delahaye2010_m1[, cols]
+
+pow_studies$delahaye2010_m2
+res$delahaye2010_m2 <- pow_study_power(pow_studies$delahaye2010_m2)
+res$delahaye2010_m2[, cols]
+
+pow_studies$delahaye2010_m3
+res$delahaye2010_m3 <- pow_study_power(pow_studies$delahaye2010_m3)
+res$delahaye2010_m3[, cols]
+
+pow_studies$delahaye2010_f1
+res$delahaye2010_f1 <- pow_study_power(pow_studies$delahaye2010_f1)
+res$delahaye2010_f1[, cols]
+
+pow_studies$delahaye2010_f2
+res$delahaye2010_f2 <- pow_study_power(pow_studies$delahaye2010_f2)
+res$delahaye2010_f2[, cols]
+
+pow_studies$delahaye2010_f3
+res$delahaye2010_f3 <- pow_study_power(pow_studies$delahaye2010_f3)
+res$delahaye2010_f3[, cols]
+```
+
+Most nulls had little chance at the size estimated. Organized physical activity in network 2, the null behind "two out of three", has power of about 0.07 for boys and below 0.05 for girls, whose estimate is essentially zero. The nulls for non-organized physical activity and TV/movies, read as evidence, have power of at most about 0.1 in every network, and detecting effects of their size would take tens to hundreds of networks like these.
+
+A caveat: the standard errors `ergmpow` predicts for the similarity terms are about twice the published ones, so its powers for this study are on the low side, the significant effects included. The gap is not due to the structural terms: without any of them, the predicted standard error in network 1 is still 0.057, against the published 0.039, and a dyad-independent calculation gives the same 0.057 for a standardized attribute. PNet may define the absolute difference on another scale, as SIENA does with similarity (see the Snijders case), or the published standard errors may be too small; we could not tell which from the paper.
+
 ## Cases not computed or excluded
 
 - **Block & Grund (2014).** Excluded: their models are stochastic actor-oriented models (RSiena), not ERGMs. Issue #28 listed them by mistake.
-
-- **de la Haye et al. (2010).** Physical-activity homophily in only two of three school networks. Checked only from the abstract; the estimates are still needed.
 
 - **Wimmer & Lewis (2010).** Racial homophily weaker than expected. The null terms are not verified.
 
@@ -286,7 +335,7 @@ Volume and page numbers are left out until they are checked; the DOIs are from i
 
 - Block & Grund (2014). Multidimensional homophily in friendship networks. *Network Science*. <https://doi.org/10.1017/nws.2014.17> (excluded: SAOM)
 
-- de la Haye, Robins, Mohr & Wilson (2010). Obesity-related behaviors in adolescent friendship networks. *Social Networks*. <https://doi.org/10.1016/j.socnet.2009.09.001>
+<!-- - de la Haye, Robins, Mohr & Wilson (2010). Obesity-related behaviors in adolescent friendship networks. *Social Networks*. <https://doi.org/10.1016/j.socnet.2009.09.001> -->
 
 <!-- - Goodreau, Kitts & Morris (2009). Birds of a feather, or friend of a friend? *Demography*. <https://doi.org/10.1353/dem.0.0045> -->
 

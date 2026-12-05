@@ -66,10 +66,10 @@ computes the power of each effect. The studies bundled with the package, in
 \link{pow_studies}, are built with this function, and so can yours.
 }
 \details{
-A study holds a single prior and a single specification. When a paper fits
-several models, or the same model to different kinds of networks (boys' and
-girls', large and small schools), make one study for each and give each a
-\code{label}. A study that \code{ergmpow} cannot compute, for instance because its
+A study holds a single prior and a single specification, so one
+\code{pow_study} is one model of one paper. When a paper fits several models, or
+the same model to different networks (boys' and girls', large and small
+schools), make one study for each and give each a \code{label}. A study that \code{ergmpow} cannot compute, for instance because its
 hypothesis is about a network-level moderator, has no \code{prior} and no \code{spec},
 and its effects no \code{term}.
 }

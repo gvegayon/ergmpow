@@ -6,7 +6,7 @@
 
 * Published studies are now objects. `pow_study()` describes a published ERGM study as a power analysis: one prior, one specification with the published estimates as effect sizes, and the effects the paper reports. `pow_study_power()` computes the power of each effect at the study's number of networks and the number of networks needed for a target power. Lists of studies (class `pow_study_list`) print, summarize, subset with `[` and combine with `c()`.
 
-* `pow_studies` is a `pow_study_list` of 11 studies, all with hypotheses about ERGM terms. A paper with several models, or with the same model fit to different kinds of networks, is split into one study per model (e.g. `lubbers2007_boys` and `lubbers2007_girls`).
+* `pow_studies` is a `pow_study_list` of 16 entries from 6 papers, all with hypotheses about ERGM terms. Each entry is one model: a paper with several models, or with the same model fit to several networks, is split into one entry per model (e.g. `lubbers2007_boys` and `lubbers2007_girls`).
 
 ## Bug fixes
 

@@ -6,7 +6,7 @@
 \title{Published ERGM studies, as inputs to a power analysis}
 \format{
 A \link{pow_study_list}: a named list of \code{\link[=pow_study]{pow_study()}} objects, one per
-study. See \code{\link[=pow_study]{pow_study()}} for the elements of each.
+model. See \code{\link[=pow_study]{pow_study()}} for the elements of each.
 }
 \source{
 The papers' DOIs; the build scripts are \code{data-raw/pow_studies.R}
@@ -25,11 +25,12 @@ assumptions, listed in each study's \code{assumptions}.
 cases.
 }
 \details{
-Each study has one prior and one specification, so a paper with several
-models, or with the same model fit to different kinds of networks, is split
-into several studies that share the citation and differ in \code{label}: boys'
-and girls' networks for Lubbers, a large and a small school for Goodreau et
-al., and three models for Leifeld & Schneider.
+Each entry has one prior and one specification, so it is one model of one
+paper. A paper with several models, or with the same model fit to several
+networks, is split into entries that share the citation and differ in
+\code{label}: boys' and girls' networks for Lubbers, a large and a small school
+for Goodreau et al., four models for Leifeld & Schneider, and six networks
+for de la Haye et al. An entry \code{ergmpow} cannot compute has no model.
 }
 \examples{
 pow_studies

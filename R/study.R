@@ -14,10 +14,10 @@ pow_effect_cols <- c("effect", "hypothesis", "observed", "result", "term",
 #' computes the power of each effect. The studies bundled with the package, in
 #' [pow_studies], are built with this function, and so can yours.
 #'
-#' A study holds a single prior and a single specification. When a paper fits
-#' several models, or the same model to different kinds of networks (boys' and
-#' girls', large and small schools), make one study for each and give each a
-#' `label`. A study that `ergmpow` cannot compute, for instance because its
+#' A study holds a single prior and a single specification, so one
+#' `pow_study` is one model of one paper. When a paper fits several models, or
+#' the same model to different networks (boys' and girls', large and small
+#' schools), make one study for each and give each a `label`. A study that `ergmpow` cannot compute, for instance because its
 #' hypothesis is about a network-level moderator, has no `prior` and no `spec`,
 #' and its effects no `term`.
 #'
@@ -340,8 +340,9 @@ c.pow_study <- function(...) pow_combine_studies(...)
 #' @export
 print.pow_study_list <- function(x, ...) {
   s <- summary(x)
-  cat("A list of ", nrow(s), " published ERGM studies (",
-      sum(s$computable), " computable with ergmpow)\n", sep = "")
+  cat(nrow(s), " entries from ", length(unique(s$citation)),
+      " published ERGM papers (", sum(s$computable),
+      " models computable with ergmpow)\n", sep = "")
   if (!nrow(s)) return(invisible(x))
   title <- ifelse(is.na(s$label), s$citation,
                   paste0(s$citation, ": ", s$label))
