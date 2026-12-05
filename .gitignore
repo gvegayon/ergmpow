@@ -18,16 +18,3 @@ cache/
 
 pkgdown/
 .quarto
-
-
-# paper/: caches and logs of the validation runs; only results/summary/ is kept.
-paper/results/cache/
-paper/results/analytic/
-paper/results-smoke/
-paper/results-pilot/
-paper/results-conditional/
-paper/results/calibration/
-paper/logs/
-paper/verify-*/
-paper/report.html
-paper/report-*.html
