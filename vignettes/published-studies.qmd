@@ -19,25 +19,26 @@ The present vignette shows how `ergmpow` can be used to do post-hoc power analys
 #| label: counts
 #| include: false
 library(ergmpow)
+n_papers  <- length(unique(tolower(unlist(lapply(pow_studies, `[[`, "doi")))))
 n_models  <- function(prefix) sum(startsWith(names(pow_studies), prefix))
 n_effects <- function(prefix) {
   sum(startsWith(pow_studies_power$id, prefix))
 }
 ```
 
-We currently feature five published studies, with a total of `r length(pow_studies)` models and `r nrow(pow_studies_power)` effects. The studies are:
+We currently feature `r n_papers` published papers, with a total of `r length(pow_studies)` models and `r nrow(pow_studies_power)` effects. The papers are:
 
-- "Group composition and network structure in classroom networks" by @lubbersGroupCompositionNetwork2003 and @lubbersComparisonVariousApproaches2007, with `r n_models("lubbers")` models and `r n_effects("lubbers")` effects;
+- "Group composition and network structure in school classes: A multilevel application of the p* model" by @lubbersGroupCompositionNetwork2003, and "A comparison of various approaches to the exponential random graph model: A reanalysis of 102 student networks in school classes" by @lubbersComparisonVariousApproaches2007. The second paper reanalyzes the data of the first, so the two make one case, with `r n_models("lubbers")` models and `r n_effects("lubbers")` effects;
 
-- "Birds of a feather: Homophily in adolescent friendship networks" by @goodreauBirdsFeatherFriend2009, with `r n_models("goodreau")` models and `r n_effects("goodreau")` effects;
+- "Birds of a feather, or friend of a friend? Using exponential random graph models to investigate adolescent social networks" by @goodreauBirdsFeatherFriend2009, with `r n_models("goodreau")` models and `r n_effects("goodreau")` effects;
 
 - "Information exchange in policy networks" by @leifeldInformationExchangePolicy2012, with `r n_models("leifeld")` models and `r n_effects("leifeld")` effects;
 
 - "New specifications for exponential random graph models" by @snijdersNewSpecificationsExponential2006, with `r n_models("snijders")` model and `r n_effects("snijders")` effects;
 
-- "Obesity-related behaviors among friends" by @delahayeObesityrelatedBehaviorsAdolescent2010, with `r n_models("delahaye")` models and `r n_effects("delahaye")` effects.
+- "Obesity-related behaviors in adolescent friendship networks" by @delahayeObesityrelatedBehaviorsAdolescent2010, with `r n_models("delahaye")` models and `r n_effects("delahaye")` effects.
 
-The vignette has two parts. Sections 1 and 2 show how to compute the power of a published model with `ergmpow`: first by hand, from the numbers in the paper, as you would for any study, and then with `pow_study()`, which keeps a study's inputs and published effects together. Sections 3 to 7 then go through the five papers. Their power was computed in advance with `pow_study_power()` and is stored in the `pow_studies_power` dataset, so those sections only report it.
+The vignette has two parts. Sections 1 and 2 show how to compute the power of a published model with `ergmpow`: first by hand, from the numbers in the paper, as you would for any study, and then with `pow_study()`, which keeps a study's inputs and published effects together. Sections 3 to 7 then go through the papers, one section per case. Their power was computed in advance with `pow_study_power()` and is stored in the `pow_studies_power` dataset, so those sections only report it.
 
 
 

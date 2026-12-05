@@ -340,7 +340,10 @@ c.pow_study <- function(...) pow_combine_studies(...)
 #' @export
 print.pow_study_list <- function(x, ...) {
   s <- summary(x)
-  cat(nrow(s), " entries from ", length(unique(s$citation)),
+  # Papers are counted by DOI: one entry can cite several papers, such as two
+  # analyses of the same data.
+  n_papers <- length(unique(tolower(unlist(lapply(x, `[[`, "doi")))))
+  cat(nrow(s), " entries from ", n_papers,
       " published ERGM papers (", sum(s$computable),
       " models computable with ergmpow)\n", sep = "")
   if (!nrow(s)) return(invisible(x))
