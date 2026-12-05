@@ -145,62 +145,8 @@ source("data-raw/studies/leifeld2012.R", local = TRUE)
 
 # Snijders, Pattison, Robins & Handcock (2006) --------------------------------
 
-snijders2006 <- pow_study(
-  citation    = "Snijders, Pattison, Robins & Handcock (2006)",
-  journal     = "Sociological Methodology",
-  doi         = "10.1111/j.1467-9531.2006.00176.x",
-  design      = paste(
-    "Collaboration among the 36 partners of a law firm (Lazega),",
-    "undirected, mean degree 6.4, conditional on the number of ties."
-  ),
-  data        = "Public (Lazega's lawyers).",
-  note        = "Alternating k-triangles at lambda = 3 equal GWESP at decay log(3).",
-  assumptions = c(
-    "Seniority uniform over the ranks 1-36.",
-    "45% corporate lawyers.",
-    "10% women.",
-    "Three offices with 60%, 30% and 10% of the partners."
-  ),
-  prior       = pow_net_prior(
-    size              ~ 36,
-    mean_degree       ~ 6.4,
-    node('seniority') ~ uniform(1, 36),
-    node('practice')  ~ bernoulli(0.45),
-    node('gender')    ~ bernoulli(0.1),
-    node('office')    ~ categorical(c(0.6, 0.3, 0.1))
-  ),
-  spec        = ~ 0.024 * nodecov('seniority') +
-    0.373 * nodefactor('practice', levels = I(1)) +
-    0.382 * nodematch('practice') + 0.354 * nodematch('gender') +
-    0.567 * nodematch('office') + 0.610 * gwesp(log(3), fixed = TRUE),
-  effects     = effects(
-    list(
-      effect = "Same office", hypothesis = "Partners in the same office collaborate",
-      observed = "0.567 (0.103)", result = "significant",
-      term = "nodematch.office", n = 1, estimate = 0.567, se = 0.103
-    ),
-    list(
-      effect = "Same practice", hypothesis = "Partners in the same practice collaborate",
-      observed = "0.382 (0.095)", result = "significant",
-      term = "nodematch.practice", n = 1, estimate = 0.382, se = 0.095
-    ),
-    list(
-      effect = "Same gender", hypothesis = "Partners of the same gender collaborate",
-      observed = "0.354 (0.116)", result = "significant",
-      term = "nodematch.gender", n = 1, estimate = 0.354, se = 0.116
-    ),
-    list(
-      effect = "Corporate practice", hypothesis = "Corporate lawyers collaborate more",
-      observed = "0.373 (0.109)", result = "significant",
-      term = "nodefactor.practice.1", n = 1, estimate = 0.373, se = 0.109
-    ),
-    list(
-      effect = "Seniority", hypothesis = "Senior partners collaborate more",
-      observed = "0.024 (0.006)", result = "significant",
-      term = "nodecov.seniority", n = 1, estimate = 0.024, se = 0.006
-    )
-  )
-)
+# Defines snijders2006.
+source("data-raw/studies/snijders2006.R", local = TRUE)
 
 # Cases checked only in part --------------------------------------------------
 

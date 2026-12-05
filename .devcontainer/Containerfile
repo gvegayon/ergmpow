@@ -20,7 +20,7 @@ RUN install2.r --error ergm network callr parabar pkgload plotly knitr \
   pkgdown
 
 # Used by the data-raw build scripts only
-RUN install2.r --error btergm
+RUN install2.r --error btergm sand
 
 RUN apt-get update && apt-get install --no-install-recommends -y pre-commit
 

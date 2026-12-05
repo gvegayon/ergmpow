@@ -153,9 +153,9 @@ With controls, the political network had power of about 0.2 to detect a preferen
 
 ## 4. Snijders, Pattison, Robins & Handcock (2006): Lazega's lawyers
 
-A highly cited methods paper with only significant covariate effects, and a model that, like `ergmpow`'s default mode, conditions on the number of ties.
+From @snijdersNewSpecificationsExponential2006 (estimates from Table 1). This is a highly cited methods paper with only significant covariate effects. Like `ergmpow`'s default mode, its model conditions on the number of ties.
 
-- **Design.** The collaboration network among the 36 partners of a law firm, undirected, with a mean degree of 6.4.
+- **Design.** The collaboration network among the 36 partners of a law firm. It is undirected: a tie needs both partners to report it. Mean degree is 6.4. Model 2 was fit in SIENA after backward selection from Model 1.
 
 - **Significant (Model 2).**
 
@@ -171,17 +171,15 @@ A highly cited methods paper with only significant covariate effects, and a mode
 
   - Alternating k-triangles at λ = 3: 0.610 (SE 0.094). This equals GWESP at decay log(3).
 
-The attribute shares are **(assumed)**:
+The data are public (`sand::lazega`), so `data-raw/studies/snijders2006.R` reads the network size, the mean degree (6.39) and the shares of corporate lawyers, women and each office from them.
 
-- seniority uniform over the ranks 1--36;
+Refitting Model 2 with `ergm` on these data reproduces seniority, corporate practice and the k-triangles. The three homophily coefficients come out twice as large, and so do their standard errors: 1.141 (0.196) for office, 0.766 (0.196) for practice and 0.714 (0.236) for gender. SIENA sums these similarity statistics over ordered pairs, so each tie counts twice and the coefficient is halved; the t-ratios are the same. The case therefore uses the homophily coefficients on `ergm`'s scale, twice the published ones. Its `estimate` and `se` are on that scale too, including in the table of standard errors below.
 
-- 45% corporate lawyers;
+The assumptions:
 
-- 10% women;
+- Seniority is uniform over the ranks 1--36, which it is by construction.
 
-- three offices with 60%, 30% and 10% of the partners.
-
-The data are public, so these shares can be replaced by the observed ones.
+- The attributes are drawn independently, so their correlation in the firm (seniority, practice, gender and office) is lost **(assumed)**.
 
 ```{r}
 #| label: lazega
@@ -189,6 +187,8 @@ pow_studies$snijders2006
 res$snijders2006 <- pow_study_power(pow_studies$snijders2006)
 res$snijders2006[, cols]
 ```
+
+At the paper's estimates, every effect except gender has power near or above 0.9 in a single firm. The standard errors `ergmpow` predicts are close to the published ones (on `ergm`'s scale), except for gender. Gender is about 1.4 times larger, with power of about 0.6. A likely reason is that women are few among the partners: drawing gender independently for each simulated firm sometimes leaves very few of them, which costs information the observed firm, with its fixed composition, does not lose. Before the change of scale, this case ran the homophily effects at half their size and understated their power.
 
 ## Cases not computed or excluded
 
@@ -276,7 +276,7 @@ knitr::kable(
 
 ## Next steps
 
-- Check every **(assumed)** value against the papers, starting with the attribute shares and mean degrees. For Lazega's lawyers, use the public data.
+- Check every **(assumed)** value against the papers, starting with the attribute shares and mean degrees.
 
 - For each case, add the smallest effect of substantive interest next to the published estimate.
 
