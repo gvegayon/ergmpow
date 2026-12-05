@@ -51,6 +51,7 @@ reference:
       `vignette("published-studies")`, and a constructor for your own.
     contents:
       - pow_studies
+      - pow_studies_power
       - pow_study
       - pow_study_list
       - pow_study_power

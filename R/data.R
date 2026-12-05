@@ -29,3 +29,27 @@
 #' pow_study_power(pow_studies$snijders2006)
 #' }
 "pow_studies"
+
+#' Precomputed power of the published ERGM studies
+#'
+#' The result of [pow_study_power()] for every entry of [pow_studies], so that
+#' `vignette("published-studies")` can report it without running the
+#' simulations. Power is at each study's own number of networks, with the
+#' published estimate as the effect size, for a two-sided Wald test at the 5%
+#' level; `n_required` is the number of networks for 80% power.
+#'
+#' The settings are those of [pow_information()], except the MCMC burn-in,
+#' which grows with network size (300 steps per node of the largest network,
+#' and at least the default): the default leaves the chains of large networks
+#' unsettled and their standard errors too large.
+#'
+#' @format A data frame with one row per published effect: `id`, the entry of
+#'   [pow_studies]; the columns of [pow_study_power()]; and `burnin`, the
+#'   burn-in used. The attributes `ergmpow_version` and `date` record when it
+#'   was computed.
+#'
+#' @source `data-raw/pow_studies_power.R` in the package sources.
+#' @seealso [pow_studies], [pow_study_power()].
+#' @examples
+#' head(pow_studies_power[, c("id", "effect", "power", "n_required")])
+"pow_studies_power"

@@ -141,3 +141,15 @@ expect_error(
   ),
   "not statistics of its model"
 )
+
+# The precomputed power must come from this version of the package: rerun
+# data-raw/pow_studies_power.R after changing the power calculation.
+expect_identical(
+  attr(pow_studies_power, "ergmpow_version"),
+  as.character(utils::packageVersion("ergmpow"))
+)
+expect_true(setequal(unique(pow_studies_power$id), names(pow_studies)))
+expect_equal(
+  nrow(pow_studies_power),
+  sum(vapply(pow_studies, function(s) nrow(s$effects), integer(1)))
+)

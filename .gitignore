@@ -19,6 +19,7 @@ cache/
 # Rendered vignettes.
 vignettes/*.html
 vignettes/*_files/
+vignettes/*_cache/
 vignettes/.quarto/
 pkgdown/
 .quarto

@@ -8,6 +8,8 @@
 
 * `pow_studies` is a `pow_study_list` of 15 entries from 5 papers, all with hypotheses about ERGM terms. Each entry is one model: a paper with several models, or with the same model fit to several networks, is split into one entry per model (e.g. `lubbers2007_boys` and `lubbers2007_girls`).
 
+* New dataset `pow_studies_power`: the precomputed `pow_study_power()` of every entry of `pow_studies`, with a longer MCMC burn-in for large networks. `vignette("published-studies")` reads it, so it now computes only one example, and opens with a worked power analysis of one published model, by hand and with `pow_study()`.
+
 ## Bug fixes
 
 * `pow_net_prior()` now finds variables where the formula is written, so
