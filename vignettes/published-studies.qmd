@@ -151,17 +151,7 @@ res$leifeld2012_m4[, cols]
 
 With controls, the political network had power of about 0.2 to detect a preference effect of the size estimated (0.07); about seven networks like it would be needed for 80%. In the technical network the estimates are essentially zero, so power at the estimate is near the 5% level and says little; what matters there is the smallest effect worth detecting. The same holds for the scientific-ego null in Model 2 that the authors read as evidence. The standard errors `ergmpow` predicts for preference similarity match the published ones closely; for the other terms they are two to four times larger (see the table of standard errors below), which may reflect the dyadic covariates left out, or standard errors that are too small in the original fits.
 
-## 4. Cranmer & Desmarais (2011): inferential network analysis
-
-- **Hypotheses.** (a) Members of Congress of the same party cosponsor each other's bills more. (b) Pairs of democracies fight less (the democratic peace).
-
-- **Null.** (a) Shared party goes from 0.0688 (SE 0.0257) to 0.0029 (SE 0.0062) once network terms are added. (b) In a temporal ERGM the democratic-peace effect cannot be told apart from zero.
-
-- **Significant.** Same state, 2.09 (SE 0.029), and ideological distance, -1.05 (SE 0.027), in the full cosponsorship model.
-
-**Not computed.** The cosponsorship network has 435 members and a density of 20--50%, too large and dense for a quick scaffold. Its standard errors are already small, so (a) looks like collinearity with ideology rather than low power. (b) is a temporal ERGM, which is outside the package.
-
-## 5. Snijders, Pattison, Robins & Handcock (2006): Lazega's lawyers
+## 4. Snijders, Pattison, Robins & Handcock (2006): Lazega's lawyers
 
 A highly cited methods paper with only significant covariate effects, and a model that, like `ergmpow`'s default mode, conditions on the number of ties.
 
@@ -295,8 +285,6 @@ knitr::kable(
 Volume and page numbers are left out until they are checked; the DOIs are from issue #28.
 
 - Block & Grund (2014). Multidimensional homophily in friendship networks. *Network Science*. <https://doi.org/10.1017/nws.2014.17> (excluded: SAOM)
-
-- Cranmer & Desmarais (2011). Inferential network analysis with exponential random graph models. *Political Analysis*. <https://doi.org/10.1093/pan/mpq037>
 
 - de la Haye, Robins, Mohr & Wilson (2010). Obesity-related behaviors in adolescent friendship networks. *Social Networks*. <https://doi.org/10.1016/j.socnet.2009.09.001>
 

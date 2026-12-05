@@ -143,50 +143,6 @@ source("data-raw/studies/goodreau2009.R", local = TRUE)
 # Defines leifeld2012_m1 to leifeld2012_m4.
 source("data-raw/studies/leifeld2012.R", local = TRUE)
 
-# Cranmer & Desmarais (2011) --------------------------------------------------
-
-cranmer2011 <- pow_study(
-  citation    = "Cranmer & Desmarais (2011)",
-  journal     = "Political Analysis",
-  doi         = "10.1093/pan/mpq037",
-  design      = paste(
-    "(a) 108th House cosponsorship network, 435 members, density 20-50%;",
-    "(b) yearly conflict (MID) networks, 1870-1996, TERGM."
-  ),
-  data        = "Public: Fowler cosponsorship data; Maoz et al. (2006) replication data.",
-  note        = paste(
-    "(a) is too large and dense for a quick scaffold, and its small SEs",
-    "point to collinearity with ideology rather than low power;",
-    "(b) is a TERGM."
-  ),
-  effects     = effects(
-    list(
-      effect = "Shared party",
-      hypothesis = "Members of the same party cosponsor more",
-      observed = "0.0688 (0.0257) without, 0.0029 (0.0062) with network terms",
-      result = "null", n = 1, estimate = 0.0029, se = 0.0062
-    ),
-    list(
-      effect = "Democratic peace",
-      hypothesis = "Pairs of democracies fight less",
-      observed = "-0.001 [-0.0035, 0.00010] in the TERGM",
-      result = "null", estimate = -0.001
-    ),
-    list(
-      effect = "Same state",
-      hypothesis = "Members from the same state cosponsor more",
-      observed = "2.0864 (0.0290)", result = "significant", n = 1,
-      estimate = 2.0864, se = 0.0290
-    ),
-    list(
-      effect = "Ideological distance",
-      hypothesis = "Ideologically similar members cosponsor more",
-      observed = "-1.0456 (0.0269)", result = "significant", n = 1,
-      estimate = -1.0456, se = 0.0269
-    )
-  )
-)
-
 # Snijders, Pattison, Robins & Handcock (2006) --------------------------------
 
 snijders2006 <- pow_study(
@@ -290,7 +246,6 @@ pow_studies <- c(
   leifeld2012_m2     = leifeld2012_m2,
   leifeld2012_m3     = leifeld2012_m3,
   leifeld2012_m4     = leifeld2012_m4,
-  cranmer2011        = cranmer2011,
   snijders2006       = snijders2006,
   delahaye2010       = delahaye2010,
   wimmer2010         = wimmer2010
