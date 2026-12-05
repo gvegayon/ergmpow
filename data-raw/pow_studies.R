@@ -140,106 +140,8 @@ source("data-raw/studies/goodreau2009.R", local = TRUE)
 
 # Leifeld & Schneider (2012) --------------------------------------------------
 
-leifeld <- list(
-  citation    = "Leifeld & Schneider (2012)",
-  journal     = "American Journal of Political Science",
-  doi         = "10.1111/j.1540-5907.2011.00580.x",
-  design      = paste(
-    "One directed network of 30 actors (German toxic chemicals policy,",
-    "1983/84), for political and for technical information exchange."
-  ),
-  data        = "Public: btergm::chemnet; doi:10.7910/DVN/ONDFVJ.",
-  assumptions = c(
-    paste(
-      "Preference similarity (0 to about 4.9) approximated by -absdiff()",
-      "on a preference score with SD 2 (mean distance about 2.3)."
-    ),
-    "Actor types: 30% governmental, 15% scientific, 40% interest groups, 15% other.",
-    "Mean out-degree of 9-12 (political) and 2-3 (technical).",
-    paste(
-      "Common committees, influence attribution and the other type of",
-      "communication (dyadic covariates) left out."
-    )
-  )
-)
-
-leifeld_prior <- function(degree_min, degree_max) {
-  pow_net_prior(
-    size         ~ 30,
-    mean_degree  ~ uniform(degree_min, degree_max),
-    node('pref') ~ normal(0, 2),
-    node('type') ~ categorical(c(0.3, 0.15, 0.4, 0.15)),
-    directed     = TRUE
-  )
-}
-
-leifeld2012_m1 <- do.call(pow_study, c(leifeld, list(
-  label   = "political exchange, Model 1 (no controls)",
-  prior   = leifeld_prior(9, 12),
-  spec    = ~ -0.18 * absdiff('pref'),
-  effects = effects(
-    list(
-      effect = "Preference similarity, political, no controls",
-      hypothesis = "Similar preferences, more political exchange",
-      observed = "0.18 (0.06)", result = "significant",
-      term = "absdiff.pref", n = 1, estimate = 0.18, se = 0.06
-    )
-  )
-)))
-
-leifeld2012_m2 <- do.call(pow_study, c(leifeld, list(
-  label   = "political exchange, Model 2 (with controls)",
-  prior   = leifeld_prior(9, 12),
-  spec    = ~ -0.09 * absdiff('pref') +
-    0.58 * nodeifactor('type', levels = I(1)) +
-    0.02 * nodeofactor('type', levels = I(2)) +
-    1.27 * nodematch('type', diff = TRUE, levels = I(3)) +
-    1.36 * gwesp(0.1, fixed = TRUE) + -0.11 * gwdsp(0.1, fixed = TRUE),
-  effects = effects(
-    list(
-      effect = "Preference similarity, political (H1a)",
-      hypothesis = "Similar preferences, more political exchange",
-      observed = "0.09 (0.07) with controls", result = "null",
-      term = "absdiff.pref", n = 1, estimate = 0.09, se = 0.07
-    ),
-    list(
-      effect = "Governmental alter, political (H2a)",
-      hypothesis = "Governmental actors receive more information",
-      observed = "0.58 (0.06)", result = "significant",
-      term = "nodeifactor.type.1", n = 1, estimate = 0.58, se = 0.06
-    ),
-    list(
-      effect = "Interest-group homophily, political",
-      hypothesis = "Interest groups exchange information among themselves",
-      observed = "1.27 (0.16)", result = "significant",
-      term = "nodematch.type.3", n = 1, estimate = 1.27, se = 0.16
-    )
-  )
-)))
-
-leifeld2012_m4 <- do.call(pow_study, c(leifeld, list(
-  label   = "technical exchange, Model 4 (with controls)",
-  prior   = leifeld_prior(2, 3),
-  spec    = ~ 0.04 * absdiff('pref') +
-    0.21 * nodeifactor('type', levels = I(1)) +
-    1.40 * nodeofactor('type', levels = I(2)) +
-    1.22 * nodematch('type', diff = TRUE, levels = I(3)) +
-    0.47 * gwesp(0.1, fixed = TRUE) + -0.13 * gwdsp(0.1, fixed = TRUE),
-  effects = effects(
-    list(
-      effect = "Preference similarity, technical (H1b)",
-      hypothesis = "Similar preferences, less technical exchange",
-      observed = "-0.04 (0.13) with controls", result = "null",
-      term = "absdiff.pref", n = 1, estimate = -0.04, se = 0.13
-    ),
-    list(
-      effect = "Scientific ego, technical (H2b)",
-      hypothesis = "Scientific actors send more technical information",
-      observed = "1.40 (0.11)", result = "significant",
-      term = "nodeofactor.type.2", n = 1, estimate = 1.40, se = 0.11
-    )
-  )
-)))
+# Defines leifeld2012_m1 to leifeld2012_m4.
+source("data-raw/studies/leifeld2012.R", local = TRUE)
 
 # Cranmer & Desmarais (2011) --------------------------------------------------
 
@@ -386,6 +288,7 @@ pow_studies <- c(
   goodreau2009_small = goodreau2009_small,
   leifeld2012_m1     = leifeld2012_m1,
   leifeld2012_m2     = leifeld2012_m2,
+  leifeld2012_m3     = leifeld2012_m3,
   leifeld2012_m4     = leifeld2012_m4,
   cranmer2011        = cranmer2011,
   snijders2006       = snijders2006,

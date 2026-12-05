@@ -116,27 +116,19 @@ res$goodreau2009_small[, cols]
 
 ## 3. Leifeld & Schneider (2012): information exchange in policy networks
 
-- **Design.** One directed network of 30 actors (German toxic chemicals policy, 1983/84), for political and for technical information exchange.
+From @leifeldInformationExchangePolicy2012 (estimates from Table 2 of the accepted manuscript):
 
-- **Null.** Similar policy preferences lead to more political information exchange (H1a) and less technical exchange (H1b). With controls, preference similarity is 0.09 (SE 0.07) in the political network and -0.04 (SE 0.13) in the technical one. H1a is only partly supported and H1b is not.
+- **Design.** One directed network of 30 organizations in German toxic chemicals policy (survey of 1984/85), for political and for technical information exchange. Models 1 and 3 have only preference similarity; Models 2 and 4 add the paper's hypothesis terms.
 
-- **Significant.**
+- **Null.** Preference similarity, the literature's usual driver of information exchange, is the paper's baseline (control C1) rather than one of its hypotheses. It is 0.18 (SE 0.06) in the political network on its own (Model 1), but 0.07 (SE 0.07) with controls (Model 2), and -0.02 (SE 0.11) and -0.05 (SE 0.11) in the technical network (Models 3 and 4). The authors conclude that preference similarity "is absorbed by other factors". They also read a null as evidence: scientific actors do not send more political information, 0.05 (SE 0.09) in Model 2, which they take to show that the two kinds of exchange follow different logics.
 
-  - Without controls (Model 1), preference similarity is 0.18 (SE 0.06) in the political network.
+- **Significant.** Reciprocity (H2b), governmental actors as receivers (H4b) and interest-group homophily (H5) in both full models, and scientific actors as senders of technical information (control C2).
 
-  - Governmental actors receive more political information: 0.58 (SE 0.06).
+The replication data are public (`btergm::chemnet`), so `data-raw/studies/leifeld2012.R` reads the network size, the mean out-degrees (11.4 political, 2.1 technical), the actor types and the spread of preference similarity from them. The assumptions:
 
-  - Scientific actors send more technical information: 1.40 (SE 0.11).
+- Preference similarity is the maximum minus the Euclidean distance between actors' positions on six issues, a dyadic covariate. It is approximated by `absdiff()` of a normal preference score whose SD (1.34) gives |difference| the same SD as the distance (1.14), and the effect changes sign **(assumed)**. A one-dimensional summary is reasonable here: the first principal component of the six positions correlates 0.88 with the distance.
 
-  - Interest groups exchange political information among themselves: 1.27 (SE 0.16).
-
-Preference similarity is the maximum distance minus the Euclidean distance between actors' positions on six issues, so it runs from 0 to about 4.9. Here it is approximated by `absdiff()` on a one-dimensional preference score with SD 2, which gives a mean distance of about 2.3; the effect changes sign **(assumed)**. Other assumptions:
-
-- The actor types are 30% governmental, 15% scientific, 40% interest groups and 15% other **(assumed)**.
-
-- The mean out-degree is 9--12 in the political network and 2--3 in the technical one **(assumed)**. That is a rough reading of the edges coefficients in Models 1 and 3.
-
-- The full models also include common committees, influence attribution and the other type of communication. Those are dyadic covariates that do not come from node attributes, so they are left out.
+- Common committees, influence attribution and the other type of communication are dyadic covariates that do not come from node attributes, so they are left out of Models 2 and 4 **(assumed)**.
 
 ```{r}
 #| label: leifeld
@@ -148,10 +140,16 @@ pow_studies$leifeld2012_m2
 res$leifeld2012_m2 <- pow_study_power(pow_studies$leifeld2012_m2)
 res$leifeld2012_m2[, cols]
 
+pow_studies$leifeld2012_m3
+res$leifeld2012_m3 <- pow_study_power(pow_studies$leifeld2012_m3)
+res$leifeld2012_m3[, cols]
+
 pow_studies$leifeld2012_m4
 res$leifeld2012_m4 <- pow_study_power(pow_studies$leifeld2012_m4)
 res$leifeld2012_m4[, cols]
 ```
+
+With controls, the political network had power of about 0.2 to detect a preference effect of the size estimated (0.07); about seven networks like it would be needed for 80%. In the technical network the estimates are essentially zero, so power at the estimate is near the 5% level and says little; what matters there is the smallest effect worth detecting. The same holds for the scientific-ego null in Model 2 that the authors read as evidence. The standard errors `ergmpow` predicts for preference similarity match the published ones closely; for the other terms they are two to four times larger (see the table of standard errors below), which may reflect the dyadic covariates left out, or standard errors that are too small in the original fits.
 
 ## 4. Cranmer & Desmarais (2011): inferential network analysis
 
@@ -304,7 +302,7 @@ Volume and page numbers are left out until they are checked; the DOIs are from i
 
 <!-- - Goodreau, Kitts & Morris (2009). Birds of a feather, or friend of a friend? *Demography*. <https://doi.org/10.1353/dem.0.0045> -->
 
-- Leifeld & Schneider (2012). Information exchange in policy networks. *American Journal of Political Science*. <https://doi.org/10.1111/j.1540-5907.2011.00580.x>
+<!-- - Leifeld & Schneider (2012). Information exchange in policy networks. *American Journal of Political Science*. <https://doi.org/10.1111/j.1540-5907.2011.00580.x> -->
 
 <!-- - Lubbers (2003). Group composition and network structure in school classes *Social Networks*. <https://doi.org/10.1016/s0378-8733(03)00013-3> -->
 
