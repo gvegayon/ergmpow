@@ -24,7 +24,7 @@ This is **scaffolding**:
 
 - it reports the power that `ergmpow` gives at the study's sample size.
 
-The inputs are published numbers, except where the data are public: then the build script reads the network's size, mean degree and attribute shares from the data. Values the papers do not report are assumptions, marked **(assumed)**. Every input (priors, specifications and published effects) is in the `pow_studies` dataset, a list of `pow_study()` objects with one entry per model (a paper with several models or networks has several entries), and `pow_study_power()` computes the power of each effect, so this vignette only reads and summarizes them; see `?pow_studies` and `?pow_study`. The cases and sources are tracked in [issue #28](https://github.com/gvegayon/ergmpow/issues/28).
+The inputs are published numbers, except where the data are public: then the build script reads the network's size, mean degree and attribute shares from the data. Values the papers do not report are assumptions, marked **(assumed)**. Every input (priors, specifications and published effects) is in the `pow_studies` dataset, a list of `pow_study()` objects with one entry per model (a paper with several models or networks has several entries), and `pow_study_power()` computes the power of each effect, so this vignette only reads and summarizes them; see `?pow_studies` and `?pow_study`.
 
 A study holds one prior and one specification, the model behind its effects. A paper with several models, or with the same model fit to different kinds of networks, is split into several studies with the same citation and a `label` telling them apart. Only terms that `ergmpow` can express are kept: dyadic covariates that are not functions of node attributes (such as common committee membership) are left out.
 
@@ -241,24 +241,12 @@ Most nulls had little chance at the size estimated. Organized physical activity 
 
 A caveat: the standard errors `ergmpow` predicts for the similarity terms are about twice the published ones, so its powers for this study are on the low side, the significant effects included. The gap is not due to the structural terms: without any of them, the predicted standard error in network 1 is still 0.057, against the published 0.039, and a dyad-independent calculation gives the same 0.057 for a standardized attribute. PNet may define the absolute difference on another scale, as SIENA does with similarity (see the Snijders case), or the published standard errors may be too small; we could not tell which from the paper.
 
-## Cases not computed or excluded
-
-- **Block & Grund (2014).** Excluded: their models are stochastic actor-oriented models (RSiena), not ERGMs. Issue #28 listed them by mistake.
-
-- **Wimmer & Lewis (2010).** Racial homophily weaker than expected. The null terms are not verified.
-
-- **McFarland et al. (2014); Smith et al. (2016) and Kretschmer et al. (2023); Krivitsky, Coletti & Hens (2023).** Excluded: their nulls are about network-level moderators (classroom electivity and selectivity, class diversity, population density), not about ERGM terms.
-
 ## Summary
 
-Power is at the study's own number of networks, with the published estimate as the effect size. The last column is the number of networks of the same kind needed for 80% power. Studies that cannot be computed are in the tables too.
+Power is at the study's own number of networks, with the published estimate as the effect size. The last column is the number of networks of the same kind needed for 80% power.
 
 ```{r}
 #| label: summary-helpers
-# Studies that cannot be computed go in the tables too.
-for (id in setdiff(names(pow_studies), names(res))) {
-  res[[id]] <- pow_study_power(pow_studies[[id]])
-}
 res <- do.call(rbind, res[names(pow_studies)])
 rownames(res) <- NULL
 
@@ -272,14 +260,9 @@ summary_table <- function(result) {
       Effect                = x$effect,
       `Expected hypothesis` = x$hypothesis,
       Observed              = x$observed,
-      Networks              = ifelse(is.na(x$n), "", format(x$n)),
-      `Power (ergmpow)`     = ifelse(
-        is.na(x$power), "not computed", sprintf("%.2f", x$power)
-      ),
-      `Networks for 80%`    = ifelse(
-        is.na(x$n_required), "",
-        format(ceiling(x$n_required), big.mark = ",")
-      ),
+      Networks              = x$n,
+      `Power (ergmpow)`     = sprintf("%.2f", x$power),
+      `Networks for 80%`    = format(ceiling(x$n_required), big.mark = ","),
       check.names           = FALSE
     )
   )
@@ -330,23 +313,3 @@ knitr::kable(
 - For each case, add the smallest effect of substantive interest next to the published estimate.
 
 ## References
-
-Volume and page numbers are left out until they are checked; the DOIs are from issue #28.
-
-- Block & Grund (2014). Multidimensional homophily in friendship networks. *Network Science*. <https://doi.org/10.1017/nws.2014.17> (excluded: SAOM)
-
-<!-- - de la Haye, Robins, Mohr & Wilson (2010). Obesity-related behaviors in adolescent friendship networks. *Social Networks*. <https://doi.org/10.1016/j.socnet.2009.09.001> -->
-
-<!-- - Goodreau, Kitts & Morris (2009). Birds of a feather, or friend of a friend? *Demography*. <https://doi.org/10.1353/dem.0.0045> -->
-
-<!-- - Leifeld & Schneider (2012). Information exchange in policy networks. *American Journal of Political Science*. <https://doi.org/10.1111/j.1540-5907.2011.00580.x> -->
-
-<!-- - Lubbers (2003). Group composition and network structure in school classes *Social Networks*. <https://doi.org/10.1016/s0378-8733(03)00013-3> -->
-
-<!-- - Lubbers & Snijders (2007). A comparison of various approaches to the exponential random graph model. *Social Networks*. <https://doi.org/10.1016/j.socnet.2007.03.002> -->
-
-- Snijders, Pattison, Robins & Handcock (2006). New specifications for exponential random graph models. *Sociological Methodology*. <https://doi.org/10.1111/j.1467-9531.2006.00176.x>
-
-- Wimmer & Lewis (2010). Beyond and below racial homophily. *American Journal of Sociology*. <https://doi.org/10.1086/653658>
-
-## Refs

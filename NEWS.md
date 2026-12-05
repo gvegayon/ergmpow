@@ -6,7 +6,7 @@
 
 * Published studies are now objects. `pow_study()` describes a published ERGM study as a power analysis: one prior, one specification with the published estimates as effect sizes, and the effects the paper reports. `pow_study_power()` computes the power of each effect at the study's number of networks and the number of networks needed for a target power. Lists of studies (class `pow_study_list`) print, summarize, subset with `[` and combine with `c()`.
 
-* `pow_studies` is a `pow_study_list` of 16 entries from 6 papers, all with hypotheses about ERGM terms. Each entry is one model: a paper with several models, or with the same model fit to several networks, is split into one entry per model (e.g. `lubbers2007_boys` and `lubbers2007_girls`).
+* `pow_studies` is a `pow_study_list` of 15 entries from 5 papers, all with hypotheses about ERGM terms. Each entry is one model: a paper with several models, or with the same model fit to several networks, is split into one entry per model (e.g. `lubbers2007_boys` and `lubbers2007_girls`).
 
 ## Bug fixes
 
@@ -116,7 +116,6 @@
   (`vignette("published-studies")`). From `pow_studies`, the published
   descriptives of highly cited ERGM papers, it computes the power their designs had, for the effects
   that came out null and, as a contrast, for those that came out significant.
-  The cases are tracked in issue #28.
 * Equations render on the pkgdown site, in both the README and the reference
   pages (KaTeX), and so does the README's flowchart.
 * Scott Duxbury is added as an author.

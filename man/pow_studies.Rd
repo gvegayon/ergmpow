@@ -17,12 +17,11 @@ pow_studies
 }
 \description{
 Highly cited ERGM studies with null and significant results, and what is
-needed to compute with \code{ergmpow} the power their designs had. Only published
-numbers are used: the priors are built from each paper's descriptives, and
-the effect sizes are its estimates. Values a paper does not report are
+needed to compute with \code{ergmpow} the power their designs had. The priors are
+built from each paper's descriptives, or from its data when they are public,
+and the effect sizes are its estimates. Values a paper does not report are
 assumptions, listed in each study's \code{assumptions}.
-\code{vignette("published-studies")} uses this dataset, and issue #28 tracks the
-cases.
+\code{vignette("published-studies")} uses this dataset.
 }
 \details{
 Each entry has one prior and one specification, so it is one model of one

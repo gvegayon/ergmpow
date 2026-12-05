@@ -14,7 +14,7 @@ for (id in names(pow_studies)) {
 
 s <- summary(pow_studies)
 expect_equal(s$id, names(pow_studies))
-expect_true(any(s$computable) && any(!s$computable))
+expect_true(all(s$computable))
 
 eff <- as.data.frame(pow_studies)
 expect_true(all(c("id", "citation", "label", "effect", "result", "term",
@@ -24,12 +24,11 @@ expect_equal(nrow(eff), sum(s$null + s$significant))
 
 expect_stdout(print(pow_studies), "published ERGM papers")
 expect_stdout(print(pow_studies$snijders2006), "Same office")
-expect_stdout(print(pow_studies$wimmer2010), "Not computable")
 
 # Subsetting and combining keep the class.
-sub <- pow_studies[c("snijders2006", "wimmer2010")]
+sub <- pow_studies[c("snijders2006", "leifeld2012_m2")]
 expect_inherits(sub, "pow_study_list")
-expect_equal(names(sub), c("snijders2006", "wimmer2010"))
+expect_equal(names(sub), c("snijders2006", "leifeld2012_m2"))
 
 # A study built by a user -----------------------------------------------------
 
@@ -60,6 +59,21 @@ expect_inherits(mine, "pow_study")
 expect_inherits(mine$spec, "pow_spec")
 # Missing optional columns are filled in.
 expect_true(all(is.na(mine$effects$se)))
+
+# A study ergmpow cannot compute: no prior, no spec, no terms.
+moderator <- pow_study(
+  citation = "Another study (2026)",
+  doi      = "10.0000/none",
+  design   = "Many classrooms.",
+  effects  = data.frame(
+    effect     = "Moderation by class size",
+    hypothesis = "Homophily is stronger in larger classes",
+    observed   = "Not significant",
+    result     = "null"
+  )
+)
+expect_stdout(print(moderator), "Not computable")
+expect_false(summary(moderator)$computable)
 
 both <- c(pow_studies, mine = mine)
 expect_inherits(both, "pow_study_list")
@@ -100,12 +114,12 @@ expect_error(
 
 set.seed(1)
 pw <- pow_study_power(
-  c(mine = mine, wimmer2010 = pow_studies$wimmer2010),
+  c(mine = mine, moderator = moderator),
   n_setups = 4L,
   n_draws  = 10L,
   burnin   = 2000L
 )
-expect_equal(pw$id, c("mine", "mine", "wimmer2010"))
+expect_equal(pw$id, c("mine", "mine", "moderator"))
 expect_true(all(c("power", "se_ergmpow", "n_required") %in% names(pw)))
 ok <- pw$id == "mine"
 expect_true(all(pw$power[ok] > 0.05 & pw$power[ok] <= 1))

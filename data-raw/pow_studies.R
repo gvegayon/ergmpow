@@ -154,23 +154,6 @@ source("data-raw/studies/snijders2006.R", local = TRUE)
 # delahaye2010_f3.
 source("data-raw/studies/delahaye2010.R", local = TRUE)
 
-# Cases checked only in part --------------------------------------------------
-
-wimmer2010 <- pow_study(
-  citation    = "Wimmer & Lewis (2010)",
-  journal     = "American Journal of Sociology",
-  doi         = "10.1086/653658",
-  design      = "One Facebook network of about 740 students.",
-  data        = "Withdrawn in 2010 over privacy concerns.",
-  note        = "The null terms are not verified.",
-  effects     = effects(
-    list(
-      effect = "Racial homophily", hypothesis = "Students prefer same-race friends",
-      observed = "Weaker than expected (not verified)", result = "null", n = 1
-    )
-  )
-)
-
 # The dataset -----------------------------------------------------------------
 
 pow_studies <- c(
@@ -188,8 +171,7 @@ pow_studies <- c(
   delahaye2010_m3    = delahaye2010_m3,
   delahaye2010_f1    = delahaye2010_f1,
   delahaye2010_f2    = delahaye2010_f2,
-  delahaye2010_f3    = delahaye2010_f3,
-  wimmer2010         = wimmer2010
+  delahaye2010_f3    = delahaye2010_f3
 )
 
 save(pow_studies, file = "data/pow_studies.rda", compress = "bzip2")
