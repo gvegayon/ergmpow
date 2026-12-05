@@ -138,28 +138,6 @@ lubbers2007_girls <- do.call(pow_study, c(lubbers, list(
 # Defines goodreau2009_large and goodreau2009_small.
 source("data-raw/studies/goodreau2009.R", local = TRUE)
 
-# McFarland et al. (2014) -----------------------------------------------------
-
-mcfarland2014 <- pow_study(
-  citation    = "McFarland et al. (2014)",
-  journal     = "American Sociological Review",
-  doi         = "10.1177/0003122414554001",
-  design      = paste(
-    "Per-network ERGMs for 35 classrooms and 129 Add Health schools, then",
-    "a multilevel meta-analysis."
-  ),
-  data        = "Classrooms: contact McFarland. Schools: Add Health, restricted.",
-  note        = "Network-level moderators, which ergmpow cannot specify yet.",
-  effects     = effects(
-    list(
-      effect = "Electivity and selectivity on hierarchy",
-      hypothesis = "Classroom features shape the hierarchy of friendships",
-      observed = "No effect; the authors say they lack the power",
-      result = "null", n = 35
-    )
-  )
-)
-
 # Leifeld & Schneider (2012) --------------------------------------------------
 
 leifeld <- list(
@@ -307,25 +285,6 @@ cranmer2011 <- pow_study(
   )
 )
 
-# Smith et al. (2016); Kretschmer et al. (2023) -------------------------------
-
-smith2016 <- pow_study(
-  citation    = "Smith et al. (2016); Kretschmer et al. (2023)",
-  journal     = "American Journal of Sociology",
-  doi         = c("10.1086/684032", "10.1086/727823"),
-  design      = "Hundreds of CILS4EU classrooms, per-class ERGMs, then a meta-analysis.",
-  data        = "CILS4EU through GESIS (ZA5353).",
-  note        = "A class-level moderator, which ergmpow cannot specify yet.",
-  effects     = effects(
-    list(
-      effect = "Diversity and immigrant homophily",
-      hypothesis = "Class diversity changes immigrant homophily (curvilinear)",
-      observed = "No conclusive relationship after re-analysis",
-      result = "null"
-    )
-  )
-)
-
 # Snijders, Pattison, Robins & Handcock (2006) --------------------------------
 
 snijders2006 <- pow_study(
@@ -418,27 +377,6 @@ wimmer2010 <- pow_study(
   )
 )
 
-krivitsky2023 <- pow_study(
-  citation    = "Krivitsky, Coletti & Hens (2023)",
-  journal     = "Journal of the American Statistical Association",
-  doi         = "10.48550/arXiv.2202.03685",
-  design      = "317 household contact networks, with an edges x log(n) adjustment.",
-  data        = "Public: ergm.multi::Goeyvaerts.",
-  note        = "Network-level effects, which ergmpow cannot specify yet.",
-  effects     = effects(
-    list(
-      effect = "Population density", hypothesis = "Density changes household contact",
-      observed = "0.04 (0.031)", result = "null", n = 317,
-      estimate = 0.04, se = 0.031
-    ),
-    list(
-      effect = "Brussels", hypothesis = "Brussels households differ",
-      observed = "0.1 (0.19)", result = "null", n = 317,
-      estimate = 0.1, se = 0.19
-    )
-  )
-)
-
 # The dataset -----------------------------------------------------------------
 
 pow_studies <- c(
@@ -446,16 +384,13 @@ pow_studies <- c(
   lubbers2007_girls  = lubbers2007_girls,
   goodreau2009_large = goodreau2009_large,
   goodreau2009_small = goodreau2009_small,
-  mcfarland2014      = mcfarland2014,
   leifeld2012_m1     = leifeld2012_m1,
   leifeld2012_m2     = leifeld2012_m2,
   leifeld2012_m4     = leifeld2012_m4,
   cranmer2011        = cranmer2011,
-  smith2016          = smith2016,
   snijders2006       = snijders2006,
   delahaye2010       = delahaye2010,
-  wimmer2010         = wimmer2010,
-  krivitsky2023      = krivitsky2023
+  wimmer2010         = wimmer2010
 )
 
 save(pow_studies, file = "data/pow_studies.rda", compress = "bzip2")

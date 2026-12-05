@@ -114,15 +114,7 @@ res$goodreau2009_small <- pow_study_power(pow_studies$goodreau2009_small)
 res$goodreau2009_small[, cols]
 ```
 
-## 3. McFarland et al. (2014): network ecology and adolescent social structure
-
-- **Hypothesis.** Classroom features (electivity, selectivity) shape the hierarchy of the friendship network.
-
-- **Null.** "Electivity and selectivity have no effect on hierarchy", in 35 classrooms; the authors say they "lack the statistical power".
-
-**Not computed.** These are network-level moderators, which `ergmpow` cannot specify yet.
-
-## 4. Leifeld & Schneider (2012): information exchange in policy networks
+## 3. Leifeld & Schneider (2012): information exchange in policy networks
 
 - **Design.** One directed network of 30 actors (German toxic chemicals policy, 1983/84), for political and for technical information exchange.
 
@@ -161,7 +153,7 @@ res$leifeld2012_m4 <- pow_study_power(pow_studies$leifeld2012_m4)
 res$leifeld2012_m4[, cols]
 ```
 
-## 5. Cranmer & Desmarais (2011): inferential network analysis
+## 4. Cranmer & Desmarais (2011): inferential network analysis
 
 - **Hypotheses.** (a) Members of Congress of the same party cosponsor each other's bills more. (b) Pairs of democracies fight less (the democratic peace).
 
@@ -171,15 +163,7 @@ res$leifeld2012_m4[, cols]
 
 **Not computed.** The cosponsorship network has 435 members and a density of 20--50%, too large and dense for a quick scaffold. Its standard errors are already small, so (a) looks like collinearity with ideology rather than low power. (b) is a temporal ERGM, which is outside the package.
 
-## 6. Smith et al. (2016); Kretschmer et al. (2023): ethnic composition
-
-- **Hypothesis.** The ethnic diversity of a class changes immigrant homophily, in a curvilinear way.
-
-- **Null.** The re-analysis finds "no conclusive relationship" and no curvilinear effect.
-
-**Not computed.** The hypothesis is a class-level moderator.
-
-## 7. Snijders, Pattison, Robins & Handcock (2006): Lazega's lawyers
+## 5. Snijders, Pattison, Robins & Handcock (2006): Lazega's lawyers
 
 A highly cited methods paper with only significant covariate effects, and a model that, like `ergmpow`'s default mode, conditions on the number of ties.
 
@@ -226,7 +210,7 @@ res$snijders2006[, cols]
 
 - **Wimmer & Lewis (2010).** Racial homophily weaker than expected. The null terms are not verified.
 
-- **Krivitsky, Coletti & Hens (2023).** Population density, 0.04 (SE 0.031), and Brussels, 0.1 (SE 0.19). Network-level effects, like cases 3 and 6.
+- **McFarland et al. (2014); Smith et al. (2016) and Kretschmer et al. (2023); Krivitsky, Coletti & Hens (2023).** Excluded: their nulls are about network-level moderators (classroom electivity and selectivity, class diversity, population density), not about ERGM terms.
 
 ## Summary
 
@@ -308,8 +292,6 @@ knitr::kable(
 
 - For each case, add the smallest effect of substantive interest next to the published estimate.
 
-- Network-level moderators (cases 3 and 6, and Krivitsky et al.) need network-level attributes in the prior; see [issue #25](https://github.com/gvegayon/ergmpow/issues/25).
-
 ## References
 
 Volume and page numbers are left out until they are checked; the DOIs are from issue #28.
@@ -322,21 +304,13 @@ Volume and page numbers are left out until they are checked; the DOIs are from i
 
 <!-- - Goodreau, Kitts & Morris (2009). Birds of a feather, or friend of a friend? *Demography*. <https://doi.org/10.1353/dem.0.0045> -->
 
-- Kretschmer et al. (2023). Comment on Smith et al. (2016). *American Journal of Sociology*. <https://doi.org/10.1086/727823>
-
-- Krivitsky, Coletti & Hens (2023). *Journal of the American Statistical Association*. <https://arxiv.org/abs/2202.03685>
-
 - Leifeld & Schneider (2012). Information exchange in policy networks. *American Journal of Political Science*. <https://doi.org/10.1111/j.1540-5907.2011.00580.x>
 
 <!-- - Lubbers (2003). Group composition and network structure in school classes *Social Networks*. <https://doi.org/10.1016/s0378-8733(03)00013-3> -->
 
 <!-- - Lubbers & Snijders (2007). A comparison of various approaches to the exponential random graph model. *Social Networks*. <https://doi.org/10.1016/j.socnet.2007.03.002> -->
 
-- McFarland et al. (2014). Network ecology and adolescent social structure. *American Sociological Review*. <https://doi.org/10.1177/0003122414554001>
-
 - Snijders, Pattison, Robins & Handcock (2006). New specifications for exponential random graph models. *Sociological Methodology*. <https://doi.org/10.1111/j.1467-9531.2006.00176.x>
-
-- Smith et al. (2016). Ethnic composition and friendship segregation. *American Journal of Sociology*. <https://doi.org/10.1086/684032>
 
 - Wimmer & Lewis (2010). Beyond and below racial homophily. *American Journal of Sociology*. <https://doi.org/10.1086/653658>
 
