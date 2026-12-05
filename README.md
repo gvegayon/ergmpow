@@ -157,11 +157,13 @@ $$
 \bar I = \mathbb{E}_{\text{prior}}\left[I(\theta \mid N, m, x)\right]
 $$
 
-$\bar I$ is estimated by Monte Carlo. We draw network setups (size, mean
-degree, node attributes) from the prior and simulate from the
-conditional ERGM at the fixed $\theta$ for each one. We then take the
-covariance of the statistics within each setup and average across
-setups.
+$\bar I$ is estimated by Monte Carlo. We draw sampled networks from the
+prior: each is one network a study might observe, with its size, mean
+degree and node attributes. For each sampled network we simulate from
+the conditional ERGM at the fixed $\theta$, take the covariance of the
+statistics, and average across sampled networks. A sampled network
+describes one network, not a study: the number of networks $n$ enters
+only through $n\,\bar I$.
 
 **3. Power and sample size.** Write $v_k$ for the $k$-th diagonal
 element of $\bar I^{-1}$. The Wald test of $H_0: \theta_k = 0$ at level
@@ -181,7 +183,7 @@ specifications expensive.
 
 ``` mermaid
 flowchart LR
-  prior((Prior<br>net_desc)) -->|Draw setups| setups[Sizes, densities,<br>attributes]
+  prior((Prior<br>net_desc)) -->|Draw sampled<br>networks| setups[Sizes, densities,<br>attributes]
   spec((Effect<br>sizes θ)) --> sim
   setups --> sim[Simulate conditional<br>ERGM at θ]
   sim -->|Covariance of<br>statistics| info[Average<br>information Ī]

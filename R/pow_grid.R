@@ -54,7 +54,8 @@
 #'   `NULL`. The default, `1L`, runs them one after the other.
 #' @param cl Optional cluster made with [parallel::makeCluster()] to run the
 #'   sizes on. Overrides `ncores`. See "Parallelism".
-#' @param ... Simulation settings passed to [pow_information()]: `n_setups`,
+#' @param ... Simulation settings passed to [pow_information()]: `n_setups` (the
+#'   number of sampled networks),
 #'   `n_draws`, `burnin` and `interval`.
 #'
 #' @return A data frame with one row per term, number of networks and network

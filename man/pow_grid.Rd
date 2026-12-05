@@ -39,7 +39,8 @@ number of networks and the network size, one colour per term. Needs
 \item{cl}{Optional cluster made with \code{\link[parallel:makeCluster]{parallel::makeCluster()}} to run the
 sizes on. Overrides \code{ncores}. See "Parallelism".}
 
-\item{...}{Simulation settings passed to \code{\link[=pow_information]{pow_information()}}: \code{n_setups},
+\item{...}{Simulation settings passed to \code{\link[=pow_information]{pow_information()}}: \code{n_setups} (the
+number of sampled networks),
 \code{n_draws}, \code{burnin} and \code{interval}.}
 }
 \value{

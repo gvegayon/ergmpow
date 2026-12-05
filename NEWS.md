@@ -105,8 +105,8 @@
   `mean_degree ~ constant(3)`.
 
 * `pow_information()` estimates $\bar I$: the covariance of the model's
-  statistics under the conditional ERGM, averaged over setups drawn from the
-  prior.
+  statistics under the conditional ERGM, averaged over sampled networks drawn
+  from the prior.
 * `pow_curve()` gives each term's power at chosen sample sizes, in the same
   shape as `pow_empirical()` so the two can be compared.
 

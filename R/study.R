@@ -390,7 +390,8 @@ as.data.frame.pow_study_list <- function(x, ...) {
 #' @param x A [pow_study()] or a [pow_study_list], such as [pow_studies].
 #' @param pow Target power for `n_required`.
 #' @param alpha Significance level of the two-sided Wald test.
-#' @param ... Passed to [pow_information()]: `n_setups`, `n_draws`, `burnin`,
+#' @param ... Passed to [pow_information()]: `n_setups` (the number of sampled
+#'   networks), `n_draws`, `burnin`,
 #'   `interval`.
 #'
 #' @return The effects, as from `as.data.frame(x)`, with three more columns:

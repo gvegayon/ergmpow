@@ -114,6 +114,8 @@ res$goodreau2009_small <- pow_study_power(pow_studies$goodreau2009_small)
 res$goodreau2009_small[, cols]
 ```
 
+The large school's power is understated. To keep this vignette quick, `pow_study_power()` runs at its default MCMC burn-in, which is too short for a network of 1,461 nodes: the chains have not settled, so the predicted SEs come out too large. Checks on a network of half this size gave SEs up to 50% too large at the default, and SEs matching `ergm` refits once the burn-in was ten times longer. For a large network, pass a longer burn-in, such as `pow_study_power(x, burnin = 2e5)`, which takes several times longer to run.
+
 ## 3. Leifeld & Schneider (2012): information exchange in policy networks
 
 From @leifeldInformationExchangePolicy2012 (estimates from Table 2 of the accepted manuscript):

@@ -13,7 +13,8 @@ pow_study_power(x, pow = 0.8, alpha = 0.05, ...)
 
 \item{alpha}{Significance level of the two-sided Wald test.}
 
-\item{...}{Passed to \code{\link[=pow_information]{pow_information()}}: \code{n_setups}, \code{n_draws}, \code{burnin},
+\item{...}{Passed to \code{\link[=pow_information]{pow_information()}}: \code{n_setups} (the number of sampled
+networks), \code{n_draws}, \code{burnin},
 \code{interval}.}
 }
 \value{

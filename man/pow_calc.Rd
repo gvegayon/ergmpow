@@ -64,8 +64,10 @@ its estimation is accounted for in the other terms' standard errors.
 
 
 \eqn{\bar I} is estimated by simulation, so \eqn{n^*_k} carries Monte Carlo
-error. \code{n_mcse} is its jackknife standard error over the setups of
-\code{\link[=pow_information]{pow_information()}}: recompute \eqn{n^*_k} leaving out each setup in turn.
+error. \code{n_mcse} is its jackknife standard error over the sampled networks of
+\code{\link[=pow_information]{pow_information()}} (\code{n_setups}, each one network's size, mean degree and
+attributes drawn from the prior): recompute \eqn{n^*_k} leaving out each
+sampled network in turn.
 If it is large relative to \code{n}, increase \code{n_setups} (or \code{n_draws}).
 }
 

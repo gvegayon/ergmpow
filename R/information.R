@@ -58,11 +58,13 @@
 #'
 #' and \eqn{n} networks carry \eqn{n \bar I}. The estimate is:
 #'
-#' 1. Draw `n_setups` setups from the prior: a size \eqn{N_j}, a mean degree
+#' 1. Draw `n_setups` sampled networks from the prior. A sampled network is one
+#'    network a study might observe: a size \eqn{N_j}, a mean degree
 #'    \eqn{k_j} (which fixes \eqn{m_j = \mathrm{round}(k_j N_j / 2)}, or
 #'    \eqn{\mathrm{round}(k_j N_j)} if directed) and nodal attributes
-#'    \eqn{x_j}.
-#' 2. For each setup, run the conditional MCMC at \eqn{\theta} (the same
+#'    \eqn{x_j}. It describes one network, not a study: the number of networks
+#'    in a study, \eqn{n}, enters only afterwards, through \eqn{n \bar I}.
+#' 2. For each sampled network, run the conditional MCMC at \eqn{\theta} (the same
 #'    sampler as [pow_sim_networks()]) and record the statistics of `n_draws`
 #'    networks, `interval` steps apart, after `burnin` steps.
 #' 3. Take the sample covariance \eqn{\hat I_j} of those statistics.
@@ -71,8 +73,8 @@
 #' No model is fitted at any point, which is why this takes seconds where
 #' [pow_empirical()] takes hours.
 #'
-#' A setup whose simulation fails is skipped, and the number skipped is
-#' reported. A setup can also have zero variance in some statistic (`nodematch`
+#' A sampled network whose simulation fails is skipped, and the number skipped
+#' is reported. A sampled network can also have zero variance in some statistic (`nodematch`
 #' when every node got the same attribute, for instance). That is legitimate,
 #' since such a network really carries no information about that term, and it is
 #' kept.
@@ -80,18 +82,21 @@
 #' @section Monte Carlo error:
 #'
 #' \eqn{\hat{\bar I}} is an average of `n_setups` independent covariance
-#' estimates. Its error falls with more setups (variation across the prior) and
-#' more draws per setup (variation within one). [pow_calc()] reports a jackknife
-#' standard error over setups for the required sample size, which captures both.
+#' estimates, one per sampled network. Its error falls with more sampled networks
+#' (variation across the prior) and more draws per sampled network (variation
+#' within one). [pow_calc()] reports a jackknife standard error over the sampled
+#' networks for the required sample size, which captures both.
 #'
 #' @param prior A `pow_net_prior`, from [pow_net_prior()]. Its directedness and
 #'   nodal attributes decide which terms of `spec` are valid.
 #' @param spec A model specification, from [pow_spec()]. Its effect sizes are
 #'   the values the information is evaluated at.
-#' @param n_setups Number of (size, mean degree, attributes) setups drawn from the
-#'   prior.
-#' @param n_draws Networks simulated per setup to estimate its covariance.
-#' @param burnin MCMC steps before the first draw of each setup.
+#' @param n_setups Number of sampled networks drawn from the prior, each a size,
+#'   mean degree and set of attributes. It sets the precision of the estimate,
+#'   not the number of networks in the study.
+#' @param n_draws Networks simulated from the ERGM per sampled network to
+#'   estimate its covariance.
+#' @param burnin MCMC steps before the first draw for each sampled network.
 #' @param interval MCMC steps between draws.
 #' @param calibration For a prior in the calibrated mode, the result of
 #'   [pow_calibrate()] for the same prior and `spec`. When `NULL`, the
@@ -101,9 +106,10 @@
 #'   * `info`: the \eqn{K \times K} matrix \eqn{\hat{\bar I}}, one row and
 #'     column per statistic, named as `ergm` names it, in the order of `spec`;
 #'   * `theta`: the effect sizes, one per statistic, with the same names;
-#'   * `setups`: the per-setup covariances \eqn{\hat I_j}, as a list;
+#'   * `setups`: the covariances \eqn{\hat I_j}, one per sampled network, as a
+#'     list;
 #'   * `prior`, `spec`: the inputs;
-#'   * `failed`: the number of setups whose simulation failed;
+#'   * `failed`: the number of sampled networks whose simulation failed;
 #'   * `calibration`: the `pow_calibration` used, or `NULL` in the conditional
 #'     mode. Its statistics then include `edges`, first;
 #'   * `mean_degree`: in the calibrated mode, the average mean degree of the
@@ -133,24 +139,41 @@ pow_information <- function(
 
   theta <- NULL
   directed <- prior$directed
-  ctl <- ergm::control.simulate.formula(MCMC.burnin = burnin,
-                                        MCMC.interval = interval)
+  ctl <- ergm::control.simulate.formula(
+    MCMC.burnin = burnin,
+    MCMC.interval = interval
+  )
 
+  # Checking if the calibration is compatible with the prior
+  # and spec, and if not, stop with an error message.
   if (pow_is_calibrated(prior)) {
+
+    # Check if there is a calibration, if not, run pow_calibrate to get one.
     if (is.null(calibration)) {
-      calibration <- pow_calibrate(prior, spec, burnin = burnin,
-                                   interval = interval)
+      calibration <- pow_calibrate(
+        prior, spec, burnin = burnin, interval = interval
+        )
     }
+
+    # Check if the calibration is compatible with the prior and spec.
     if (!inherits(calibration, "pow_calibration") ||
         !identical(pow_sig(calibration$prior), pow_sig(prior)) ||
         !identical(pow_sig(calibration$spec), pow_sig(spec))) {
-      stop("`calibration` must come from pow_calibrate() with the same prior ",
-           "and specification.", call. = FALSE)
+      stop(
+        "`calibration` must come from pow_calibrate() with the same prior ",
+        "and specification.", call. = FALSE
+        )
     }
   } else if (!is.null(calibration)) {
-    stop("`calibration` applies only to a prior with `edges_logn`; this prior ",
-         "conditions on each network's edge count.", call. = FALSE)
+    stop(
+      "`calibration` applies only to a prior with `edges_logn`; this prior ",
+      "conditions on each network's edge count.", call. = FALSE
+      )
   }
+
+  # In the conditional mode, the edge count is fixed, so the mean degree is
+  # not reported. In the calibrated mode, the edge count is free, so the mean
+  # degree is reported as a check on the calibration.
   c_deg <- if (directed) 1 else 2
   mean_degree <- numeric(0)
 
@@ -158,11 +181,16 @@ pow_information <- function(
   failed <- 0L
   last_error <- NULL
   for (j in seq_len(n_setups)) {
+
+    # The j-th sampled network: a size, an edge count and attributes.
     size <- pow_draw_sizes(prior, 1L)
-    base <- pow_random_graph(size, pow_draw_edges(prior, size),
-                             directed = directed, attrs = pow_draw_attrs(prior, size))
+    base <- pow_random_graph(
+      size, pow_draw_edges(prior, size),
+      directed = directed, attrs = pow_draw_attrs(prior, size)
+      )
+
     # A term that does not fit these networks is the user's to fix, so it stops
-    # here, with ergm's explanation, rather than counting as a failed setup.
+    # here, with ergm's explanation, rather than counting as a failed sample.
     th <- pow_resolve_spec(spec, base)
     if (is.null(theta)) theta <- th
     if (!identical(names(th), names(theta))) pow_stop_levels(names(theta), names(th))
@@ -184,9 +212,11 @@ pow_information <- function(
   }
 
   if (length(setups) < 2L) {
-    stop("Simulation failed for ", failed, " of ", n_setups, " setups, leaving ",
-         "too few to estimate the information. Last error: ", last_error,
-         call. = FALSE)
+    stop(
+      "Simulation failed for ", failed, " of ", n_setups, " sampled networks, ",
+      "leaving too few to estimate the information. Last error: ", last_error,
+      call. = FALSE
+      )
   }
 
   structure(list(
@@ -203,7 +233,8 @@ pow_information <- function(
 
 #' @export
 print.pow_information <- function(x, ...) {
-  cat("ergmpow information per network: ", length(x$setups), " setups",
+  cat("ergmpow information per network: ", length(x$setups),
+      " sampled networks",
       if (x$failed) paste0(" (", x$failed, " failed)"), "\n", sep = "")
   if (!is.null(x$calibration)) {
     cat("  unconditional, edges = ", format(x$calibration$edges, digits = 4),
@@ -361,8 +392,10 @@ pow_curve <- function(x, n, alpha = 0.05, ...) {
 #' @section Monte Carlo error:
 #'
 #' \eqn{\bar I} is estimated by simulation, so \eqn{n^*_k} carries Monte Carlo
-#' error. `n_mcse` is its jackknife standard error over the setups of
-#' [pow_information()]: recompute \eqn{n^*_k} leaving out each setup in turn.
+#' error. `n_mcse` is its jackknife standard error over the sampled networks of
+#' [pow_information()] (`n_setups`, each one network's size, mean degree and
+#' attributes drawn from the prior): recompute \eqn{n^*_k} leaving out each
+#' sampled network in turn.
 #' If it is large relative to `n`, increase `n_setups` (or `n_draws`).
 #'
 #' @section Small samples:
@@ -414,8 +447,8 @@ pow_calc <- function(x, pow = 0.8, alpha = 0.05, ...) {
   # nuisance: the full inverse accounts for it, and only the terms are kept.
   v <- pow_unit_variance(info$info)[keys]
 
-  # Jackknife over setups: the information without setup j is the average of
-  # the others.
+  # Jackknife over the sampled networks: the information without sampled
+  # network j is the average of the others.
   J <- length(info$setups)
   total <- info$info * J
   v_jack <- t(vapply(info$setups, function(Ij) {

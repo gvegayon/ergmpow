@@ -21,12 +21,14 @@ nodal attributes decide which terms of \code{spec} are valid.}
 \item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}. Its effect sizes are
 the values the information is evaluated at.}
 
-\item{n_setups}{Number of (size, mean degree, attributes) setups drawn from the
-prior.}
+\item{n_setups}{Number of sampled networks drawn from the prior, each a size,
+mean degree and set of attributes. It sets the precision of the estimate,
+not the number of networks in the study.}
 
-\item{n_draws}{Networks simulated per setup to estimate its covariance.}
+\item{n_draws}{Networks simulated from the ERGM per sampled network to
+estimate its covariance.}
 
-\item{burnin}{MCMC steps before the first draw of each setup.}
+\item{burnin}{MCMC steps before the first draw for each sampled network.}
 
 \item{interval}{MCMC steps between draws.}
 
@@ -40,9 +42,10 @@ An object of class \code{pow_information}: a list with
 \item \code{info}: the \eqn{K \times K} matrix \eqn{\hat{\bar I}}, one row and
 column per statistic, named as \code{ergm} names it, in the order of \code{spec};
 \item \code{theta}: the effect sizes, one per statistic, with the same names;
-\item \code{setups}: the per-setup covariances \eqn{\hat I_j}, as a list;
+\item \code{setups}: the covariances \eqn{\hat I_j}, one per sampled network, as a
+list;
 \item \code{prior}, \code{spec}: the inputs;
-\item \code{failed}: the number of setups whose simulation failed;
+\item \code{failed}: the number of sampled networks whose simulation failed;
 \item \code{calibration}: the \code{pow_calibration} used, or \code{NULL} in the conditional
 mode. Its statistics then include \code{edges}, first;
 \item \code{mean_degree}: in the calibrated mode, the average mean degree of the
@@ -101,11 +104,13 @@ network contributes
 
 and \eqn{n} networks carry \eqn{n \bar I}. The estimate is:
 \enumerate{
-\item Draw \code{n_setups} setups from the prior: a size \eqn{N_j}, a mean degree
+\item Draw \code{n_setups} sampled networks from the prior. A sampled network is one
+network a study might observe: a size \eqn{N_j}, a mean degree
 \eqn{k_j} (which fixes \eqn{m_j = \mathrm{round}(k_j N_j / 2)}, or
 \eqn{\mathrm{round}(k_j N_j)} if directed) and nodal attributes
-\eqn{x_j}.
-\item For each setup, run the conditional MCMC at \eqn{\theta} (the same
+\eqn{x_j}. It describes one network, not a study: the number of networks
+in a study, \eqn{n}, enters only afterwards, through \eqn{n \bar I}.
+\item For each sampled network, run the conditional MCMC at \eqn{\theta} (the same
 sampler as \code{\link[=pow_sim_networks]{pow_sim_networks()}}) and record the statistics of \code{n_draws}
 networks, \code{interval} steps apart, after \code{burnin} steps.
 \item Take the sample covariance \eqn{\hat I_j} of those statistics.
@@ -115,8 +120,8 @@ networks, \code{interval} steps apart, after \code{burnin} steps.
 No model is fitted at any point, which is why this takes seconds where
 \code{\link[=pow_empirical]{pow_empirical()}} takes hours.
 
-A setup whose simulation fails is skipped, and the number skipped is
-reported. A setup can also have zero variance in some statistic (\code{nodematch}
+A sampled network whose simulation fails is skipped, and the number skipped
+is reported. A sampled network can also have zero variance in some statistic (\code{nodematch}
 when every node got the same attribute, for instance). That is legitimate,
 since such a network really carries no information about that term, and it is
 kept.
@@ -126,9 +131,10 @@ kept.
 
 
 \eqn{\hat{\bar I}} is an average of \code{n_setups} independent covariance
-estimates. Its error falls with more setups (variation across the prior) and
-more draws per setup (variation within one). \code{\link[=pow_calc]{pow_calc()}} reports a jackknife
-standard error over setups for the required sample size, which captures both.
+estimates, one per sampled network. Its error falls with more sampled networks
+(variation across the prior) and more draws per sampled network (variation
+within one). \code{\link[=pow_calc]{pow_calc()}} reports a jackknife standard error over the sampled
+networks for the required sample size, which captures both.
 }
 
 \examples{
