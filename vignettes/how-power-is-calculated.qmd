@@ -228,14 +228,20 @@ The grid answers whether a study is better off with more networks or with larger
 
 ## Check Monte Carlo precision
 
-The reported number of networks is based on a finite number of simulations, so it has Monte Carlo error. `pow_calc()` reports it as `n_mcse`, the jackknife Monte Carlo standard error of the *unrounded* $P^*$.
+The reported number of networks is based on a finite number of simulations, so it has Monte Carlo error: run the calculation again with another seed, and the sampled networks, the simulated networks, and hence $P^*$ all change a little. `pow_calc()` reports how much as `n_mcse`, the jackknife Monte Carlo standard error of the *unrounded* $P^*$.
 
-The jackknife does not simulate additional networks. It reuses the information matrices of the sampled networks: for each sampled network $s$, it leaves out $\Infohat{\params^*; N_s}$, averages the remaining $S - 1$ matrices, and recomputes the required number of networks. This produces $S$ leave-one-out estimates, $P^*_{(-1)}, \ldots, P^*_{(-S)}$, and
+The error has two sources. With only $S$ sampled networks, their average may not represent the prior well; and each $\Infohat{\params^*; N_s}$ is itself estimated from only $m$ simulated networks. Both are carried by the $S$ matrices, and the sampled networks are drawn independently, so measuring how much $P^*$ depends on which matrices the simulation happened to produce captures both.
+
+The jackknife does exactly that, without simulating additional networks. For each sampled network $s$, it leaves out $\Infohat{\params^*; N_s}$, averages the remaining $S - 1$ matrices, and recomputes the required number of networks. This produces $S$ leave-one-out estimates, $P^*_{(-1)}, \ldots, P^*_{(-S)}$, and
 
 $$
 \mathtt{n\_mcse} = \sqrt{\frac{S-1}{S}\sum_{s=1}^{S}
   \left(P^*_{(-s)} - \overline{P^*_{(-\cdot)}}\right)^2}.
 $$
+
+This is the standard jackknife estimate of a standard error [@efronIntroductionBootstrap1993, ch. 11]. The factor $\frac{S-1}{S}$, applied to a sum rather than an average, makes up for how similar the leave-one-out estimates are: any two of them share $S - 2$ of their $S - 1$ matrices, so they vary far less than $P^*$ does from one run to the next. When the statistic is a plain mean $\bar x$ of $S$ values, the leave-one-out means satisfy $\bar x_{(-s)} - \bar x = -(x_s - \bar x)/(S - 1)$, and the formula reduces exactly to the familiar squared standard error of a mean, $s_x^2 / S$. $P^*$ is not a mean, but it is a smooth function of one, the average information, and for such statistics the jackknife estimate remains valid.
+
+We use the jackknife rather than the bootstrap for three reasons. For a smooth statistic like $P^*$, the two estimate the same standard error [@efronIntroductionBootstrap1993]. The jackknife is deterministic: it gives the same `n_mcse` for the same simulation, without adding a second layer of random resampling to a measure of Monte Carlo error. And each of its estimates leaves out a single sampled network, so it stays close to the full average even when some sampled networks carry no information about a term (for example, `nodematch` in a network where every node has the same attribute), whereas a bootstrap resample made mostly of such networks can produce a nearly singular information matrix. What the jackknife does not give is an interval: when $S$ is small, the distribution of $P^*$ can be skewed, which a standard error does not show.
 
 `n_mcse` describes the uncertainty from approximating the population information with a finite simulation. It is not a confidence interval for the number of networks a future study will need. A small `n_mcse` relative to `n` means the recommendation is stable; if it is large, increase `n_setups`, `n_draws` or both and compare. More sampled networks represent the prior more completely, and more draws per sampled network improve each covariance estimate. The right balance depends on the design, so the defaults are a starting point rather than a guarantee.
 
