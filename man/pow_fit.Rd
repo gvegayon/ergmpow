@@ -96,7 +96,7 @@ given.
 
 
 For networks from a prior with \code{conditional = TRUE}, network \eqn{i} has
-\eqn{m_i} edges and the model is conditional on that count:
+\eqn{e_i} edges and the model is conditional on that count:
 
 \deqn{P(Y_i = y \mid |y| = m_i) = \frac{\exp\{\theta^\top s(y)\}}{\kappa_i(\theta)},
   \qquad \kappa_i(\theta) = \sum_{y' : |y'| = m_i} \exp\{\theta^\top s(y')\},}
@@ -108,7 +108,7 @@ fixes only their total edge count, see \code{\link[=pow_control]{pow_control()}}
 by Fisher scoring on simulated moments, each network simulated with its own
 edge count fixed. \code{...} then takes only \code{control}, a \code{\link[=pow_control]{pow_control()}} object.
 The variance of the estimate is the inverse of the simulated information,
-\eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid m_i\}\big]^{-1}}.
+\eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid e_i\}\big]^{-1}}.
 Maximum pseudolikelihood is deliberately \emph{not} used as the estimate: its
 standard errors for dyad-dependent terms are far too small.
 }

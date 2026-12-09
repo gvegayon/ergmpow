@@ -1,7 +1,7 @@
 Type: Package
 Package: ergmpow
 Title: Power and Sample Size Calculation for Exponential-Family Random Graph Models
-Version: 0.1.0
+Version: 0.2.0
 Authors@R: c(
     person(given = "George", family = "Vega Yon",
            role = c("aut", "cre"),
@@ -33,10 +33,15 @@ Imports:
     tools,
     utils
 Suggests:
+    parabar,
+    pkgload,
+    plotly,
     tinytest,
+    knitr,
     quarto,
     pkgdown
 VignetteBuilder: quarto
 Encoding: UTF-8
+LazyData: true
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.0.0

@@ -78,8 +78,8 @@ expect_equal(pow_curve(attr(nul, "information"), n = 10, alpha = 0.05)$power[1L]
 spec <- pow_spec(~ 0.45 * nodematch('gender'))
 set.seed(3)
 se_info <- pow_curve(pow_information(net_desc, spec), n = 8)$se
-options(ergmpow.cores = 2L)
-emp <- pow_empirical(net_desc, spec, n_grid = 8, E = 6, cache_dir = NULL)
+emp <- pow_empirical(net_desc, spec, n_grid = 8, E = 6, cache_dir = NULL,
+                     ncores = 2L)
 expect_true(abs(se_info / emp$mean_se - 1) < 0.25)
 
 # ---- errors a user can act on ---------------------------------------------------

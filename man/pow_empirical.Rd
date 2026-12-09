@@ -15,6 +15,7 @@ pow_empirical(
   cl = NULL,
   seed = 1L,
   verbose = FALSE,
+  ncores = 1L,
   calibration = NULL,
   ...
 )
@@ -42,14 +43,17 @@ which kills the fit's R session at that point. A fit that times out counts
 as failed. \code{Inf} disables the limit.}
 
 \item{cl}{Optional cluster made with \code{\link[parallel:makeCluster]{parallel::makeCluster()}}, to run the
-replicates on instead of forked processes, for instance on an HPC system.
-See "Reproducibility, caching and parallelism".}
+replicates on, for instance on an HPC system. Overrides \code{ncores}. See
+"Reproducibility, caching and parallelism".}
 
 \item{seed}{Base seed. Each (sample size, replicate) task derives its own
 seed from this, so results are reproducible and independent of the order
 tasks happen to complete in under parallel execution.}
 
 \item{verbose}{Print progress.}
+
+\item{ncores}{Number of local workers to run the replicates on when \code{cl} is
+\code{NULL}. The default, \code{1L}, runs them sequentially.}
 
 \item{calibration}{For the regular ERGM, the result of \code{\link[=pow_calibrate]{pow_calibrate()}} for
 the same prior and \code{spec}. When \code{NULL}, the calibration is run with its
@@ -116,9 +120,9 @@ prior's \code{edges_logn} and \eqn{\theta_e} the edges coefficient calibrated to
 its target mean degree (see \code{\link[=pow_calibrate]{pow_calibrate()}}; the calibration is run once,
 before any task). With \code{conditional = TRUE} in the prior, network \eqn{i}
 instead gets a mean degree \eqn{k_i} from the prior, and so
-\eqn{m_i = \mathrm{round}(k_i N_i / 2)} edges (\eqn{\mathrm{round}(k_i N_i)}
+\eqn{e_i = \mathrm{round}(k_i N_i / 2)} edges (\eqn{\mathrm{round}(k_i N_i)}
 if directed), and is drawn \emph{conditional on that edge count},
-\eqn{P(Y_i = y \mid |y| = m_i) \propto \exp\{\sum_k \theta^*_k s_k(y)\}}.
+\eqn{P(Y_i = y \mid |y| = e_i) \propto \exp\{\sum_k \theta^*_k s_k(y)\}}.
 A degenerate draw (see \code{\link[=pow_sim_networks]{pow_sim_networks()}}) carries no information about the
 parameters that produced it and is redrawn (up to five times). A network
 that is still degenerate after that is kept, but the sample is not fitted
@@ -197,15 +201,15 @@ not depend on the order tasks complete in, or on how many workers there are:
 the same call gives the same answer on a laptop and on a cluster.
 
 The \eqn{|\texttt{n\_grid}| \times E} tasks are independent. By default they
-run in forked processes on \code{getOption("ergmpow.cores", 5)} cores (capped at
-the number available, and at two under \verb{R CMD check}); that is limited to one
-machine and falls back to sequential on Windows. To use more machines, or any
-parallel backend, pass a cluster in \code{cl}: tasks are then handed out one at a
-time to whichever worker is free, so slow fits do not hold up the rest. Each
-worker needs \pkg{ergmpow} and its dependencies (\pkg{ergm},
-\pkg{callr}) installed, not just loaded in the calling session, and \code{cache_dir}
-must be on a file system every worker can see if you want the cache to be
-shared.
+run one after the other. With \code{ncores} above one, a cluster of that many local
+workers is started for the call and stopped afterwards. To use more machines,
+or any parallel backend, pass your own cluster in \code{cl}. Either way tasks are
+handed out one at a time to whichever worker is free, so slow fits do not
+hold up the rest. Each worker needs \pkg{ergmpow} and its dependencies
+(\pkg{ergm}, \pkg{callr}) installed, and gets the calling session's library
+paths and \pkg{ergmpow} loaded for you, or an error saying it could not.
+\code{cache_dir} must be on a file system every worker can see if you want the
+cache to be shared.
 
 When \code{cache_dir} is not \code{NULL}, every task's result is stored under a key made
 of the prior, the specification, \eqn{n}, \eqn{r}, \code{seed}, the calibration,

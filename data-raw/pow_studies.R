@@ -1,0 +1,179 @@
+# Generated using AI (Claude). Not yet reviewed by a human.
+#
+# Builds `pow_studies`: published ERGM studies, with what is needed to compute
+# the power their designs had (see vignette("published-studies") and issue
+# #28). Only published numbers are used. Run from the package root:
+#
+#   Rscript data-raw/pow_studies.R
+#
+# Each study is a pow_study(): one prior, one specification, and the effects
+# the paper reports. A paper with several models, or with the same model fit to
+# different kinds of networks, gives one study per model, each with a `label`.
+# Studies ergmpow cannot compute have no prior and no spec.
+
+pkgload::load_all(quiet = TRUE)
+
+# The effects table of a study, from one list per effect.
+effects <- function(...) {
+  rows <- lapply(list(...), function(r) {
+    get <- function(nm, na) if (is.null(r[[nm]])) na else r[[nm]]
+    data.frame(
+      effect     = r$effect,
+      hypothesis = r$hypothesis,
+      observed   = r$observed,
+      result     = r$result,
+      term       = get("term", NA_character_),
+      n          = get("n", NA_real_),
+      estimate   = get("estimate", NA_real_),
+      se         = get("se", NA_real_),
+      stringsAsFactors = FALSE
+    )
+  })
+  do.call(rbind, rows)
+}
+
+# Lubbers (2003); Lubbers & Snijders (2007) -----------------------------------
+
+lubbers <- list(
+  citation    = "Lubbers (2003); Lubbers & Snijders (2007)",
+  journal     = "Social Networks",
+  doi         = c(
+    "10.1016/s0378-8733(03)00013-3",
+    "10.1016/j.socnet.2007.03.002"
+  ),
+  design      = paste(
+    "Liking networks in 57 Dutch junior-high classes, at most three",
+    "nominations. Each class is split into a boys' and a girls' network",
+    "(10-20 students; averages 13 and 14), keeping those with at least 10",
+    "students: 48 boys' and 54 girls' networks from the same 57 classes.",
+    "Estimates are the ML Markov columns of Table 2 in Lubbers & Snijders",
+    "(2007), which pool the 35 boys' and 34 girls' networks where the PL",
+    "estimates of Lubbers (2003) converged; the ethnicity effect pools the",
+    "23 and 24 of them with any ethnic-minority student."
+  ),
+  data        = "Not public; contact the authors.",
+  note        = paste(
+    "Effects, standard errors and numbers of networks come from Table 2",
+    "(ML Markov) of Lubbers & Snijders (2007); network sizes, minority and",
+    "same-primary-school shares from Table 2 of Lubbers (2003); mean",
+    "out-degrees from Section 5.2.1 of Lubbers & Snijders (2007)."
+  ),
+  assumptions = c(
+    paste(
+      "Network size uniform over the published range of 10-20 (mean 15,",
+      "against published averages of 13 boys and 14 girls)."
+    ),
+    paste(
+      "Minority share of 10.8% (boys) and 11.5% (girls), the averages over",
+      "all networks. The 23 and 24 networks behind the ethnicity effect",
+      "have at least one minority student, so their share is likely higher",
+      "and the power computed here is, if anything, too low."
+    ),
+    paste(
+      "Primary school drawn from six equally likely schools, so that 1/6",
+      "(16.7%) of dyads share a school, against the published 16.3% (boys)",
+      "and 16.6% (girls)."
+    ),
+    "Two-star, transitivity and cyclicity terms left out.",
+    "difethnic is the negative of nodematch('minority'), so the effect sign flips."
+  )
+)
+
+lubbers2007_boys <- do.call(pow_study, c(lubbers, list(
+  label   = "boys' networks",
+  prior   = pow_net_prior(
+    size             ~ uniform(10, 20),
+    mean_degree      ~ 2.63,
+    node('minority') ~ bernoulli(0.108),
+    node('primary')  ~ categorical(c(1, 1, 1, 1, 1, 1)),
+    directed         = TRUE,
+    conditional      = TRUE
+  ),
+  spec    = ~ 2.015 * mutual + 0.070 * nodematch('minority') +
+    0.750 * nodematch('primary'),
+  effects = effects(
+    list(
+      effect = "Ethnic homophily, boys",
+      hypothesis = "Students prefer classmates of the same ethnic status",
+      observed = "difethnic -0.070 (0.105)", result = "null",
+      term = "nodematch.minority", n = 23, estimate = -0.070, se = 0.105
+    ),
+    list(
+      effect = "Same primary school, boys",
+      hypothesis = "Students from the same primary school are friends",
+      observed = "0.750 (0.066)", result = "significant",
+      term = "nodematch.primary", n = 35, estimate = 0.750, se = 0.066
+    )
+  )
+)))
+
+lubbers2007_girls <- do.call(pow_study, c(lubbers, list(
+  label   = "girls' networks",
+  prior   = pow_net_prior(
+    size             ~ uniform(10, 20),
+    mean_degree      ~ 2.77,
+    node('minority') ~ bernoulli(0.115),
+    node('primary')  ~ categorical(c(1, 1, 1, 1, 1, 1)),
+    directed         = TRUE,
+    conditional      = TRUE
+  ),
+  spec    = ~ 2.048 * mutual + 0.161 * nodematch('minority') +
+    0.671 * nodematch('primary'),
+  effects = effects(
+    list(
+      effect = "Ethnic homophily, girls",
+      hypothesis = "Students prefer classmates of the same ethnic status",
+      observed = "difethnic -0.161 (0.095)", result = "null",
+      term = "nodematch.minority", n = 24, estimate = -0.161, se = 0.095
+    ),
+    list(
+      effect = "Same primary school, girls",
+      hypothesis = "Students from the same primary school are friends",
+      observed = "0.671 (0.053)", result = "significant",
+      term = "nodematch.primary", n = 34, estimate = 0.671, se = 0.053
+    )
+  )
+)))
+
+# Goodreau, Kitts & Morris (2009) ---------------------------------------------
+
+# Defines goodreau2009_large and goodreau2009_small.
+source("data-raw/studies/goodreau2009.R", local = TRUE)
+
+# Leifeld & Schneider (2012) --------------------------------------------------
+
+# Defines leifeld2012_m1 to leifeld2012_m4.
+source("data-raw/studies/leifeld2012.R", local = TRUE)
+
+# Snijders, Pattison, Robins & Handcock (2006) --------------------------------
+
+# Defines snijders2006.
+source("data-raw/studies/snijders2006.R", local = TRUE)
+
+# de la Haye, Robins, Mohr & Wilson (2010) ------------------------------------
+
+# Defines delahaye2010_m1 to delahaye2010_m3 and delahaye2010_f1 to
+# delahaye2010_f3.
+source("data-raw/studies/delahaye2010.R", local = TRUE)
+
+# The dataset -----------------------------------------------------------------
+
+pow_studies <- c(
+  lubbers2007_boys   = lubbers2007_boys,
+  lubbers2007_girls  = lubbers2007_girls,
+  goodreau2009_large = goodreau2009_large,
+  goodreau2009_small = goodreau2009_small,
+  leifeld2012_m1     = leifeld2012_m1,
+  leifeld2012_m2     = leifeld2012_m2,
+  leifeld2012_m3     = leifeld2012_m3,
+  leifeld2012_m4     = leifeld2012_m4,
+  snijders2006       = snijders2006,
+  delahaye2010_m1    = delahaye2010_m1,
+  delahaye2010_m2    = delahaye2010_m2,
+  delahaye2010_m3    = delahaye2010_m3,
+  delahaye2010_f1    = delahaye2010_f1,
+  delahaye2010_f2    = delahaye2010_f2,
+  delahaye2010_f3    = delahaye2010_f3
+)
+
+save(pow_studies, file = "data/pow_studies.rda", compress = "bzip2")

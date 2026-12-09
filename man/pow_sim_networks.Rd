@@ -78,7 +78,7 @@ mean-degree draw. It is then drawn from
 \deqn{P(Y_i = y \mid |y| = m_i) \propto
   \exp\Big\{ \sum_k \theta_k\, s_k(y) \Big\}, \qquad |y| = m_i,}
 
-by MCMC over graphs with exactly \eqn{m_i} edges (\code{constraints = ~edges}).
+by MCMC over graphs with exactly \eqn{e_i} edges (\code{constraints = ~edges}).
 Consequences:
 \itemize{
 \item The mean-degree prior is respected subject to rounding to a whole number
@@ -104,7 +104,7 @@ For each network \eqn{i = 1, \dots, n}:
 \item Take its size \eqn{N_i} from \code{sizes}, or draw it from the prior.
 \item Draw nodal attributes from the prior, and a starting graph whose edges are
 placed uniformly at random: about \eqn{k^* N_i / 2} of them for the
-regular ERGM, or exactly \eqn{m_i}, from a mean-degree draw, kept between 1
+regular ERGM, or exactly \eqn{e_i}, from a mean-degree draw, kept between 1
 and \eqn{D_i - 1} (\eqn{D_i} the number of dyads), for the conditional one.
 \item Run the MCMC for \code{burnin} steps and keep the final graph. In the
 conditional ERGM the MCMC swaps ties between dyads and so never changes the

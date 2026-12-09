@@ -8,7 +8,6 @@ if (!identical(Sys.getenv("ERGMPOW_RUN_SLOW_TESTS"), "true")) {
 }
 
 set.seed(31415)
-options(ergmpow.cores = 2L)
 prior <- pow_net_prior(
   size ~ uniform(20, 35),
   mean_degree ~ 3,
@@ -17,13 +16,15 @@ prior <- pow_net_prior(
 
 # A null effect should be rejected at approximately the nominal alpha.
 null_spec <- pow_spec(~ 0 * nodematch('gender'))
-rn <- pow_empirical(prior, null_spec, n_grid = 15, E = 120, cache_dir = NULL)
+rn <- pow_empirical(prior, null_spec, n_grid = 15, E = 120, cache_dir = NULL,
+                    ncores = 2L)
 nm_n <- rn[rn$term == "nodematch.gender", ]
 ci <- binom.test(nm_n$rejects, nm_n$E_eff, 0.05)$conf.int
 expect_true(ci[1] <= 0.05 && ci[2] >= 0.05)
 
 # Power should rise with sample size.
 weak <- pow_spec(~ 0.45 * nodematch('gender'))
-rw <- pow_empirical(prior, weak, n_grid = c(3, 25), E = 40, cache_dir = NULL)
+rw <- pow_empirical(prior, weak, n_grid = c(3, 25), E = 40, cache_dir = NULL,
+                    ncores = 2L)
 pw <- rw[rw$term == "nodematch.gender", ]
 expect_true(pw$power[pw$n == 25] > pw$power[pw$n == 3])

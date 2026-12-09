@@ -1,21 +1,6 @@
 <!-- Generated using AI (Claude). Not yet reviewed by a human. -->
 
-# ergmpow 0.1.0
-
-## Bug fixes
-
-* `pow_net_prior()` now finds variables where the formula is written, so
-  `size ~ uniform(n_min, n_max)` or `node(attr) ~ bernoulli(p)` work in a
-  simulation loop or inside a function. Before, every name was looked up only
-  among the distributions, and any variable was "not found". Calling functions
-  other than the distributions, arithmetic, `c()` and indexing is still an
-  error.
-
-## Testing
-
-* Long-running null-calibration and power-growth checks are opt-in via
-  `ERGMPOW_RUN_SLOW_TESTS=true` (`make test-slow`) and run in a dedicated CI
-  job. Default package checks retain end-to-end empirical-power coverage.
+# ergmpow 0.2.0
 
 ## Breaking changes
 
@@ -41,6 +26,58 @@
   conditional ERGM keeps the package's own estimator, whose settings are passed
   as `control = pow_control()`. In `pow_empirical()`, `control` likewise moves
   into `...`, which is passed to `pow_fit()`.
+
+## New features
+
+* **`pow_calibrate()` is sturdier.** The values it tries bracket the edges
+  coefficient; a Newton step that would leave the bracket goes to its midpoint,
+  and draws that collapse to near-complete graphs count as too dense, so the
+  search steps back instead of stopping. When it fails, the error reports the
+  closest mean degrees it reached. Dense specifications at 50--100 nodes that
+  could not be calibrated in 0.1.0 now are.
+
+## Documentation
+
+* The vignettes, README and reference pages describe the regular ERGM as the
+  default, and the conditional mode as `conditional = TRUE`. The published
+  studies in `pow_studies` keep the conditional mode they were computed with,
+  and the scripts in `data-raw/` now ask for it explicitly; their results are
+  unchanged.
+
+# ergmpow 0.1.0
+
+## New features
+
+* Published studies are now objects. `pow_study()` describes a published ERGM study as a power analysis: one prior, one specification with the published estimates as effect sizes, and the effects the paper reports. `pow_study_power()` computes the power of each effect at the study's number of networks and the number of networks needed for a target power. Lists of studies (class `pow_study_list`) print, summarize, subset with `[` and combine with `c()`.
+
+* `pow_studies` is a `pow_study_list` of 15 entries from 6 papers, all with hypotheses about ERGM terms. Each entry is one model: a paper with several models, or with the same model fit to several networks, is split into one entry per model (e.g. `lubbers2007_boys` and `lubbers2007_girls`).
+
+* New dataset `pow_studies_power`: the precomputed `pow_study_power()` of every entry of `pow_studies`, with a longer MCMC burn-in for large networks. `vignette("published-studies")` reads it, so it now computes only one example, and opens with a worked power analysis of one published model, by hand and with `pow_study()`.
+
+## Documentation
+
+* `vignette("how-power-is-calculated")`, the README and the help of `pow_information()`, `pow_curve()`, `pow_calc()` and `pow_grid()` now follow the paper describing the method: its notation ($P$ networks, $S$ sampled networks, $m$ simulated networks each, and the population information $\mathcal{N} = \{X, M, D\}$), the exact two-sided power function and the approximation the package reports, why the information equals the covariance of the sufficient statistics and how it relates to the MCMC-MLE Hessian, the calibration of `edges` across the prior, power as a function of network size, and the paper's simulation results with its advice on when to check analytic power with `pow_empirical()` (networks of fewer than about 50 nodes, especially when analytic power looks adequate). The edge count of a network is now written $e_i$ throughout, since $m$ is the number of simulated networks.
+
+* Vignette equations render on the pkgdown site and in the installed package. The notation macros of `vignette("how-power-is-calculated")` are now raw LaTeX that pandoc expands at build time, instead of a math block that only some renderers understood, so most equations failed on the site. The installed vignettes use MathML, since quarto's vignette engine loads no math renderer, and the site uses MathJax.
+
+* `vignette("published-studies")` no longer fails to build when a knitr cache exists: the chunk that loads the package is not cached.
+
+## Bug fixes
+
+* `pow_net_prior()` now finds variables where the formula is written, so
+  `size ~ uniform(n_min, n_max)` or `node(attr) ~ bernoulli(p)` work in a
+  simulation loop or inside a function. Before, every name was looked up only
+  among the distributions, and any variable was "not found". Calling functions
+  other than the distributions, arithmetic, `c()` and indexing is still an
+  error.
+
+## Testing
+
+* Long-running null-calibration and power-growth checks are opt-in via
+  `ERGMPOW_RUN_SLOW_TESTS=true` (`make test-slow`) and run in a dedicated CI
+  job. Default package checks retain end-to-end empirical-power coverage.
+
+## Breaking changes
 
 * **Power now comes from the information matrix, not from a trained model.**
   `pow_calc()` takes a design formula, `prior ~ effect sizes`, and returns the
@@ -79,6 +116,14 @@
   `pow_sim_networks()` returns a `"mean_degree"` attribute alongside
   `"density"`, and a new `gamma(shape, rate)` distribution suits mean-degree
   priors.
+* **Parallelism is opt-in and runs on clusters.** There is no `ergmpow.cores`
+  option and no default of several cores any more: `pow_empirical()` and
+  `pow_grid()` take `ncores`, default `1L` (sequential), which starts a local
+  cluster for the call, or a cluster of your own in `cl`. Workers are set up for
+  you: they get the calling session's library paths and load `ergmpow`
+  (from source, under `devtools::load_all()`), or an error says why they
+  could not. Forked processes are no longer used, so this also works on
+  Windows.
 * Results are labelled by `ergm`'s statistic names in a `term` column (e.g.
   `nodematch.gender`, `gwesp.fixed.0.5`), replacing the `key` column of
   `pow_calc()`, `pow_curve()`, `pow_fit()` and `pow_empirical()`.
@@ -89,6 +134,15 @@
 
 ## New features
 
+* New dataset `pow_studies`: published ERGM studies with null and significant
+  results, with the priors, specifications and published estimates needed to
+  compute the power of their designs. Built by `data-raw/pow_studies.R`.
+* **`pow_grid()` maps power over the number of networks and the network
+  size.** It evaluates `pow_curve()` at every size in `net_sizes`, replacing the
+  prior's size distribution with that size, and returns the usual `term`, `n`,
+  `power` and `se` columns plus `net_size`. `parabar` (a progress bar and a
+  background cluster) and `plotly` (an interactive 3D figure) are optional:
+  without them the sizes run on forked processes and the figure is skipped.
 * **A calibrated, unconditional mode.** Giving the prior a fixed
   `edges_logn ~ -1` and a scalar target `mean_degree ~ 3` drops the edge-count
   constraint. Network $i$ is simulated from an unconditional ERGM whose edges
@@ -105,13 +159,17 @@
   `mean_degree ~ constant(3)`.
 
 * `pow_information()` estimates $\bar I$: the covariance of the model's
-  statistics under the conditional ERGM, averaged over setups drawn from the
-  prior.
+  statistics under the conditional ERGM, averaged over sampled networks drawn
+  from the prior.
 * `pow_curve()` gives each term's power at chosen sample sizes, in the same
   shape as `pow_empirical()` so the two can be compared.
 
 ## Documentation
 
+* New vignette, "Power behind published ERGM results"
+  (`vignette("published-studies")`). From `pow_studies`, the published
+  descriptives of highly cited ERGM papers, it computes the power their designs had, for the effects
+  that came out null and, as a contrast, for those that came out significant.
 * Equations render on the pkgdown site, in both the README and the reference
   pages (KaTeX), and so does the README's flowchart.
 * Scott Duxbury is added as an author.

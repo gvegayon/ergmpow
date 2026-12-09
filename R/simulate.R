@@ -92,7 +92,7 @@ pow_is_degenerate <- function(net) {
 #' \deqn{P(Y_i = y \mid |y| = m_i) \propto
 #'   \exp\Big\{ \sum_k \theta_k\, s_k(y) \Big\}, \qquad |y| = m_i,}
 #'
-#' by MCMC over graphs with exactly \eqn{m_i} edges (`constraints = ~edges`).
+#' by MCMC over graphs with exactly \eqn{e_i} edges (`constraints = ~edges`).
 #' Consequences:
 #'
 #' * The mean-degree prior is respected subject to rounding to a whole number
@@ -115,7 +115,7 @@ pow_is_degenerate <- function(net) {
 #' 1. Take its size \eqn{N_i} from `sizes`, or draw it from the prior.
 #' 2. Draw nodal attributes from the prior, and a starting graph whose edges are
 #'    placed uniformly at random: about \eqn{k^* N_i / 2} of them for the
-#'    regular ERGM, or exactly \eqn{m_i}, from a mean-degree draw, kept between 1
+#'    regular ERGM, or exactly \eqn{e_i}, from a mean-degree draw, kept between 1
 #'    and \eqn{D_i - 1} (\eqn{D_i} the number of dyads), for the conditional one.
 #' 3. Run the MCMC for `burnin` steps and keep the final graph. In the
 #'    conditional ERGM the MCMC swaps ties between dyads and so never changes the
@@ -262,10 +262,10 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
 #' edge count, network \eqn{i} has the distribution given in [pow_fit()], and the
 #' score of the log-likelihood at \eqn{\theta} is
 #'
-#' \deqn{U(\theta) = \sum_{i=1}^{n} \big[s_i - E_\theta\{s(Y_i) \mid m_i\}\big],}
+#' \deqn{U(\theta) = \sum_{i=1}^{n} \big[s_i - E_\theta\{s(Y_i) \mid e_i\}\big],}
 #'
 #' with derivative \eqn{-I(\theta)}, where
-#' \eqn{I(\theta) = \sum_i \mathrm{Cov}_\theta\{s(Y_i) \mid m_i\}}. Neither
+#' \eqn{I(\theta) = \sum_i \mathrm{Cov}_\theta\{s(Y_i) \mid e_i\}}. Neither
 #' expectation can be computed, so each iteration estimates them by simulation:
 #' for every network, `m` networks are drawn at the current \eqn{\theta} by MCMC
 #' with that network's own edge count fixed (`constraints = ~edges`), starting
@@ -549,7 +549,7 @@ pow_ergm_worker <- function(nets, rhs_txt, edges_logn, dots, seed, rng_kind) {
 #' @section The conditional ERGM:
 #'
 #' For networks from a prior with `conditional = TRUE`, network \eqn{i} has
-#' \eqn{m_i} edges and the model is conditional on that count:
+#' \eqn{e_i} edges and the model is conditional on that count:
 #'
 #' \deqn{P(Y_i = y \mid |y| = m_i) = \frac{\exp\{\theta^\top s(y)\}}{\kappa_i(\theta)},
 #'   \qquad \kappa_i(\theta) = \sum_{y' : |y'| = m_i} \exp\{\theta^\top s(y')\},}
@@ -561,7 +561,7 @@ pow_ergm_worker <- function(nets, rhs_txt, edges_logn, dots, seed, rng_kind) {
 #' by Fisher scoring on simulated moments, each network simulated with its own
 #' edge count fixed. `...` then takes only `control`, a [pow_control()] object.
 #' The variance of the estimate is the inverse of the simulated information,
-#' \eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid m_i\}\big]^{-1}}.
+#' \eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid e_i\}\big]^{-1}}.
 #' Maximum pseudolikelihood is deliberately *not* used as the estimate: its
 #' standard errors for dyad-dependent terms are far too small.
 #'

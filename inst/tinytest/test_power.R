@@ -19,9 +19,8 @@ cal <- pow_calibrate(prior, spec, n_setups = 10L, burnin = 5000L)
 cdir <- file.path(tempdir(), paste0("ergmpow-it-", as.integer(runif(1, 1e6, 1e7))))
 on.exit(unlink(cdir, recursive = TRUE), add = TRUE)
 
-options(ergmpow.cores = 2L)
 r <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = cdir,
-                   calibration = cal)
+                   calibration = cal, ncores = 2L)
 
 expect_true(all(c("n", "term", "truth", "E_eff", "rejects", "power",
                   "coverage", "mean_se") %in% names(r)))
@@ -43,10 +42,8 @@ expect_equal(r$rejects, r2$rejects)
 expect_equal(r$mean_se, r2$mean_se)
 
 # Results must not depend on how many cores the work happened to be split over.
-options(ergmpow.cores = 1L)
 r3 <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = NULL,
-                    calibration = cal)
-options(ergmpow.cores = 2L)
+                    calibration = cal, ncores = 1L)
 expect_equal(r$rejects, r3$rejects)
 
 # Without a calibration, pow_empirical() runs one from `seed`, so that repeated
@@ -104,33 +101,27 @@ unlink(dd, recursive = TRUE)
 
 # ---- running on a cluster -------------------------------------------------------
 #
-# A cluster replaces forked processes, and must give the same answer: each task
-# seeds itself, so nothing depends on which worker ran it. Workers need the
-# package installed, so this runs only when ergmpow is (as under R CMD check),
-# not when it is loaded from source with devtools.
+# A cluster you bring must give the same answer as `ncores`: each task seeds
+# itself, so nothing depends on which worker ran it. The workers are made ready
+# for you (library paths, ergmpow loaded), whether ergmpow is installed or loaded
+# from source with devtools.
 
 expect_error(
   pow_empirical(prior, spec, n_grid = 4, E = 2, cache_dir = NULL, cl = "not a cluster"),
   "cluster"
 )
-if (!is.null(utils::packageDescription("ergmpow")$Built) &&
-    requireNamespace("parallel", quietly = TRUE)) {
-  cl <- parallel::makeCluster(2L)
-  set_libs <- function(p) .libPaths(p)
-  environment(set_libs) <- globalenv()   # `.libPaths` itself is a closure: shipping it would change a copy
-  parallel::clusterCall(cl, set_libs, .libPaths())
-  rc <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = NULL,
-                      cl = cl, calibration = cal)
-  expect_equal(rc$rejects, r3$rejects)
-  expect_equal(rc$mean_se, r3$mean_se)
+cl <- parallel::makeCluster(2L)
+rc <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 6, cache_dir = NULL,
+                    cl = cl, calibration = cal)
+expect_equal(rc$rejects, r3$rejects)
+expect_equal(rc$mean_se, r3$mean_se)
 
-  # ...also under a non-default generator, which workers must be told about.
-  old_kind <- RNGkind("L'Ecuyer-CMRG")
-  rs <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 3, cache_dir = NULL,
-                      calibration = cal)
-  rcl <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 3, cache_dir = NULL,
-                       cl = cl, calibration = cal)
-  RNGkind(old_kind[1L], old_kind[2L], old_kind[3L])
-  parallel::stopCluster(cl)
-  expect_equal(rcl$mean_se, rs$mean_se)
-}
+# ...also under a non-default generator, which workers must be told about.
+old_kind <- RNGkind("L'Ecuyer-CMRG")
+rs <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 3, cache_dir = NULL,
+                    calibration = cal)
+rcl <- pow_empirical(prior, spec, n_grid = c(4, 8), E = 3, cache_dir = NULL,
+                     cl = cl, calibration = cal)
+RNGkind(old_kind[1L], old_kind[2L], old_kind[3L])
+parallel::stopCluster(cl)
+expect_equal(rcl$mean_se, rs$mean_se)

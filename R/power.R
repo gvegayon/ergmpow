@@ -123,9 +123,9 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' its target mean degree (see [pow_calibrate()]; the calibration is run once,
 #' before any task). With `conditional = TRUE` in the prior, network \eqn{i}
 #' instead gets a mean degree \eqn{k_i} from the prior, and so
-#' \eqn{m_i = \mathrm{round}(k_i N_i / 2)} edges (\eqn{\mathrm{round}(k_i N_i)}
+#' \eqn{e_i = \mathrm{round}(k_i N_i / 2)} edges (\eqn{\mathrm{round}(k_i N_i)}
 #' if directed), and is drawn *conditional on that edge count*,
-#' \eqn{P(Y_i = y \mid |y| = m_i) \propto \exp\{\sum_k \theta^*_k s_k(y)\}}.
+#' \eqn{P(Y_i = y \mid |y| = e_i) \propto \exp\{\sum_k \theta^*_k s_k(y)\}}.
 #' A degenerate draw (see [pow_sim_networks()]) carries no information about the
 #' parameters that produced it and is redrawn (up to five times). A network
 #' that is still degenerate after that is kept, but the sample is not fitted
@@ -198,15 +198,15 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' the same call gives the same answer on a laptop and on a cluster.
 #'
 #' The \eqn{|\texttt{n\_grid}| \times E} tasks are independent. By default they
-#' run in forked processes on `getOption("ergmpow.cores", 5)` cores (capped at
-#' the number available, and at two under `R CMD check`); that is limited to one
-#' machine and falls back to sequential on Windows. To use more machines, or any
-#' parallel backend, pass a cluster in `cl`: tasks are then handed out one at a
-#' time to whichever worker is free, so slow fits do not hold up the rest. Each
-#' worker needs \pkg{ergmpow} and its dependencies (\pkg{ergm},
-#' \pkg{callr}) installed, not just loaded in the calling session, and `cache_dir`
-#' must be on a file system every worker can see if you want the cache to be
-#' shared.
+#' run one after the other. With `ncores` above one, a cluster of that many local
+#' workers is started for the call and stopped afterwards. To use more machines,
+#' or any parallel backend, pass your own cluster in `cl`. Either way tasks are
+#' handed out one at a time to whichever worker is free, so slow fits do not
+#' hold up the rest. Each worker needs \pkg{ergmpow} and its dependencies
+#' (\pkg{ergm}, \pkg{callr}) installed, and gets the calling session's library
+#' paths and \pkg{ergmpow} loaded for you, or an error saying it could not.
+#' `cache_dir` must be on a file system every worker can see if you want the
+#' cache to be shared.
 #'
 #' When `cache_dir` is not `NULL`, every task's result is stored under a key made
 #' of the prior, the specification, \eqn{n}, \eqn{r}, `seed`, the calibration,
@@ -240,12 +240,14 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #'   which kills the fit's R session at that point. A fit that times out counts
 #'   as failed. `Inf` disables the limit.
 #' @param cl Optional cluster made with [parallel::makeCluster()], to run the
-#'   replicates on instead of forked processes, for instance on an HPC system.
-#'   See "Reproducibility, caching and parallelism".
+#'   replicates on, for instance on an HPC system. Overrides `ncores`. See
+#'   "Reproducibility, caching and parallelism".
 #' @param seed Base seed. Each (sample size, replicate) task derives its own
 #'   seed from this, so results are reproducible and independent of the order
 #'   tasks happen to complete in under parallel execution.
 #' @param verbose Print progress.
+#' @param ncores Number of local workers to run the replicates on when `cl` is
+#'   `NULL`. The default, `1L`, runs them sequentially.
 #' @param calibration For the regular ERGM, the result of [pow_calibrate()] for
 #'   the same prior and `spec`. When `NULL`, the calibration is run with its
 #'   default settings, from `seed`, so repeated calls agree.
@@ -282,10 +284,21 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' pow_empirical(prior, spec, n_grid = c(5, 10), E = 5, cache_dir = NULL)
 #' }
 #' @export
-pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
-                          cache_dir = pow_cache_dir(), timeout = 120,
-                          cl = NULL, seed = 1L, verbose = FALSE,
-                          calibration = NULL, ...) {
+pow_empirical <- function(
+    prior,
+    spec,
+    n_grid,
+    E           = 30,
+    alpha       = 0.05,
+    cache_dir   = pow_cache_dir(),
+    timeout     = 120,
+    cl          = NULL,
+    seed        = 1L,
+    verbose     = FALSE,
+    ncores      = 1L,
+    calibration = NULL,
+    ...
+) {
 
   stopifnot(inherits(prior, "pow_net_prior"), inherits(spec, "pow_spec"))
   dots <- list(...)
@@ -297,6 +310,8 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
     stop("`cl` must be a cluster made with parallel::makeCluster(), or NULL.",
          call. = FALSE)
   }
+  stopifnot(is.numeric(ncores), length(ncores) == 1L, ncores >= 1)
+  ncores <- as.integer(ncores)
   n_grid <- sort(unique(as.integer(n_grid)))
 
   # One calibration for every task, from `seed` (without disturbing the
@@ -369,10 +384,10 @@ pow_empirical <- function(prior, spec, n_grid, E = 30, alpha = 0.05,
   if (verbose) {
     message("pow_empirical(): ", nrow(tasks), " fits over ",
             length(n_grid), " sample sizes on ",
-            if (is.null(cl)) pow_cores() else length(cl),
-            if (is.null(cl)) " cores" else " cluster workers")
+            if (is.null(cl)) ncores else length(cl),
+            if (is.null(cl)) " local workers" else " cluster workers")
   }
-  res <- pow_lapply(seq_len(nrow(tasks)), run_one, cl = cl)
+  res <- pow_lapply(seq_len(nrow(tasks)), run_one, cl = cl, ncores = ncores)
 
   ok <- vapply(res, function(z) isTRUE(z$converged) && !is.null(z$fit) &&
                  nrow(z$fit) > 0L, logical(1))

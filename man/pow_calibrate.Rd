@@ -22,11 +22,13 @@ pow_calibrate(
 
 \item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}.}
 
-\item{n_setups}{Number of (size, attributes) setups drawn from the prior.}
+\item{n_setups}{Number of sampled networks drawn from the prior, each a size
+and set of attributes.}
 
-\item{n_draws}{Networks simulated per setup and iteration.}
+\item{n_draws}{Networks simulated from the ERGM per sampled network and
+iteration.}
 
-\item{burnin}{MCMC steps before the first draw of each setup.}
+\item{burnin}{MCMC steps before the first draw for each sampled network.}
 
 \item{interval}{MCMC steps between draws.}
 
@@ -75,15 +77,16 @@ The target is \eqn{k^* = \mathbb{E}_{\text{prior}}[c\,\mathrm{edges}(Y)/N]}
 with \eqn{c = 2} for undirected networks and \eqn{c = 1} for directed ones
 (mean out-degree).
 \enumerate{
-\item Draw \code{n_setups} setups from the prior: a size \eqn{N_j}, nodal attributes
-and a starting graph at the target mean degree. They are kept fixed, and
+\item Draw \code{n_setups} sampled networks from the prior. A sampled network is one
+network a study might observe: a size \eqn{N_j}, nodal attributes and a
+starting graph at the target mean degree. They are kept fixed, and
 every iteration simulates from the same random-number state (common
 random numbers), so the iterations follow \eqn{\theta_e} rather than
 Monte Carlo noise.
 \item Start from the value that would hit the target if every other effect were
 zero, the root of
 \eqn{\frac1J \sum_j (N_j - 1)\,\mathrm{expit}(\theta_e + \beta\log N_j) = k^*}.
-\item Simulate \code{n_draws} networks per setup at the current \eqn{\theta_e} and
+\item Simulate \code{n_draws} networks per sampled network at the current \eqn{\theta_e} and
 the effect sizes of \code{spec}, and compute their average mean degree
 \eqn{\bar k}. The other effects matter: positive \code{gwesp}, for instance,
 raises the mean degree at a given \eqn{\theta_e}.
@@ -91,14 +94,19 @@ raises the mean degree at a given \eqn{\theta_e}.
 \deqn{\theta_e \leftarrow \theta_e + \frac{k^* - \bar k}
      {\frac1J \sum_j c\,\widehat{\mathrm{Var}}_j(\mathrm{edges}) / N_j},}
 whose denominator, the derivative of \eqn{\bar k}, comes from the same
-draws. Steps are capped at 1 in absolute value.
+draws. Steps are capped at 1 in absolute value. The values tried so far
+bracket \eqn{\theta_e} (the mean degree rises with it): a step that
+would leave the bracket goes to its midpoint instead, and a value whose
+draws collapse (below) counts as too dense, so the next step goes back
+down rather than stopping.
 }
 
 The function stops with an error if \code{max_iter} iterations do not reach the
-target, or if more than a tenth of the draws collapse to half-complete
-graphs or denser. Both are signs that the specification is degenerate
-without the edge constraint: weaken the clustering or star effects, or use
-the conditional mode (\code{conditional = TRUE} in \code{\link[=pow_net_prior]{pow_net_prior()}}).
+target; the message says so when the last values tried still had more than
+a tenth of their draws collapse to half-complete graphs or denser. Either
+way it is a sign that the specification is near-degenerate without the edge
+constraint: weaken the clustering or star effects, or use the conditional
+mode (\code{conditional = TRUE} in \code{\link[=pow_net_prior]{pow_net_prior()}}).
 }
 
 \examples{

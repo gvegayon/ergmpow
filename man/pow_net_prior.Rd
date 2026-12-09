@@ -82,13 +82,13 @@ graph of each simulation has about \eqn{k^* N_i / 2} edges, and the
 edge count then moves freely, set by the calibrated edges coefficient. In
 the conditional mode, \eqn{k_i \sim} \code{mean_degree}, floored at zero, and the
 network has exactly
-\deqn{m_i = \mathrm{round}(k_i N_i / 2) \text{ (undirected)}, \qquad
-    m_i = \mathrm{round}(k_i N_i) \text{ (directed)}}
+\deqn{e_i = \mathrm{round}(k_i N_i / 2) \text{ (undirected)}, \qquad
+    e_i = \mathrm{round}(k_i N_i) \text{ (directed)}}
 edges, kept between 1 and \eqn{D_i - 1}, with \eqn{D_i} the number of
 dyads (\eqn{N_i(N_i - 1)/2} undirected, \eqn{N_i(N_i - 1)} directed), so
 the network is neither empty nor complete. In a directed network
 \eqn{k_i} is the mean \emph{out}-degree, which equals the mean in-degree.
-Its density is \eqn{m_i / D_i \approx k_i / (N_i - 1)}.
+Its density is \eqn{e_i / D_i \approx k_i / (N_i - 1)}.
 \item \strong{Attributes.} For each \code{node('name')}, every node \eqn{v} draws
 \eqn{x_{v} \sim} the stated distribution independently of all other nodes
 and networks. Nothing correlates attributes with ties except the model

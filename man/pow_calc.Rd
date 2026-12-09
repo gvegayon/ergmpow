@@ -17,7 +17,8 @@ from \code{\link[=pow_net_prior]{pow_net_prior()}} and the right-hand side follo
 \item{alpha}{Significance level of the tests.}
 
 \item{...}{Simulation settings passed to \code{\link[=pow_information]{pow_information()}} when \code{x} is a
-formula (\code{n_setups}, \code{n_draws}, \code{burnin}, \code{interval}).}
+formula (\code{n_setups}, \code{n_draws}, \code{burnin}, \code{interval}, and \code{calibration}
+for the regular ERGM).}
 }
 \value{
 A data frame with one row per term and target power:
@@ -27,7 +28,8 @@ A data frame with one row per term and target power:
 \item{\code{power}}{The target power.}
 \item{\code{n}}{Required number of networks, rounded up.}
 \item{\code{n_mcse}}{Jackknife Monte Carlo standard error of the unrounded
-\eqn{n^*_k}.}
+\eqn{P^*_k}; \code{NA} for a term with \eqn{\theta_k = 0}, whose \code{n} is
+\code{Inf}.}
 \item{\code{binding}}{\code{TRUE} for the term that needs the most networks at
 that power, which is the one that sets the study's sample size.}
 }
@@ -44,37 +46,44 @@ and the term that sets it is flagged as \code{binding}.
 \section{The formula}{
 
 
-Setting the power in \code{\link[=pow_curve]{pow_curve()}} equal to the target \eqn{p} and solving
-for \eqn{n} gives
+Setting the power in \code{\link[=pow_curve]{pow_curve()}} equal to the target \eqn{1 - \beta} and
+solving for the number of networks \eqn{P} gives
 
-\deqn{n^*_k = \frac{(z_{1-\alpha/2} + z_p)^2\, [\bar I^{-1}]_{kk}}
+\deqn{P^*_k = \frac{(z_{1-\alpha/2} + z_{1-\beta})^2\, [\bar I^{-1}]_{kk}}
   {\theta_k^2},}
 
 where \eqn{\bar I} is the information per network (\code{\link[=pow_information]{pow_information()}}).
-The reported \code{n} is \eqn{n^*_k} rounded up to a whole number of networks. A
+The reported \code{n} is \eqn{P^*_k} rounded up to a whole number of networks. A
 term with \eqn{\theta_k = 0} cannot be detected, and gets \code{Inf}.
 
 \code{edges} is never reported. In the conditional mode every network is
 conditioned on its own edge count, so there is no \code{edges} coefficient; in the
-calibrated mode it is a nuisance parameter calibrated to the mean degree, and
+regular ERGM it is a nuisance parameter calibrated to the mean degree, and
 its estimation is accounted for in the other terms' standard errors.
 }
 
 \section{Monte Carlo error}{
 
 
-\eqn{\bar I} is estimated by simulation, so \eqn{n^*_k} carries Monte Carlo
-error. \code{n_mcse} is its jackknife standard error over the setups of
-\code{\link[=pow_information]{pow_information()}}: recompute \eqn{n^*_k} leaving out each setup in turn.
+\eqn{\bar I} is estimated by simulation, so \eqn{P^*_k} carries Monte Carlo
+error. \code{n_mcse} is its jackknife standard error over the \eqn{S} sampled
+networks of \code{\link[=pow_information]{pow_information()}} (\code{n_setups}, each one network's size, mean
+degree and attributes drawn from the prior): recompute \eqn{P^*_k} leaving
+out each sampled network in turn.
 If it is large relative to \code{n}, increase \code{n_setups} (or \code{n_draws}).
 }
 
-\section{Small samples}{
+\section{When to check with empirical power}{
 
 
-The calculation relies on the normal approximation to the estimator, which is
-weakest with few networks. When the required \code{n} is below about 15, treat it
-as a lower bound and check it with \code{\link[=pow_empirical]{pow_empirical()}}.
+The calculation relies on Wald asymptotics, which are weakest with few
+networks and with small or dense ones, where it tends to understate the
+number of networks needed. For networks of fewer than about 50 nodes, or a
+required \code{n} below about 15, treat the result as a lower bound and check it
+with \code{\link[=pow_empirical]{pow_empirical()}}, which is affordable at those sizes. The check
+matters most when the result says a feasible sample is enough; when it says
+a test needs more networks than the study can collect, it is rarely needed.
+See the section "Accuracy" of \code{\link[=pow_curve]{pow_curve()}}.
 }
 
 \examples{
