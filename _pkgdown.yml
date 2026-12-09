@@ -4,9 +4,11 @@ url: https://gvegayon.github.io/ergmpow
 
 template:
   bootstrap: 5
-  # Rd \eqn{} / \deqn{} and the README's $...$ need a renderer; KaTeX handles
-  # both (the MathML default leaves Rd math as raw TeX).
-  math-rendering: katex
+  # Rd \eqn{} / \deqn{} and the README's $...$ need a renderer (the MathML
+  # default leaves Rd math as raw TeX). MathJax rather than KaTeX: the
+  # vignettes define their notation once, with \newcommand, and KaTeX keeps a
+  # macro only within the equation that defines it.
+  math-rendering: mathjax
 
 articles:
   - title: Understanding a power calculation

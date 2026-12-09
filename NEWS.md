@@ -14,6 +14,8 @@
 
 * `vignette("how-power-is-calculated")`, the README and the help of `pow_information()`, `pow_curve()`, `pow_calc()` and `pow_grid()` now follow the paper describing the method: its notation ($P$ networks, $S$ sampled networks, $m$ simulated networks each, and the population information $\mathcal{N} = \{X, M, D\}$), the exact two-sided power function and the approximation the package reports, why the information equals the covariance of the sufficient statistics and how it relates to the MCMC-MLE Hessian, the calibration of `edges` across the prior, power as a function of network size, and the paper's simulation results with its advice on when to check analytic power with `pow_empirical()` (networks of fewer than about 50 nodes, especially when analytic power looks adequate). The edge count of a network is now written $e_i$ throughout, since $m$ is the number of simulated networks.
 
+* The pkgdown site renders math with MathJax instead of KaTeX, so the notation macros the vignette defines once apply to all its equations. Before, most of its equations failed to render on the site.
+
 ## Bug fixes
 
 * `pow_net_prior()` now finds variables where the formula is written, so
