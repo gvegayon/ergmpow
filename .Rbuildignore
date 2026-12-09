@@ -18,7 +18,9 @@
 ^pkgdown$
 ^man/figures/logo-svg\.svg$
 ^design$
+^data-raw$
 ^paper$
 ^vignettes/\.quarto$
 ^vignettes/.*_files$
 
+^vignettes/.*_cache$

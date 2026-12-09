@@ -17,7 +17,8 @@ from \code{\link[=pow_net_prior]{pow_net_prior()}} and the right-hand side follo
 \item{alpha}{Significance level of the tests.}
 
 \item{...}{Simulation settings passed to \code{\link[=pow_information]{pow_information()}} when \code{x} is a
-formula (\code{n_setups}, \code{n_draws}, \code{burnin}, \code{interval}).}
+formula (\code{n_setups}, \code{n_draws}, \code{burnin}, \code{interval}, and \code{calibration}
+for a prior in the calibrated mode).}
 }
 \value{
 A data frame with one row per statistic and sample size: \code{term}, \code{n},
@@ -25,34 +26,55 @@ A data frame with one row per statistic and sample size: \code{term}, \code{n},
 }
 \description{
 The power curve: for each term in the specification, the probability that its
-Wald test detects the effect, with the correct sign, in a study of \eqn{n}
+Wald test detects the effect, with the correct sign, in a study of \code{n}
 networks. Computed in closed form from the information per network (see
 \code{\link[=pow_information]{pow_information()}}), so it is cheap to evaluate over many sample sizes.
 }
 \section{The formula}{
 
 
-With \eqn{\bar I} the information per network, \eqn{n} networks give
-\eqn{\mathrm{Var}(\hat\theta) \approx (n \bar I)^{-1}}, so the standard
-error of coefficient \eqn{k} is
+With \eqn{\bar I} the information per network, \eqn{P} networks (the
+argument \code{n}) give \eqn{\mathrm{Var}(\hat\theta) \approx (P \bar I)^{-1}},
+so the standard error of coefficient \eqn{k} is
 
-\deqn{\mathrm{se}_k(n) = \sqrt{[\bar I^{-1}]_{kk} / n}.}
+\deqn{\sigma_k(P) = \sqrt{[\bar I^{-1}]_{kk} / P}.}
 
-The test rejects \eqn{H_0: \theta_k = 0} when
-\eqn{|\hat\theta_k / \mathrm{se}_k| > z_{1-\alpha/2}}, and it counts as a
-detection when the estimate also has the right sign. With
-\eqn{\hat\theta_k} approximately normal around \eqn{\theta_k}, the power is
+The two-sided Wald test of \eqn{H_0: \theta_k = 0} at level \eqn{\alpha}
+rejects when \eqn{|\hat\theta_k / \sigma_k| > z_{1-\alpha/2}}. With
+\eqn{\hat\theta_k} approximately normal around \eqn{\theta_k}, it rejects
+with probability
 
-\deqn{\mathrm{power}_k(n) = \Phi\!\left(\frac{|\theta_k|}{\mathrm{se}_k(n)} -
+\deqn{\Phi\!\left(z_{\alpha/2} - \frac{\theta_k}{\sigma_k(P)}\right) +
+  \Phi\!\left(\frac{\theta_k}{\sigma_k(P)} - z_{1-\alpha/2}\right).}
+
+One of the two terms is the probability of rejecting with an estimate of
+the wrong sign, which vanishes as soon as the effect is sizable relative to
+its standard error. A rejection counts as a detection only when the
+estimate also has the right sign, so the reported power is the other term:
+
+\deqn{\mathrm{power}_k(P) = \Phi\!\left(\frac{|\theta_k|}{\sigma_k(P)} -
   z_{1-\alpha/2}\right).}
 
 A term with \eqn{\theta_k = 0} gets \eqn{\alpha}, the test's size. This is
 the quantity \code{\link[=pow_empirical]{pow_empirical()}} estimates by brute force, and the output has
 the same \code{term}, \code{n} and \code{power} columns, so the two can be compared directly.
+}
 
-The normal approximation is weakest when there are few networks: in the
+\section{Accuracy}{
+
+
+In simulations comparing it with empirical power, over networks of 15 to
+500 nodes, mean degrees of 3 to 12 and 5 to 40 networks, this power had a
+correlation of 0.989 with empirical power, with a mean absolute difference
+of 0.018. It is least accurate, and tends to be too generous, in small
+networks (fewer than about 50 nodes) and in dense ones sampled in small
+numbers, most of all for endogenous terms such as \code{gwesp} and \code{gwdsp}. There,
+check a power that looks adequate with \code{\link[=pow_empirical]{pow_empirical()}}; a power that is
+already low needs no such check. See \code{vignette("how-power-is-calculated")}.
+
+The normal approximation is also weakest when there are few networks: in the
 package's calibration runs a nominal 5\% test rejected a true null about 9\% of
-the time with 5 networks, and 5\% with 15. Treat power for very small \eqn{n}
+the time with 5 networks, and 5\% with 15. Treat power for very small \eqn{P}
 as optimistic.
 }
 

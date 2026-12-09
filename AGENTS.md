@@ -31,6 +31,22 @@ with:
 make test
 ```
 
+## Development container
+
+`.devcontainer/` defines a Linux environment (rocker `r-ver` 4.5 with quarto)
+for running checks away from the host's R library. Run it with
+[podman](https://podman.io) through the devcontainer CLI:
+
+```sh
+devcontainer up   --workspace-folder . --docker-path podman
+devcontainer exec --workspace-folder . --docker-path podman bash -lc 'make test'
+```
+
+The repository is mounted at `/workspaces/ergmpow`, so edits on the host show
+up in the container. The image carries the package's dependencies; when one is
+added to `DESCRIPTION`, add it to `.devcontainer/Containerfile` too.
+`devcontainer up` rebuilds the image when the Containerfile changes.
+
 ## Other conventions
 
 - Exported function names are prefixed with `pow_`.

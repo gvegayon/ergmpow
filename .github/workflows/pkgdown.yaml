@@ -56,19 +56,36 @@ jobs:
           path: docs
 
       - name: Upload PR artifact
+        id: upload-pr
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: pkgdown-site
           path: docs
 
+      # Uses the URL that upload-artifact returns. CDCgov/cfa-actions
+      # post-artifact looked the artifact up through the run's artifact list,
+      # which can still be empty right after the upload, failing the job.
       - name: Post artifact link to PR
         if: github.event_name == 'pull_request'
-        uses: CDCgov/cfa-actions/post-artifact@v1.2.0
-        with:
-          artifact-name: pkgdown-site
-          gh-token: ${{ secrets.GITHUB_TOKEN }}
-          message: 'Thank you for your contribution @${{ github.actor }} :rocket:! The pkgdown site preview is ready for review :point_right: [Download here]({ artifact-url }) :point_left:!'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.number }}
+          ACTOR: ${{ github.actor }}
+          URL: ${{ steps.upload-pr.outputs.artifact-url }}
+        run: |
+          marker='<!-- action-comment-id:pkgdown-site -->'
+          body="${marker}
+          Thank you for your contribution @${ACTOR} :rocket:! The pkgdown site preview is ready for review :point_right: [Download here](${URL}) :point_left:!"
+          id=$(gh api "repos/${REPO}/issues/${PR}/comments" --paginate \
+            --jq "map(select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"${marker}\")))) | .[0].id // empty" \
+            | head -n 1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/${REPO}/issues/comments/${id}" -f body="$body"
+          else
+            gh pr comment "$PR" -R "$REPO" --body "$body"
+          fi
 
   deploy:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')

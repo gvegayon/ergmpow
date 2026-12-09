@@ -37,9 +37,11 @@ Suggests:
     pkgload,
     plotly,
     tinytest,
+    knitr,
     quarto,
     pkgdown
 VignetteBuilder: quarto
 Encoding: UTF-8
+LazyData: true
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.0.0

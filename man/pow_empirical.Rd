@@ -102,15 +102,15 @@ independent task that runs three steps.
 
 \strong{1. Simulate.} For each of the \eqn{n} networks draw a size \eqn{N_i}, a
 mean degree \eqn{k_i} and nodal attributes from \code{prior}. The mean degree
-fixes the network's number of edges, \eqn{m_i = \mathrm{round}(k_i N_i / 2)}
+fixes the network's number of edges, \eqn{e_i = \mathrm{round}(k_i N_i / 2)}
 (\eqn{\mathrm{round}(k_i N_i)} if directed). Network \eqn{i} is then drawn from the ERGM
 \emph{conditional on that edge count},
 
-\deqn{P(Y_i = y \mid |y| = m_i) \propto \exp\Big\{ \sum_k \theta^*_k\, s_k(y)
-  \Big\}, \qquad |y| = m_i,}
+\deqn{P(Y_i = y \mid |y| = e_i) \propto \exp\Big\{ \sum_k \theta^*_k\, s_k(y)
+  \Big\}, \qquad |y| = e_i,}
 
 where \eqn{s_k} are the statistics of the terms in \code{spec}. Sampling is by MCMC
-over graphs with exactly \eqn{m_i} edges (\code{\link[ergm:simulate_formula]{ergm::simulate_formula()}} with
+over graphs with exactly \eqn{e_i} edges (\code{\link[ergm:simulate_formula]{ergm::simulate_formula()}} with
 \code{constraints = ~edges}). Because the edge count cannot move, the prior is
 respected subject to rounding and clipping to feasible edge counts, and the
 edge-count degeneracy that makes

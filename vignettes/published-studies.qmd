@@ -1,0 +1,425 @@
+---
+title: "Power behind published ERGM results"
+vignette: >
+  %\VignetteIndexEntry{Power behind published ERGM results}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
+    cache: true
+bibliography: 
+  - references.bib
+html-math-method: mathml
+---
+
+The present vignette shows how `ergmpow` can be used to do post-hoc power analysis of a published ERGM study. The package includes a dataset of published studies, `pow_studies`, and a function, `pow_study_power()`, that computes the power of each study's effects. While the default power calculation tools included in the package can be used for the same objective, the function `pow_study()` is a convenient wrapper that can be used to store the prior, specification and published effects of a study in a single object.
+
+Such a post-publication audit is one of the uses analytic power makes practical: fitting an ERGM to each of many simulated samples, as empirical power does, would take days for a single study, while `ergmpow` takes seconds to minutes. The question is whether a null result reflects the absence of an effect or a test that had little chance of detecting it. Analytic power tends to be too generous in small networks, not too strict (see `vignette("how-power-is-calculated")`), so when it says a test was underpowered the conclusion is robust; a high power for a small network is the result to double-check with `pow_empirical()`.
+
+```{r}
+#| label: counts
+#| include: false
+#| cache: false
+library(ergmpow)
+n_papers  <- length(unique(tolower(unlist(lapply(pow_studies, `[[`, "doi")))))
+n_models  <- function(prefix) sum(startsWith(names(pow_studies), prefix))
+n_effects <- function(prefix) {
+  sum(startsWith(pow_studies_power$id, prefix))
+}
+```
+
+We currently feature `r n_papers` published papers, with a total of `r length(pow_studies)` models and `r nrow(pow_studies_power)` effects. The papers are:
+
+- "Group composition and network structure in school classes: A multilevel application of the p* model" by @lubbersGroupCompositionNetwork2003, and "A comparison of various approaches to the exponential random graph model: A reanalysis of 102 student networks in school classes" by @lubbersComparisonVariousApproaches2007. The second paper reanalyzes the data of the first, so the two make one case, with `r n_models("lubbers")` models and `r n_effects("lubbers")` effects;
+
+- "Birds of a feather, or friend of a friend? Using exponential random graph models to investigate adolescent social networks" by @goodreauBirdsFeatherFriend2009, with `r n_models("goodreau")` models and `r n_effects("goodreau")` effects;
+
+- "Information exchange in policy networks" by @leifeldInformationExchangePolicy2012, with `r n_models("leifeld")` models and `r n_effects("leifeld")` effects;
+
+- "New specifications for exponential random graph models" by @snijdersNewSpecificationsExponential2006, with `r n_models("snijders")` model and `r n_effects("snijders")` effects;
+
+- "Obesity-related behaviors in adolescent friendship networks" by @delahayeObesityrelatedBehaviorsAdolescent2010, with `r n_models("delahaye")` models and `r n_effects("delahaye")` effects.
+
+The vignette has two parts. Sections 1 and 2 show how to compute the power of a published model with `ergmpow`: first by hand, from the numbers in the paper, as you would for any study, and then with `pow_study()`, which keeps a study's inputs and published effects together. Sections 3 to 7 then go through the papers, one section per case. Their power was computed in advance with `pow_study_power()` and is stored in the `pow_studies_power` dataset, so those sections only report it.
+
+
+
+This is **scaffolding**:
+
+- each case builds a prior from the study's published descriptives (number and size of networks, ties per node, attribute shares);
+
+- the published estimates are the effect sizes;
+
+- it reports the power that `ergmpow` gives at the study's sample size.
+
+The inputs are published numbers, except where the data are public: then the build script reads the network's size, mean degree and attribute shares from the data. Values the papers do not report are assumptions, marked **(assumed)**. Every input (priors, specifications and published effects) is in the `pow_studies` dataset, a list of `pow_study()` objects with one entry per model (a paper with several models or networks has several entries), and the power of each effect is in `pow_studies_power`; see `?pow_studies`, `?pow_studies_power` and `?pow_study`.
+
+A study holds one prior and one specification, the model behind its effects. A paper with several models, or with the same model fit to different kinds of networks, is split into several studies with the same citation and a `label` telling them apart. Only terms that `ergmpow` can express are kept: dyadic covariates that are not functions of node attributes (such as common committee membership) are left out.
+
+Every case conditions on each network's edge count, as the package does by default. Lubbers & Snijders, Snijders et al. and de la Haye et al. did so too; Goodreau et al. did not, and Section 4 explains why their case conditions on it anyway. Power is for a two-sided Wald test at the 5% level.
+
+## 1. A power analysis from a paper's numbers
+
+A power analysis needs two things: a description of the networks the study observed, the prior, and the model with the effect sizes, the specification. Both can be read off a paper. Take Model 1 of @leifeldInformationExchangePolicy2012, the simplest model in the dataset:
+
+- **The networks.** One directed network of political information exchange among 30 organizations, with a mean out-degree of 11.4 ties.
+
+- **The model.** One effect: organizations with similar policy preferences exchange more information, with an estimate of 0.18 (SE 0.06).
+
+The prior says what networks to simulate. Size and mean degree are fixed at the paper's values, since there is one network. Preference similarity is a dyadic covariate that `ergmpow` cannot take as is, so it is approximated by the absolute difference of a normal preference score per organization (see Section 5 for how the SD of 1.34 was chosen):
+
+```{r}
+#| label: by-hand-prior
+set.seed(2810)
+
+prior <- pow_net_prior(
+  size         ~ 30,
+  mean_degree  ~ 11.4,
+  node("pref") ~ normal(mean = 0, sd = 1.34),
+  directed     = TRUE
+)
+```
+
+The specification gives the effect size. `absdiff()` measures how far apart two organizations are, the opposite of similarity, so the published 0.18 becomes -0.18:
+
+```{r}
+#| label: by-hand-spec
+spec <- pow_spec(~ -0.18 * absdiff("pref"))
+```
+
+`pow_information()` simulates networks from the prior and the model and estimates how much information one network carries about each effect (see `vignette("how-power-is-calculated")`). `pow_curve()` turns it into power for a given number of networks, here the one the paper had, and `pow_calc()` into the number of networks needed for 80% power:
+
+```{r}
+#| label: by-hand-power
+info <- pow_information(prior, spec)
+pow_curve(info, n = 1)
+pow_calc(info, pow = 0.8)
+```
+
+With its single network, the study had power of close to 0.8 to detect an effect of the size it estimated. The predicted SE, the square root of the inverse information, is close to the published 0.06.
+
+The prior and specification stored for this model in `pow_studies` are the same, with one addition: the prior also draws each organization's type, which Models 2 and 4 use and Model 1 ignores.
+
+```{r}
+#| label: by-hand-stored
+pow_studies$leifeld2012_m1$prior
+pow_studies$leifeld2012_m1$spec
+```
+
+## 2. Keeping a study together: `pow_study()`
+
+To compare power across many papers, it helps to keep each study's prior, specification and published effects in one object. `pow_study()` does this. The published effects go in a data frame, one row per effect; `term` names the statistic of the specification each effect is tested on, as `pow_curve()` names it, and `n` the number of networks behind the estimate:
+
+```{r}
+#| label: pow-study
+leifeld_m1 <- pow_study(
+  citation = "Leifeld & Schneider (2012)",
+  doi      = "10.1111/j.1540-5907.2011.00580.x",
+  design   = "One directed network of 30 organizations.",
+  prior    = prior,
+  spec     = spec,
+  effects  = data.frame(
+    effect     = "Preference similarity, political, Model 1",
+    hypothesis = "Actors with similar preferences exchange more information",
+    observed   = "0.18 (0.06)",
+    result     = "significant",
+    term       = "absdiff.pref",
+    n          = 1,
+    estimate   = 0.18,
+    se         = 0.06
+  )
+)
+leifeld_m1
+```
+
+`pow_study_power()` runs the calculation of Section 1 and sets the result beside each published effect: power at the study's own number of networks (`power`), the predicted SE (`se_ergmpow`), and the networks needed for 80% power (`n_required`). Simulation settings, such as `burnin`, are passed on to `pow_information()`.
+
+```{r}
+#| label: pow-study-power
+pow_study_power(leifeld_m1)[
+  ,
+  c("effect", "estimate", "se", "power", "se_ergmpow", "n_required")
+]
+```
+
+The `pow_studies` dataset is a list of such objects, one per model, and `pow_studies_power` holds `pow_study_power()` for all of them. It was computed with the default settings, except for a longer MCMC burn-in on large networks: the default is too short for networks of hundreds of nodes, whose standard errors it overstates. The sections below read it, by the entry's name in `pow_studies`:
+
+```{r}
+#| label: setup
+pow_studies
+
+cols <- c("effect", "result", "n", "power", "se_ergmpow", "n_required")
+power_of <- function(id) {
+  x <- pow_studies_power[pow_studies_power$id == id, cols]
+  rownames(x) <- NULL
+  x
+}
+```
+
+## 3. Lubbers (2003); Lubbers & Snijders (2007): classroom friendship
+
+From @lubbersGroupCompositionNetwork2003 and @lubbersComparisonVariousApproaches2007:
+
+- **Design.** Liking networks in 57 Dutch junior-high classes, at most three nominations. Boys and girls almost never nominate each other, so each class is split into a boys' and a girls' network of 10--20 students (averages 13 and 14), keeping those with at least 10 students: 48 boys' and 54 girls' networks, coming from the same 57 classes.
+
+- **Source of the estimates.** The effects, standard errors and numbers of networks below are the ML Markov columns of Table 2 in @lubbersComparisonVariousApproaches2007. That table pools the 35 boys' and 34 girls' networks where the PL estimates of @lubbersGroupCompositionNetwork2003 converged; the ethnicity effect only pools the 23 and 24 of them with any ethnic-minority student. ML converged on more networks (47 and 50, their Table 1), but the table reports ML on the same subset as PL, for comparison.
+
+- **Null.** Students prefer classmates with the same ethnic status: `difethnic` of -0.070 (SE 0.105) for boys and -0.161 (SE 0.095) for girls.
+
+- **Significant.** Students who attended the same primary school are more likely to be friends: 0.750 (SE 0.066) for boys and 0.671 (SE 0.053) for girls. Reciprocity is 2.015 (boys) and 2.048 (girls).
+
+`difethnic` is the negative of `nodematch()` on a binary minority indicator, so the effects are 0.070 and 0.161 on `nodematch('minority')`. Boys and girls get separate priors, built from published numbers:
+
+- The mean out-degree is 2.63 for boys and 2.77 for girls [@lubbersComparisonVariousApproaches2007, sec. 5.2.1].
+
+- Minority students are 10.8% of boys and 11.5% of girls, averaged over all networks [@lubbersGroupCompositionNetwork2003, Table 2]. The 23 and 24 networks behind the ethnicity effect all have at least one minority student, so their share is likely higher, and the power below is, if anything, too low.
+
+- 16.3% of boys' dyads and 16.6% of girls' dyads attended the same primary school [@lubbersGroupCompositionNetwork2003, Table 2]. Drawing each student's school from six equally likely schools gives 1/6 = 16.7%.
+
+- The network size is uniform over the published range of 10--20 **(assumed)**. Its mean, 15, is above the published averages of 13 and 14.
+
+- The 2-star, transitivity and cyclicity terms are left out.
+
+```{r}
+#| label: lubbers
+pow_studies$lubbers2007_boys
+power_of("lubbers2007_boys")
+
+pow_studies$lubbers2007_girls
+power_of("lubbers2007_girls")
+```
+
+## 4. Goodreau, Kitts & Morris (2009): racial homophily across schools
+
+From @goodreauBirdsFeatherFriend2009:
+
+- **Design.** One ERGM per Add Health school group (59 groups, 71--2,209 students). A group is a school covering grades 7--12, or a high school together with its feeder school; ties between students of the two buildings count. Ties are mutual friendships among students on the rosters who took the survey, and the models are fit without conditioning on the edge count, with GWESP at decay 0.25.
+
+- **Hypothesis.** Students prefer same-race friends, over and above triad closure.
+
+- **Null.** Hispanic students were assortative in only 25 of 40 schools (median 0.492), with negative estimates concentrated where Hispanics were a small minority.
+
+- **Significant.** White students were assortative in 53 of 58 schools (median 0.777), and Black students in 35 of 37 (median 2.486). The paper gives the share of positive estimates (its Table 1), not tests.
+
+The paper fits each school on its own and reports neither school sizes nor compositions. Instead of an average school, the case uses two real profiles that the `ergm` package makes public. `faux.magnolia.high` and `faux.mesa.high` were simulated from ERGMs fit to Add Health schools, keeping each school's size, race composition and number of mutual friendships, and `data-raw/studies/goodreau2009.R` reads those numbers, and the grade and sex shares, off them:
+
+- **A large school**, Magnolia: 1,461 students, mean degree 1.33, 4.7% Hispanic, so the Hispanic students are a small minority.
+
+- **A small school**, Mesa: 205 students, mean degree 1.98, 53.2% Hispanic, so they are the majority.
+
+Each school gets the paper's full model, with the Table 1 medians as effect sizes:
+
+- homophily for White, Black and Hispanic students (0.777, 2.486 and 0.492), for each grade from 7 to 12 (4.820, 4.032, 2.856, 1.860, 1.552 and 2.249), and for sex (0.720);
+
+- race, grade and sex sociality (`nodefactor`) at 0, about the level of the race terms in the paper's Figure 3 **(assumed)**;
+
+- GWESP at decay 0.25, read from Figure 4 **(assumed)**: about 1.8 for the large school, the level it settles at above about 750 students, and about 1.0 for the small one.
+
+Race, grade and sex are drawn independently, with each school's shares **(assumed)**. The grade terms matter: grade homophily is far stronger than race homophily, and leaving it out makes the race effects look about twice as precise as they are.
+
+Unlike the paper, both schools are conditioned on their edge count **(assumed)**. The paper fits each school without that constraint, starting from its observed network. A model put together from medians across schools has no such anchor: without the constraint it is near-degenerate, its simulated networks jumping between nearly empty and dense, so no edges coefficient gives the schools' mean degrees. Fixing the edge count costs little information about the other effects.
+
+Power is for one school, as each was fitted on its own. The number of networks for 80% power is then the number of schools like each one, of the same size and composition, that a model pooled over them would need.
+
+```{r}
+#| label: goodreau
+pow_studies$goodreau2009_large
+power_of("goodreau2009_large")
+
+pow_studies$goodreau2009_small
+power_of("goodreau2009_small")
+```
+
+Both schools were computed with a longer MCMC burn-in than the default: `r format(pow_studies_power$burnin[pow_studies_power$id == "goodreau2009_large"][1], big.mark = ",")` steps for the large school and `r format(pow_studies_power$burnin[pow_studies_power$id == "goodreau2009_small"][1], big.mark = ",")` for the small one. At the default of 20,000 the chains of a network this large have not settled, which biases the predicted SEs; when computing power for a large network yourself, pass a longer one, as in `pow_study_power(x, burnin = 4e5)`.
+
+In the large school, where Hispanic students are 4.7%, the Hispanic null had no chance: power at the median estimate is at the 5% level, and about 100 schools like it would be needed for 80%. White homophily, with power of about 0.3, is not assured either; only Black homophily, the largest effect, is detected in nearly every large school. In the small school, where Hispanic students are the majority, power is about 0.25 for Hispanic homophily, and lower for White and Black students, who are few there. The paper counts positive estimates rather than significant ones, but the same imprecision applies: with an SE of about 1.7, a school like the large one gives a positive Hispanic estimate only about 60% of the time even if the true effect is the median, against about 90% in the small school. Hispanic homophily positive in 25 of 40 schools, with the negative estimates where Hispanics are a small minority, is about what imprecision alone would produce.
+
+## 5. Leifeld & Schneider (2012): information exchange in policy networks
+
+From @leifeldInformationExchangePolicy2012 (estimates from Table 2 of the accepted manuscript):
+
+- **Design.** One directed network of 30 organizations in German toxic chemicals policy (survey of 1984/85), for political and for technical information exchange. Models 1 and 3 have only preference similarity; Models 2 and 4 add the paper's hypothesis terms.
+
+- **Null.** Preference similarity, the literature's usual driver of information exchange, is the paper's baseline (control C1) rather than one of its hypotheses. It is 0.18 (SE 0.06) in the political network on its own (Model 1), but 0.07 (SE 0.07) with controls (Model 2), and -0.02 (SE 0.11) and -0.05 (SE 0.11) in the technical network (Models 3 and 4). The authors conclude that preference similarity "is absorbed by other factors". They also read a null as evidence: scientific actors do not send more political information, 0.05 (SE 0.09) in Model 2, which they take to show that the two kinds of exchange follow different logics.
+
+- **Significant.** Reciprocity (H2b), governmental actors as receivers (H4b) and interest-group homophily (H5) in both full models, and scientific actors as senders of technical information (control C2).
+
+The replication data are public (`btergm::chemnet`), so `data-raw/studies/leifeld2012.R` reads the network size, the mean out-degrees (11.4 political, 2.1 technical), the actor types and the spread of preference similarity from them. The assumptions:
+
+- Preference similarity is the maximum minus the Euclidean distance between actors' positions on six issues, a dyadic covariate. It is approximated by `absdiff()` of a normal preference score whose SD (1.34) gives |difference| the same SD as the distance (1.14), and the effect changes sign **(assumed)**. A one-dimensional summary is reasonable here: the first principal component of the six positions correlates 0.88 with the distance.
+
+- Common committees, influence attribution and the other type of communication are dyadic covariates that do not come from node attributes, so they are left out of Models 2 and 4 **(assumed)**.
+
+```{r}
+#| label: leifeld
+pow_studies$leifeld2012_m1
+power_of("leifeld2012_m1")
+
+pow_studies$leifeld2012_m2
+power_of("leifeld2012_m2")
+
+pow_studies$leifeld2012_m3
+power_of("leifeld2012_m3")
+
+pow_studies$leifeld2012_m4
+power_of("leifeld2012_m4")
+```
+
+With controls, the political network had power of about 0.2 to detect a preference effect of the size estimated (0.07); about six networks like it would be needed for 80%. In the technical network the estimates are essentially zero, so power at the estimate is near the 5% level and says little; what matters there is the smallest effect worth detecting. The same holds for the scientific-ego null in Model 2 that the authors read as evidence. The standard errors `ergmpow` predicts for preference similarity match the published ones closely; for the other terms they are 1.5 to four times larger (see the table of standard errors below), which may reflect the dyadic covariates left out, or standard errors that are too small in the original fits.
+
+## 6. Snijders, Pattison, Robins & Handcock (2006): Lazega's lawyers
+
+From @snijdersNewSpecificationsExponential2006 (estimates from Table 1). This is a highly cited methods paper with only significant covariate effects. Like `ergmpow`'s default mode, its model conditions on the number of ties.
+
+- **Design.** The collaboration network among the 36 partners of a law firm. It is undirected: a tie needs both partners to report it. Mean degree is 6.4. Model 2 was fit in SIENA after backward selection from Model 1.
+
+- **Significant (Model 2).**
+
+  - Same office: 0.567 (SE 0.103).
+
+  - Same practice: 0.382 (SE 0.095).
+
+  - Same gender: 0.354 (SE 0.116).
+
+  - Corporate practice: 0.373 (SE 0.109).
+
+  - Seniority: 0.024 (SE 0.006).
+
+  - Alternating k-triangles at λ = 3: 0.610 (SE 0.094). This equals GWESP at decay log(3).
+
+The data are public (`sand::lazega`), so `data-raw/studies/snijders2006.R` reads the network size, the mean degree (6.39) and the shares of corporate lawyers, women and each office from them.
+
+Refitting Model 2 with `ergm` on these data reproduces seniority, corporate practice and the k-triangles. The three homophily coefficients come out twice as large, and so do their standard errors: 1.141 (0.196) for office, 0.766 (0.196) for practice and 0.714 (0.236) for gender. SIENA sums these similarity statistics over ordered pairs, so each tie counts twice and the coefficient is halved; the t-ratios are the same. The case therefore uses the homophily coefficients on `ergm`'s scale, twice the published ones. Its `estimate` and `se` are on that scale too, including in the table of standard errors below.
+
+The assumptions:
+
+- Seniority is uniform over the ranks 1--36, which it is by construction.
+
+- The attributes are drawn independently, so their correlation in the firm (seniority, practice, gender and office) is lost **(assumed)**.
+
+```{r}
+#| label: lazega
+pow_studies$snijders2006
+power_of("snijders2006")
+```
+
+At the paper's estimates, every effect except gender has power near or above 0.9 in a single firm. The standard errors `ergmpow` predicts are close to the published ones (on `ergm`'s scale), except for gender. Gender is about 1.4 times larger, with power of about 0.6. A likely reason is that women are few among the partners: drawing gender independently for each simulated firm sometimes leaves very few of them, which costs information the observed firm, with its fixed composition, does not lose. Before the change of scale, this case ran the homophily effects at half their size and understated their power.
+
+## 7. de la Haye, Robins, Mohr & Wilson (2010): obesity-related behaviors among friends
+
+From @delahayeObesityrelatedBehaviorsAdolescent2010 (Tables 1, 4 and 5).
+
+- **Design.** Three school year groups in two Australian middle schools, each split into boys' and girls' networks of same-sex friendship ties: six directed networks of 51 to 90 students, with mean out-degrees of 5.0 to 6.2. One ERGM per network, fit in PNet with density fixed.
+
+- **Hypothesis.** Friends are similar in five obesity-related behaviors (high-calorie food, organized and non-organized physical activity, TV/movies and other screen activities), tested with the absolute difference of each standardized behavior; a negative estimate means friends are alike.
+
+- **Nulls.** Organized physical activity is similar in networks 1 and 3 but not in network 2, the paper's "two out of three". Non-organized physical activity and TV/movies are null in all six networks, which the authors read as evidence that these behaviors "were not the bases of friendship formation". The authors note that the "small number of networks sampled" limits comparisons across contexts.
+
+The data are not public. Each network is its own study, with the estimates of the preliminary models, the only ones that report every behavior in every network; the final models keep only the significant ones after backward selection. The assumptions:
+
+- The preliminary models fit each behavior on its own; here the five are in one model, drawn independently of each other **(assumed)**.
+
+- The structural estimates are from the final models (Table 4), as the preliminary ones are not reported, and each behavior's sender and receiver effects are 0 **(assumed)**.
+
+- PNet's alternating k-stars and k-triangles are at λ = 2, PNet's default, which the paper does not state **(assumed)**. At that value transitive closure and multiple connectivity equal `ergm`'s `dgwesp()` and `dgwdsp()` (type `"OTP"`) at decay log(2), and popularity and expansiveness equal `gwidegree()` and `gwodegree()` at decay log(2) with the coefficient multiplied by −2.
+
+- Behaviors are standard normal, and the BMI terms are left out **(assumed)**.
+
+```{r}
+#| label: delahaye
+pow_studies$delahaye2010_m1
+power_of("delahaye2010_m1")
+
+pow_studies$delahaye2010_m2
+power_of("delahaye2010_m2")
+
+pow_studies$delahaye2010_m3
+power_of("delahaye2010_m3")
+
+pow_studies$delahaye2010_f1
+power_of("delahaye2010_f1")
+
+pow_studies$delahaye2010_f2
+power_of("delahaye2010_f2")
+
+pow_studies$delahaye2010_f3
+power_of("delahaye2010_f3")
+```
+
+Most nulls had little chance at the size estimated. Organized physical activity in network 2, the null behind "two out of three", has power of about 0.07 for boys and below 0.05 for girls, whose estimate is essentially zero. The nulls for non-organized physical activity and TV/movies, read as evidence, have power of at most about 0.1 in every network, and detecting effects of their size would take tens to hundreds of networks like these.
+
+A caveat: the standard errors `ergmpow` predicts for the similarity terms are about twice the published ones, so its powers for this study are on the low side, the significant effects included. The gap is not due to the structural terms: without any of them, the predicted standard error in network 1 is still 0.057, against the published 0.039, and a dyad-independent calculation gives the same 0.057 for a standardized attribute. PNet may define the absolute difference on another scale, as SIENA does with similarity (see Section 6), or the published standard errors may be too small; we could not tell which from the paper.
+
+## Summary
+
+Power is at the study's own number of networks, with the published estimate as the effect size. The last column is the number of networks of the same kind needed for 80% power.
+
+```{r}
+#| label: summary-helpers
+res <- pow_studies_power
+
+summary_table <- function(result) {
+  x <- res[res$result == result, ]
+  knitr::kable(
+    data.frame(
+      Paper                 = ifelse(
+        is.na(x$label), x$citation, paste0(x$citation, ", ", x$label)
+      ),
+      Effect                = x$effect,
+      `Expected hypothesis` = x$hypothesis,
+      Observed              = x$observed,
+      Networks              = x$n,
+      `Power (ergmpow)`     = sprintf("%.2f", x$power),
+      `Networks for 80%`    = format(ceiling(x$n_required), big.mark = ","),
+      check.names           = FALSE
+    )
+  )
+}
+```
+
+### Null results
+
+```{r}
+#| label: summary-null
+summary_table("null")
+```
+
+### Significant results
+
+If the priors are reasonable, these should mostly show high power. A significant estimate at about 2 standard errors corresponds to power near 0.5.
+
+```{r}
+#| label: summary-significant
+summary_table("significant")
+```
+
+### Standard errors
+
+As a rough check on the priors, the standard errors `ergmpow` predicts at each study's design can be set beside the published ones. Large gaps point to an assumption that needs revisiting.
+
+```{r}
+#| label: se-check
+x <- res[!is.na(res$se) & !is.na(res$se_ergmpow), ]
+knitr::kable(
+  data.frame(
+    Paper          = ifelse(
+      is.na(x$label), x$citation, paste0(x$citation, ", ", x$label)
+    ),
+    Effect         = x$effect,
+    `Published SE` = x$se,
+    `ergmpow SE`   = signif(x$se_ergmpow, 2),
+    Ratio          = round(x$se_ergmpow / x$se, 2),
+    check.names    = FALSE
+  )
+)
+```
+
+## Next steps
+
+- Check every **(assumed)** value against the papers, starting with the attribute shares and mean degrees.
+
+- For each case, add the smallest effect of substantive interest next to the published estimate.
+
+## References

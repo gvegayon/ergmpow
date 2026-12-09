@@ -7,7 +7,7 @@
 # than fixed. The user gives a target mean degree instead of that coefficient,
 # and it is found here by the method of moments.
 
-#' Simulate the statistics of one setup
+#' Simulate the statistics of one sampled network
 #'
 #' Conditional on the starting graph's edge count when `edges` is `NULL`;
 #' otherwise unconditional, with `edges` as the edges coefficient and the edges
@@ -62,15 +62,16 @@ pow_sim_stats <- function(spec, base, theta, n_draws, control, edges = NULL) {
 #' with \eqn{c = 2} for undirected networks and \eqn{c = 1} for directed ones
 #' (mean out-degree).
 #'
-#' 1. Draw `n_setups` setups from the prior: a size \eqn{N_j}, nodal attributes
-#'    and a starting graph at the target mean degree. They are kept fixed, and
+#' 1. Draw `n_setups` sampled networks from the prior. A sampled network is one
+#'    network a study might observe: a size \eqn{N_j}, nodal attributes and a
+#'    starting graph at the target mean degree. They are kept fixed, and
 #'    every iteration simulates from the same random-number state (common
 #'    random numbers), so the iterations follow \eqn{\theta_e} rather than
 #'    Monte Carlo noise.
 #' 2. Start from the value that would hit the target if every other effect were
 #'    zero, the root of
 #'    \eqn{\frac1J \sum_j (N_j - 1)\,\mathrm{expit}(\theta_e + \beta\log N_j) = k^*}.
-#' 3. Simulate `n_draws` networks per setup at the current \eqn{\theta_e} and
+#' 3. Simulate `n_draws` networks per sampled network at the current \eqn{\theta_e} and
 #'    the effect sizes of `spec`, and compute their average mean degree
 #'    \eqn{\bar k}. The other effects matter: positive `gwesp`, for instance,
 #'    raises the mean degree at a given \eqn{\theta_e}.
@@ -89,9 +90,11 @@ pow_sim_stats <- function(spec, base, theta, n_draws, control, edges = NULL) {
 #' @param prior A `pow_net_prior` in the calibrated mode, with a scalar
 #'   `mean_degree` target and an `edges_logn` coefficient.
 #' @param spec A model specification, from [pow_spec()].
-#' @param n_setups Number of (size, attributes) setups drawn from the prior.
-#' @param n_draws Networks simulated per setup and iteration.
-#' @param burnin MCMC steps before the first draw of each setup.
+#' @param n_setups Number of sampled networks drawn from the prior, each a size
+#'   and set of attributes.
+#' @param n_draws Networks simulated from the ERGM per sampled network and
+#'   iteration.
+#' @param burnin MCMC steps before the first draw for each sampled network.
 #' @param interval MCMC steps between draws.
 #' @param tol Relative tolerance on the mean degree.
 #' @param max_iter Maximum number of Newton steps.

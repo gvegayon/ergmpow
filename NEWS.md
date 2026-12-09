@@ -2,6 +2,22 @@
 
 # ergmpow 0.1.0
 
+## New features
+
+* Published studies are now objects. `pow_study()` describes a published ERGM study as a power analysis: one prior, one specification with the published estimates as effect sizes, and the effects the paper reports. `pow_study_power()` computes the power of each effect at the study's number of networks and the number of networks needed for a target power. Lists of studies (class `pow_study_list`) print, summarize, subset with `[` and combine with `c()`.
+
+* `pow_studies` is a `pow_study_list` of 15 entries from 6 papers, all with hypotheses about ERGM terms. Each entry is one model: a paper with several models, or with the same model fit to several networks, is split into one entry per model (e.g. `lubbers2007_boys` and `lubbers2007_girls`).
+
+* New dataset `pow_studies_power`: the precomputed `pow_study_power()` of every entry of `pow_studies`, with a longer MCMC burn-in for large networks. `vignette("published-studies")` reads it, so it now computes only one example, and opens with a worked power analysis of one published model, by hand and with `pow_study()`.
+
+## Documentation
+
+* `vignette("how-power-is-calculated")`, the README and the help of `pow_information()`, `pow_curve()`, `pow_calc()` and `pow_grid()` now follow the paper describing the method: its notation ($P$ networks, $S$ sampled networks, $m$ simulated networks each, and the population information $\mathcal{N} = \{X, M, D\}$), the exact two-sided power function and the approximation the package reports, why the information equals the covariance of the sufficient statistics and how it relates to the MCMC-MLE Hessian, the calibration of `edges` across the prior, power as a function of network size, and the paper's simulation results with its advice on when to check analytic power with `pow_empirical()` (networks of fewer than about 50 nodes, especially when analytic power looks adequate). The edge count of a network is now written $e_i$ throughout, since $m$ is the number of simulated networks.
+
+* Vignette equations render on the pkgdown site and in the installed package. The notation macros of `vignette("how-power-is-calculated")` are now raw LaTeX that pandoc expands at build time, instead of a math block that only some renderers understood, so most equations failed on the site. The installed vignettes use MathML, since quarto's vignette engine loads no math renderer, and the site uses MathJax.
+
+* `vignette("published-studies")` no longer fails to build when a knitr cache exists: the chunk that loads the package is not cached.
+
 ## Bug fixes
 
 * `pow_net_prior()` now finds variables where the formula is written, so
@@ -74,13 +90,15 @@
 
 ## New features
 
+* New dataset `pow_studies`: published ERGM studies with null and significant
+  results, with the priors, specifications and published estimates needed to
+  compute the power of their designs. Built by `data-raw/pow_studies.R`.
 * **`pow_grid()` maps power over the number of networks and the network
   size.** It evaluates `pow_curve()` at every size in `net_sizes`, replacing the
   prior's size distribution with that size, and returns the usual `term`, `n`,
   `power` and `se` columns plus `net_size`. `parabar` (a progress bar and a
   background cluster) and `plotly` (an interactive 3D figure) are optional:
   without them the sizes run on forked processes and the figure is skipped.
-
 * **A calibrated, unconditional mode.** Giving the prior a fixed
   `edges_logn ~ -1` and a scalar target `mean_degree ~ 3` drops the edge-count
   constraint. Network $i$ is simulated from an unconditional ERGM whose edges
@@ -97,13 +115,17 @@
   `mean_degree ~ constant(3)`.
 
 * `pow_information()` estimates $\bar I$: the covariance of the model's
-  statistics under the conditional ERGM, averaged over setups drawn from the
-  prior.
+  statistics under the conditional ERGM, averaged over sampled networks drawn
+  from the prior.
 * `pow_curve()` gives each term's power at chosen sample sizes, in the same
   shape as `pow_empirical()` so the two can be compared.
 
 ## Documentation
 
+* New vignette, "Power behind published ERGM results"
+  (`vignette("published-studies")`). From `pow_studies`, the published
+  descriptives of highly cited ERGM papers, it computes the power their designs had, for the effects
+  that came out null and, as a contrast, for those that came out significant.
 * Equations render on the pkgdown site, in both the README and the reference
   pages (KaTeX), and so does the README's flowchart.
 * Scott Duxbury is added as an author.

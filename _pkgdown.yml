@@ -4,14 +4,18 @@ url: https://gvegayon.github.io/ergmpow
 
 template:
   bootstrap: 5
-  # Rd \eqn{} / \deqn{} and the README's $...$ need a renderer; KaTeX handles
-  # both (the MathML default leaves Rd math as raw TeX).
-  math-rendering: katex
+  # Rd \eqn{} / \deqn{} and the README's $...$ need a renderer (the MathML
+  # default leaves Rd math as raw TeX). The vignettes' notation macros are
+  # expanded by pandoc at build time, so the renderer only sees plain TeX.
+  math-rendering: mathjax
 
 articles:
   - title: Understanding a power calculation
     contents:
       - how-power-is-calculated
+  - title: Applications
+    contents:
+      - published-studies
 
 reference:
   - title: Describing the study
@@ -42,6 +46,16 @@ reference:
       - pow_fit
       - pow_control
       - pow_empirical
+  - title: Published studies
+    desc: >
+      Published ERGM studies as power analyses: the bundled ones, used in
+      `vignette("published-studies")`, and a constructor for your own.
+    contents:
+      - pow_studies
+      - pow_studies_power
+      - pow_study
+      - pow_study_list
+      - pow_study_power
 
 # pkgdown fails the build if `contents` names an unexported or not-yet-existing
 # topic, or if an exported topic is missing here, so keep this list in sync
