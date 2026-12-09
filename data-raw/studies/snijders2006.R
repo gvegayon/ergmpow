@@ -85,7 +85,8 @@ snijders2006 <- pow_study(
                                          .(p$seniority[2])))),
     f(bquote(node("practice") ~ bernoulli(.(p$corporate)))),
     f(bquote(node("gender") ~ bernoulli(.(p$women)))),
-    f(bquote(node("office") ~ categorical(.(p$office))))
+    f(bquote(node("office") ~ categorical(.(p$office)))),
+    conditional = TRUE
   ),
   spec        = ~ 0.024 * nodecov("seniority") +
     0.373 * nodefactor("practice", levels = I(1)) +

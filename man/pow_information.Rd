@@ -32,7 +32,7 @@ not the number of networks in the study.}
 
 \item{interval}{MCMC steps between draws.}
 
-\item{calibration}{For a prior in the calibrated mode, the result of
+\item{calibration}{For the regular ERGM, the result of
 \code{\link[=pow_calibrate]{pow_calibrate()}} for the same prior and \code{spec}. When \code{NULL}, the
 calibration is run with its default settings.}
 }
@@ -48,7 +48,7 @@ list;
 \item \code{failed}: the number of sampled networks whose simulation failed;
 \item \code{calibration}: the \code{pow_calibration} used, or \code{NULL} in the conditional
 mode. Its statistics then include \code{edges}, first;
-\item \code{mean_degree}: in the calibrated mode, the average mean degree of the
+\item \code{mean_degree}: for the regular ERGM, the average mean degree of the
 simulated networks, a check on the calibration; otherwise \code{NULL}.
 }
 }
@@ -80,7 +80,7 @@ This is the Hessian MCMC-MLE uses when it fits an ERGM, evaluated at the
 effect sizes to be detected instead of at an estimate. The networks are
 simulated by MCMC with \code{\link[ergm:simulate_formula]{ergm::simulate_formula()}}.
 
-In the default conditional mode, sampled network \eqn{s} has \eqn{n_s}
+With \code{conditional = TRUE} in the prior, sampled network \eqn{s} has \eqn{n_s}
 nodes, nodal attributes \eqn{x_s}, and is conditioned on its edge count
 \eqn{e_s}, so the covariance is among networks with that edge count:
 
@@ -90,11 +90,11 @@ nodes, nodal attributes \eqn{x_s}, and is conditioned on its edge count
 The simulation then uses a proposal that keeps the edge count fixed.
 }
 
-\section{The calibrated mode}{
+\section{The regular ERGM (default)}{
 
 
-When the prior has \code{edges_logn} (see \code{\link[=pow_net_prior]{pow_net_prior()}}), networks are not
-conditioned on their edge count. The edges coefficient is first calibrated,
+By default (see \code{\link[=pow_net_prior]{pow_net_prior()}}), networks are not conditioned on their
+edge count. The edges coefficient is first calibrated,
 once across the whole prior, to the target mean degree with
 \code{\link[=pow_calibrate]{pow_calibrate()}}, unless a \code{calibration} is given, and a network of
 \eqn{n_s} nodes is then simulated from the unconditional ERGM with edges
@@ -161,7 +161,7 @@ networks for the required sample size, which captures both.
 
 \examples{
 \donttest{
-prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
                        node('gender') ~ bernoulli(p = 0.5))
 spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 info  <- pow_information(prior, spec, n_setups = 10)

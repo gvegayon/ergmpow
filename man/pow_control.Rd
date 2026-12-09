@@ -30,8 +30,12 @@ part of the cache key in \code{\link[=pow_empirical]{pow_empirical()}}, so chang
 invalidates cached fits instead of silently reusing them.
 }
 \description{
-\code{\link[=pow_fit]{pow_fit()}} estimates the model by simulation, using the iteration described
-here. The settings control its cost and its precision.
+For networks from a conditional prior (\code{conditional = TRUE} in
+\code{\link[=pow_net_prior]{pow_net_prior()}}), \code{\link[=pow_fit]{pow_fit()}} estimates the model by simulation, using the
+iteration described here, and these settings control its cost and its
+precision. Pass them as \code{pow_fit(..., control = pow_control())}. The regular
+ERGM, the default, is fitted by \code{\link[ergm:ergm]{ergm::ergm()}} instead, whose own settings
+come from \code{\link[ergm:control.ergm]{ergm::control.ergm()}}.
 }
 \section{The iteration}{
 
@@ -56,7 +60,9 @@ draws. The sample mean and covariance stand in for the expectation and for
 
 with each coordinate of the step limited to three standard errors, taken from
 \eqn{\hat I^{-1}}, so that a noisy early iteration cannot throw the estimate
-far away. Iteration starts at \eqn{\theta = 0} and stops after two
+far away. On large networks a statistic with a very small standard error can
+then need far more than \code{max_iter} steps to get from zero to its value, and
+the fit is reported as not converged. Iteration starts at \eqn{\theta = 0} and stops after two
 consecutive steps smaller than \code{tol} standard errors in every coordinate, or
 after \code{max_iter} iterations, which is reported as not converged. The estimate
 is the mean of four further iterates taken once it has settled, so that the

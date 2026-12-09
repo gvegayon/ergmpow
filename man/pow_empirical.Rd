@@ -11,12 +11,13 @@ pow_empirical(
   E = 30,
   alpha = 0.05,
   cache_dir = pow_cache_dir(),
-  control = pow_control(),
   timeout = 120,
   cl = NULL,
   seed = 1L,
   verbose = FALSE,
-  ncores = 1L
+  ncores = 1L,
+  calibration = NULL,
+  ...
 )
 }
 \arguments{
@@ -37,9 +38,6 @@ coverage.}
 
 \item{cache_dir}{Directory for the fit cache, or \code{NULL} to disable caching.}
 
-\item{control}{Estimator settings, passed to \code{pow_fit()}; see
-\code{\link[=pow_control]{pow_control()}}.}
-
 \item{timeout}{Seconds allowed for fitting one model, passed to \code{pow_fit()},
 which kills the fit's R session at that point. A fit that times out counts
 as failed. \code{Inf} disables the limit.}
@@ -56,6 +54,15 @@ tasks happen to complete in under parallel execution.}
 
 \item{ncores}{Number of local workers to run the replicates on when \code{cl} is
 \code{NULL}. The default, \code{1L}, runs them sequentially.}
+
+\item{calibration}{For the regular ERGM, the result of \code{\link[=pow_calibrate]{pow_calibrate()}} for
+the same prior and \code{spec}. When \code{NULL}, the calibration is run with its
+default settings, from \code{seed}, so repeated calls agree.}
+
+\item{...}{Passed to \code{\link[=pow_fit]{pow_fit()}}, and from there to \code{\link[ergm:ergm]{ergm::ergm()}} for the
+regular ERGM (for instance \code{control = ergm::control.ergm(...)} or
+\code{eval.loglik = FALSE}), or \code{control = pow_control()} for the conditional
+ERGM.}
 }
 \value{
 A data frame with one row per (sample size, fitted term), ordered by
@@ -100,34 +107,33 @@ sample size from \code{n_grid} (a number of \strong{networks}, not of nodes), an
 \eqn{r = 1, \dots, E} the replicate. Each (\eqn{n}, \eqn{r}) pair is an
 independent task that runs three steps.
 
-\strong{1. Simulate.} For each of the \eqn{n} networks draw a size \eqn{N_i}, a
-mean degree \eqn{k_i} and nodal attributes from \code{prior}. The mean degree
-fixes the network's number of edges, \eqn{e_i = \mathrm{round}(k_i N_i / 2)}
-(\eqn{\mathrm{round}(k_i N_i)} if directed). Network \eqn{i} is then drawn from the ERGM
-\emph{conditional on that edge count},
+\strong{1. Simulate.} Draw a sample of \eqn{n} networks with
+\code{\link[=pow_sim_networks]{pow_sim_networks()}}: a size \eqn{N_i} and nodal attributes from \code{prior} for
+each, and a network from the ERGM of the prior's mode. By default that is the
+regular ERGM,
 
-\deqn{P(Y_i = y \mid |y| = e_i) \propto \exp\Big\{ \sum_k \theta^*_k\, s_k(y)
-  \Big\}, \qquad |y| = e_i,}
+\deqn{P(Y_i = y) \propto \exp\Big\{(\theta_e + \beta \log N_i)\,
+  \mathrm{edges}(y) + \sum_k \theta^*_k\, s_k(y) \Big\},}
 
-where \eqn{s_k} are the statistics of the terms in \code{spec}. Sampling is by MCMC
-over graphs with exactly \eqn{e_i} edges (\code{\link[ergm:simulate_formula]{ergm::simulate_formula()}} with
-\code{constraints = ~edges}). Because the edge count cannot move, the prior is
-respected subject to rounding and clipping to feasible edge counts, and the
-edge-count degeneracy that makes
-unconstrained ERGM sampling fragile cannot occur. A draw whose edges
-nevertheless pack into a dense core surrounded by isolates carries no
-information about the parameters that produced it and is redrawn (up to five
-times). A network that is still degenerate after that is kept, and the sample
-is fitted anyway; \code{\link[=pow_sim_networks]{pow_sim_networks()}} warns about this when called directly,
-but inside \code{pow_empirical()} the warning is suppressed.
+where \eqn{s_k} are the statistics of the terms in \code{spec}, \eqn{\beta} the
+prior's \code{edges_logn} and \eqn{\theta_e} the edges coefficient calibrated to
+its target mean degree (see \code{\link[=pow_calibrate]{pow_calibrate()}}; the calibration is run once,
+before any task). With \code{conditional = TRUE} in the prior, network \eqn{i}
+instead gets a mean degree \eqn{k_i} from the prior, and so
+\eqn{e_i = \mathrm{round}(k_i N_i / 2)} edges (\eqn{\mathrm{round}(k_i N_i)}
+if directed), and is drawn \emph{conditional on that edge count},
+\eqn{P(Y_i = y \mid |y| = e_i) \propto \exp\{\sum_k \theta^*_k s_k(y)\}}.
+A degenerate draw (see \code{\link[=pow_sim_networks]{pow_sim_networks()}}) carries no information about the
+parameters that produced it and is redrawn (up to five times). A network
+that is still degenerate after that is kept, but the sample is not fitted
+(see "What a failed fit means").
 
-\strong{2. Fit.} The pooled model is fitted to the whole sample by simulation, with
-each network conditioned on its own edge count (see \code{\link[=pow_control]{pow_control()}}), giving
-estimates \eqn{\hat\theta_k} and a variance matrix \eqn{\hat V}. The standard
-error of coefficient \eqn{k} is
-\eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}. Fitting conditionally is
-what makes the fit consistent with the simulation; see \code{\link[=pow_fit]{pow_fit()}}, which
-also explains the estimation method.
+\strong{2. Fit.} The pooled model of the same mode is fitted to the whole sample
+with \code{\link[=pow_fit]{pow_fit()}}: by \code{\link[ergm:ergm]{ergm::ergm()}} for the regular ERGM, with the arguments
+in \code{...}, or conditional on each network's edge count for the conditional
+one. This gives estimates \eqn{\hat\theta_k} and a variance matrix
+\eqn{\hat V}; the standard error of coefficient \eqn{k} is
+\eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}.
 
 \strong{3. Test.} With \eqn{z_{1-\alpha/2}} the standard normal quantile, three
 indicators are computed for each coefficient:
@@ -206,8 +212,8 @@ paths and \pkg{ergmpow} loaded for you, or an error saying it could not.
 cache to be shared.
 
 When \code{cache_dir} is not \code{NULL}, every task's result is stored under a key made
-of the prior, the specification, \eqn{n}, \eqn{r}, \code{seed}, \code{control}, \code{alpha}
-and \code{timeout}, so an interrupted run resumes where it stopped and a repeated
+of the prior, the specification, \eqn{n}, \eqn{r}, \code{seed}, the calibration,
+the arguments in \code{...}, \code{alpha} and \code{timeout}, so an interrupted run resumes where it stopped and a repeated
 call is free. Changing any of those inputs invalidates the entry.
 
 Each fit also runs under a time limit in its own R session (see
@@ -217,16 +223,17 @@ Each fit also runs under a time limit in its own R session (see
 \section{What the prior controls}{
 
 
-All of it is used. The prior supplies the distribution of network sizes, of
-mean degrees and of nodal attributes. Mean degree enters by fixing each network's
-edge count, as described in step 1, so the specification contains no \code{edges}
-effect size and none can be given: see \link{pow_terms}. Priors in the
-calibrated mode (with \code{edges_logn}) are not supported yet.
+All of it is used. The prior supplies the distribution of network sizes, the
+mean degree and the distribution of nodal attributes. The mean degree is the
+target the edges coefficient is calibrated to in the regular ERGM, or fixes
+each network's edge count in the conditional one, as described in step 1, so
+the specification contains no \code{edges} effect size and none can be given:
+see \link{pow_terms}.
 }
 
 \examples{
 \donttest{
-prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
                        node('gender') ~ bernoulli(p = 0.5))
 spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 pow_empirical(prior, spec, n_grid = c(5, 10), E = 5, cache_dir = NULL)

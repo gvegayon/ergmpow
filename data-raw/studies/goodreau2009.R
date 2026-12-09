@@ -55,7 +55,8 @@ school_prior <- function(p) {
     f(bquote(mean_degree ~ .(p$mean_degree))),
     f(bquote(node("race") ~ categorical(.(p$shares)))),
     f(bquote(node("grade") ~ categorical(.(p$grade_shares)))),
-    f(bquote(node("sex") ~ bernoulli(.(p$male))))
+    f(bquote(node("sex") ~ bernoulli(.(p$male)))),
+    conditional = TRUE
   )
 }
 

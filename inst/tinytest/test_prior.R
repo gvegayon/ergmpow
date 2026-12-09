@@ -7,7 +7,8 @@ set.seed(20260911)
 p <- pow_net_prior(
   size           ~ uniform(20, 100),
   mean_degree    ~ uniform(2, 6),
-  node('gender') ~ bernoulli(p = 0.5)
+  node('gender') ~ bernoulli(p = 0.5),
+  conditional    = TRUE
 )
 
 expect_inherits(p, "pow_net_prior")
@@ -22,11 +23,28 @@ p2 <- pow_net_prior(
   mean_degree    ~ gamma(shape = 8, rate = 2),
   node('gender') ~ binomial(n = 2, p = 0.5),
   node('age')    ~ normal(mean = 30, sd = 5),
-  directed = TRUE
+  directed = TRUE, conditional = TRUE
 )
 expect_true(p2$directed)
 expect_equal(sort(names(p2$nodes)), c("age", "gender"))
 expect_equal(p2$mean_degree$name, "gamma")
+
+# ---- the two modes ------------------------------------------------------------
+
+# The regular ERGM is the default: one target mean degree, and the size
+# adjustment of Krivitsky, Handcock and Morris unless another is given.
+reg <- pow_net_prior(size ~ uniform(20, 100), mean_degree ~ 3)
+expect_equal(reg$edges_logn, -1)
+expect_equal(pow_net_prior(size ~ 20, mean_degree ~ 3, edges_logn ~ 0)$edges_logn, 0)
+expect_true(any(grepl("regular ERGM", capture.output(print(reg)))))
+# A mean-degree distribution needs the conditional ERGM, and the error says so.
+expect_error(pow_net_prior(size ~ 20, mean_degree ~ uniform(2, 4)),
+             "conditional = TRUE")
+# The conditional ERGM has no edges coefficient to adjust.
+expect_null(p$edges_logn)
+expect_true(any(grepl("conditional", capture.output(print(p)))))
+expect_error(pow_net_prior(size ~ 20, mean_degree ~ 3, edges_logn ~ -1,
+                           conditional = TRUE), "edges_logn")
 
 # ---- validation -------------------------------------------------------------
 
@@ -68,7 +86,8 @@ expect_silent(pow_net_prior(
   size           ~ uniform(10 + 10, 40),
   mean_degree    ~ uniform(10 / 4, 3 * 2),
   node('score')  ~ normal(-1, 2),
-  node('group')  ~ categorical(c(0.5, 0.3, 0.2))
+  node('group')  ~ categorical(c(0.5, 0.3, 0.2)),
+  conditional    = TRUE
 ))
 # ...but nothing else does: arbitrary functions are still not found.
 expect_error(
@@ -84,7 +103,8 @@ attr_name <- "gender"
 p3 <- pow_net_prior(
   size            ~ uniform(n_min, pars$n_max),
   mean_degree     ~ uniform(pars$k[1], pars[["k"]][2]),
-  node(attr_name) ~ bernoulli(p = 0.5)
+  node(attr_name) ~ bernoulli(p = 0.5),
+  conditional     = TRUE
 )
 expect_equal(p3$size$args, list(min = 30, max = 60))
 expect_equal(p3$mean_degree$args, list(min = 2, max = 4))

@@ -86,7 +86,8 @@ lubbers2007_boys <- do.call(pow_study, c(lubbers, list(
     mean_degree      ~ 2.63,
     node('minority') ~ bernoulli(0.108),
     node('primary')  ~ categorical(c(1, 1, 1, 1, 1, 1)),
-    directed         = TRUE
+    directed         = TRUE,
+    conditional      = TRUE
   ),
   spec    = ~ 2.015 * mutual + 0.070 * nodematch('minority') +
     0.750 * nodematch('primary'),
@@ -113,7 +114,8 @@ lubbers2007_girls <- do.call(pow_study, c(lubbers, list(
     mean_degree      ~ 2.77,
     node('minority') ~ bernoulli(0.115),
     node('primary')  ~ categorical(c(1, 1, 1, 1, 1, 1)),
-    directed         = TRUE
+    directed         = TRUE,
+    conditional      = TRUE
   ),
   spec    = ~ 2.048 * mutual + 0.161 * nodematch('minority') +
     0.671 * nodematch('primary'),

@@ -6,7 +6,8 @@
 net_desc <- pow_net_prior(
   size           ~ uniform(20, 30),
   mean_degree    ~ uniform(2.5, 3.5),
-  node('gender') ~ bernoulli(p = 0.5)
+  node('gender') ~ bernoulli(p = 0.5),
+  conditional    = TRUE
 )
 
 g <- pow_grid(

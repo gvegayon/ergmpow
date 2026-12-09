@@ -1,5 +1,49 @@
 <!-- Generated using AI (Claude). Not yet reviewed by a human. -->
 
+# ergmpow 0.2.0
+
+## Breaking changes
+
+* **The regular (unconditional) ERGM is now the default.** `pow_net_prior()`
+  gains `conditional = FALSE`. By default the networks are ERGMs with an
+  `edges` term whose coefficient is calibrated to the prior's mean degree,
+  which must then be a single target (`mean_degree ~ 3`), with the size
+  adjustment `edges_logn` defaulting to -1. The previous default, conditioning
+  each network on its own edge count with a mean degree drawn from a
+  distribution, needs `conditional = TRUE`; a mean-degree distribution without
+  it is an error that says so, and `edges_logn` with it is an error too.
+  `pow_sim_networks()` and `pow_empirical()` now support the regular ERGM
+  (both take a `calibration`, and run `pow_calibrate()` when it is not given),
+  and `pow_sim_networks()` records the mode and calibration on the networks.
+
+* **`pow_fit()` fits the regular ERGM with `ergm::ergm()`, using its
+  defaults.** The networks are stacked into one block-diagonal network (as
+  `ergm.multi` does) with `constraints = ~blockdiag(...)` and the size
+  adjustment as an offset. Further arguments in `...` go to `ergm()`, so its
+  settings can be overridden (`control = ergm::control.ergm(...)`,
+  `eval.loglik = FALSE`, ...). The signature is now
+  `pow_fit(nets, spec, alpha, timeout, ..., conditional, edges_logn)`; the
+  conditional ERGM keeps the package's own estimator, whose settings are passed
+  as `control = pow_control()`. In `pow_empirical()`, `control` likewise moves
+  into `...`, which is passed to `pow_fit()`.
+
+## New features
+
+* **`pow_calibrate()` is sturdier.** The values it tries bracket the edges
+  coefficient; a Newton step that would leave the bracket goes to its midpoint,
+  and draws that collapse to near-complete graphs count as too dense, so the
+  search steps back instead of stopping. When it fails, the error reports the
+  closest mean degrees it reached. Dense specifications at 50--100 nodes that
+  could not be calibrated in 0.1.0 now are.
+
+## Documentation
+
+* The vignettes, README and reference pages describe the regular ERGM as the
+  default, and the conditional mode as `conditional = TRUE`. The published
+  studies in `pow_studies` keep the conditional mode they were computed with,
+  and the scripts in `data-raw/` now ask for it explicitly; their results are
+  unchanged.
+
 # ergmpow 0.1.0
 
 ## New features

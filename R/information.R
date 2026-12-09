@@ -4,8 +4,8 @@
 #
 # Power for a Wald test depends on the data only through the standard error of
 # the estimate, and the standard error is the inverse square root of the Fisher
-# information. For a conditional ERGM the information about theta carried by one
-# network is the covariance of its statistics under the model, so it can be
+# information. For an ERGM the information about theta carried by one network
+# is the covariance of its statistics under the model, so it can be
 # estimated by simulating from the model at the true theta -- no fit needed.
 # Averaged over the prior, it gives the information per network; n networks
 # carry n times that, and power and the required n follow in closed form.
@@ -38,7 +38,7 @@
 #' effect sizes to be detected instead of at an estimate. The networks are
 #' simulated by MCMC with [ergm::simulate_formula()].
 #'
-#' In the default conditional mode, sampled network \eqn{s} has \eqn{n_s}
+#' With `conditional = TRUE` in the prior, sampled network \eqn{s} has \eqn{n_s}
 #' nodes, nodal attributes \eqn{x_s}, and is conditioned on its edge count
 #' \eqn{e_s}, so the covariance is among networks with that edge count:
 #'
@@ -47,10 +47,10 @@
 #'
 #' The simulation then uses a proposal that keeps the edge count fixed.
 #'
-#' @section The calibrated mode:
+#' @section The regular ERGM (default):
 #'
-#' When the prior has `edges_logn` (see [pow_net_prior()]), networks are not
-#' conditioned on their edge count. The edges coefficient is first calibrated,
+#' By default (see [pow_net_prior()]), networks are not conditioned on their
+#' edge count. The edges coefficient is first calibrated,
 #' once across the whole prior, to the target mean degree with
 #' [pow_calibrate()], unless a `calibration` is given, and a network of
 #' \eqn{n_s} nodes is then simulated from the unconditional ERGM with edges
@@ -134,7 +134,7 @@
 #'   \eqn{m}, to estimate its covariance.
 #' @param burnin MCMC steps before the first draw for each sampled network.
 #' @param interval MCMC steps between draws.
-#' @param calibration For a prior in the calibrated mode, the result of
+#' @param calibration For the regular ERGM, the result of
 #'   [pow_calibrate()] for the same prior and `spec`. When `NULL`, the
 #'   calibration is run with its default settings.
 #'
@@ -148,12 +148,12 @@
 #'   * `failed`: the number of sampled networks whose simulation failed;
 #'   * `calibration`: the `pow_calibration` used, or `NULL` in the conditional
 #'     mode. Its statistics then include `edges`, first;
-#'   * `mean_degree`: in the calibrated mode, the average mean degree of the
+#'   * `mean_degree`: for the regular ERGM, the average mean degree of the
 #'     simulated networks, a check on the calibration; otherwise `NULL`.
 #'
 #' @examples
 #' \donttest{
-#' prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+#' prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
 #'                        node('gender') ~ bernoulli(p = 0.5))
 #' spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 #' info  <- pow_information(prior, spec, n_setups = 10)
@@ -183,28 +183,11 @@ pow_information <- function(
   # Checking if the calibration is compatible with the prior
   # and spec, and if not, stop with an error message.
   if (pow_is_calibrated(prior)) {
-
-    # Check if there is a calibration, if not, run pow_calibrate to get one.
-    if (is.null(calibration)) {
-      calibration <- pow_calibrate(
-        prior, spec, burnin = burnin, interval = interval
-        )
-    }
-
-    # Check if the calibration is compatible with the prior and spec.
-    if (!inherits(calibration, "pow_calibration") ||
-        !identical(pow_sig(calibration$prior), pow_sig(prior)) ||
-        !identical(pow_sig(calibration$spec), pow_sig(spec))) {
-      stop(
-        "`calibration` must come from pow_calibrate() with the same prior ",
-        "and specification.", call. = FALSE
-        )
-    }
+    calibration <- pow_check_calibration(calibration, prior, spec,
+                                         burnin = burnin, interval = interval)
   } else if (!is.null(calibration)) {
-    stop(
-      "`calibration` applies only to a prior with `edges_logn`; this prior ",
-      "conditions on each network's edge count.", call. = FALSE
-      )
+    stop("`calibration` applies only to the regular ERGM; this prior ",
+         "conditions on each network's edge count.", call. = FALSE)
   }
 
   # In the conditional mode, the edge count is fixed, so the mean degree is
@@ -390,14 +373,14 @@ pow_unit_variance <- function(info) {
 #' @param alpha Significance level of the tests.
 #' @param ... Simulation settings passed to [pow_information()] when `x` is a
 #'   formula (`n_setups`, `n_draws`, `burnin`, `interval`, and `calibration`
-#'   for a prior in the calibrated mode).
+#'   for the regular ERGM).
 #'
 #' @return A data frame with one row per statistic and sample size: `term`, `n`,
 #'   `power`, and `se`, the standard error of the estimate at that sample size.
 #'
 #' @examples
 #' \donttest{
-#' net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+#' net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
 #'                           node('gender') ~ bernoulli(p = 0.5))
 #' pow_curve(net_desc ~ 0.5 * nodematch('gender'), n = c(5, 10, 20),
 #'           n_setups = 10)
@@ -442,7 +425,7 @@ pow_curve <- function(x, n, alpha = 0.05, ...) {
 #'
 #' `edges` is never reported. In the conditional mode every network is
 #' conditioned on its own edge count, so there is no `edges` coefficient; in the
-#' calibrated mode it is a nuisance parameter calibrated to the mean degree, and
+#' regular ERGM it is a nuisance parameter calibrated to the mean degree, and
 #' its estimation is accounted for in the other terms' standard errors.
 #'
 #' @section Monte Carlo error:
@@ -486,7 +469,7 @@ pow_curve <- function(x, n, alpha = 0.05, ...) {
 #'
 #' @examples
 #' \donttest{
-#' net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+#' net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
 #'                           node('gender') ~ bernoulli(p = 0.5))
 #' req <- pow_calc(net_desc ~ 0.5 * nodematch('gender') +
 #'                   0.2 * gwesp(0.5, fixed = TRUE),

@@ -10,7 +10,8 @@ pow_sim_networks(
   n_networks,
   sizes = NULL,
   burnin = 20000,
-  max_tries = 5L
+  max_tries = 5L,
+  calibration = NULL
 )
 }
 \arguments{
@@ -30,27 +31,52 @@ sizes fixed across replicates.}
 
 \item{max_tries}{Redraws allowed per network before a degenerate draw is
 accepted with a warning.}
+
+\item{calibration}{For the regular ERGM, the result of \code{\link[=pow_calibrate]{pow_calibrate()}} for
+the same prior and \code{spec}. When \code{NULL}, the calibration is run with its
+default settings, which takes a while: pass it when simulating several
+samples. Not used in the conditional mode.}
 }
 \value{
 A list of \code{network} objects, with attributes \code{"mean_degree"} (the
-realized mean degree of each network, out-degree if directed, after
-rounding and clipping), \code{"density"}, \code{"sizes"}, and \code{"degenerate"} (logical, whether each network was still
-degenerate when accepted).
+realized mean degree of each network, out-degree if directed), \code{"density"},
+\code{"sizes"}, \code{"degenerate"} (logical, whether each network was still
+degenerate when accepted), \code{"conditional"} (logical, the prior's mode) and,
+for the regular ERGM, \code{"calibration"}. \code{\link[=pow_fit]{pow_fit()}} reads the last two to fit
+the model the networks came from.
 }
 \description{
-Draws, for each network, a size, a mean degree and nodal attributes from
-\code{prior}, and then simulates an ERGM \emph{conditional on the number of edges} that
-mean degree implies.
+Draws, for each network, a size and nodal attributes from \code{prior}, and then
+simulates an ERGM from the specification. Which ERGM depends on the prior's
+mode (see \code{\link[=pow_net_prior]{pow_net_prior()}}): by default a regular ERGM with an edges term,
+whose coefficient is calibrated to the prior's target mean degree; with
+\code{conditional = TRUE}, an ERGM \emph{conditional on the number of edges} each
+network's mean-degree draw implies.
 }
-\section{Conditioning on the edge count}{
+\section{The regular ERGM (default)}{
 
 
-Network \eqn{i} has \eqn{N_i} nodes and \eqn{e_i = \mathrm{round}(k_i N_i / 2)}
+Network \eqn{i}, with \eqn{N_i} nodes, is drawn from
+
+\deqn{P(Y_i = y) \propto \exp\Big\{(\theta_e + \beta \log N_i)\,
+  \mathrm{edges}(y) + \sum_k \theta_k\, s_k(y) \Big\},}
+
+where \eqn{\beta} is the prior's \code{edges_logn} and \eqn{\theta_e} the edges
+coefficient from \code{calibration} (see \code{\link[=pow_calibrate]{pow_calibrate()}}), chosen so that the
+mean degree averaged over the prior equals its target. The edge count of
+each network is random. The model is fitted the same way, with an edges
+term, by \code{\link[=pow_fit]{pow_fit()}}.
+}
+
+\section{The conditional ERGM}{
+
+
+Network \eqn{i} has \eqn{N_i} nodes and \eqn{m_i = \mathrm{round}(k_i N_i / 2)}
 edges (\eqn{\mathrm{round}(k_i N_i)} if directed), where \eqn{k_i} is its
 mean-degree draw. It is then drawn from
 
-\deqn{P(Y_i = y \mid |y| = e_i) \propto
-  \exp\Big\{ \sum_k \theta_k\, s_k(y) \Big\}, \qquad |y| = e_i,}
+\deqn{P(Y_i = y \mid |y| = m_i) \propto
+  \exp\Big\{ \sum_k \theta_k\, s_k(y) \Big\}, \qquad |y| = m_i,}
 
 by MCMC over graphs with exactly \eqn{e_i} edges (\code{constraints = ~edges}).
 Consequences:
@@ -64,9 +90,10 @@ given the number of edges.
 \item Edge-count degeneracy cannot occur, because the edge count cannot move.
 }
 
-The model must be \strong{fitted conditionally as well} (see \code{\link[=pow_fit]{pow_fit()}}). Fitting
-unconditionally to conditionally simulated networks estimates a different
-model and biases the remaining coefficients.
+The model must be \strong{fitted conditionally as well}, which \code{\link[=pow_fit]{pow_fit()}} does
+for networks from a conditional prior. Fitting unconditionally to
+conditionally simulated networks estimates a different model and biases the
+remaining coefficients.
 }
 
 \section{Procedure}{
@@ -75,34 +102,34 @@ model and biases the remaining coefficients.
 For each network \eqn{i = 1, \dots, n}:
 \enumerate{
 \item Take its size \eqn{N_i} from \code{sizes}, or draw it from the prior.
-\item Draw its mean degree \eqn{k_i} from the prior and compute \eqn{e_i},
-kept between 1 and \eqn{D_i - 1}, with \eqn{D_i} the number of dyads.
-\item Draw nodal attributes from the prior, and a starting graph with exactly
-\eqn{e_i} edges placed uniformly at random.
-\item Run the MCMC, which swaps ties between dyads and so never changes the edge
-count, for \code{burnin} steps and keep the final graph.
-\item Reject the graph if it is degenerate and go back to step 3 (new attributes,
+\item Draw nodal attributes from the prior, and a starting graph whose edges are
+placed uniformly at random: about \eqn{k^* N_i / 2} of them for the
+regular ERGM, or exactly \eqn{e_i}, from a mean-degree draw, kept between 1
+and \eqn{D_i - 1} (\eqn{D_i} the number of dyads), for the conditional one.
+\item Run the MCMC for \code{burnin} steps and keep the final graph. In the
+conditional ERGM the MCMC swaps ties between dyads and so never changes the
+edge count.
+\item Reject the graph if it is degenerate and go back to step 2 (new attributes,
 new starting graph), up to \code{max_tries} times. A graph is degenerate when it
 has fewer than five nodes, no ties, or ties touching under a tenth of its
-nodes, that is, a dense core surrounded by isolates.
+nodes (a dense core surrounded by isolates), or, in the regular ERGM, when
+it is at least half complete although the target is sparser (the model
+collapsed).
 }
 
 Networks are independent of one another. The function uses R's random
 number generator throughout, so \code{set.seed()} makes a sample reproducible.
-
-Priors in the calibrated mode (with \code{edges_logn}, see \code{\link[=pow_net_prior]{pow_net_prior()}}) are
-not supported yet, and give an error.
 }
 
 \examples{
 \donttest{
 prior <- pow_net_prior(
   size           ~ uniform(20, 40),
-  mean_degree    ~ uniform(3, 5),
+  mean_degree    ~ 3,
   node('gender') ~ bernoulli(p = 0.5)
 )
 spec <- pow_spec(~ 0.8 * nodematch('gender'))
 nets <- pow_sim_networks(prior, spec, n_networks = 3)
-vapply(nets, network::network.size, numeric(1))
+attr(nets, "mean_degree")
 }
 }

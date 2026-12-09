@@ -87,7 +87,7 @@ delahaye_prior <- function(net) {
       f(bquote(mean_degree ~ .(net$outdeg)))
     ),
     nodes,
-    list(directed = TRUE)
+    list(directed = TRUE, conditional = TRUE)
   ))
 }
 

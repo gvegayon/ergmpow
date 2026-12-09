@@ -1,8 +1,8 @@
 # Generated using AI (Claude). Not yet reviewed by a human.
 #
-# Integration test of the calibrated mode: a prior with a target mean degree
-# and a fixed edges_logn -> pow_calibrate() -> pow_information() -> pow_calc()
-# and pow_curve(), with the edge count left free.
+# Integration test of the regular ERGM's calibration: a prior with a target
+# mean degree and a fixed edges_logn -> pow_calibrate() -> pow_information() ->
+# pow_calc() and pow_curve(), with the edge count left free.
 
 net_desc <- pow_net_prior(
   size           ~ uniform(20, 60),
@@ -19,8 +19,9 @@ expect_equal(net_desc$mean_degree$name, "constant")
 out <- capture.output(print(net_desc))
 expect_true(any(grepl("calibrated", out)))
 expect_true(any(grepl("edges_logn", out)))
-# A prior without edges_logn stays conditional.
-cond <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4))
+# A conditional prior has no edges_logn.
+cond <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+                      conditional = TRUE)
 expect_null(cond$edges_logn)
 expect_true(any(grepl("conditional", capture.output(print(cond)))))
 
@@ -111,8 +112,8 @@ expect_inherits(attr(quick, "information")$calibration, "pow_calibration")
 # A calibration belongs to one prior and specification.
 expect_error(do.call(pow_information, c(list(net_desc, spec, calibration = ccal), fast)),
              "same prior")
-expect_error(pow_information(cond, spec, calibration = cal), "edges_logn")
-expect_error(pow_calibrate(cond, spec), "edges_logn")
+expect_error(pow_information(cond, spec, calibration = cal), "regular ERGM")
+expect_error(pow_calibrate(cond, spec), "conditional")
 # Neither edges nor edges_logn can be given an effect size.
 expect_error(pow_calc(net_desc ~ 0.5 * edges), "calibrated")
 expect_error(pow_calc(net_desc ~ -1 * edges_logn), "belongs in the prior")
@@ -120,7 +121,7 @@ expect_error(pow_calc(net_desc ~ -1 * edges_logn), "belongs in the prior")
 dense <- pow_net_prior(size ~ uniform(10, 12), mean_degree ~ 15, edges_logn ~ -1)
 expect_error(pow_calibrate(dense, pow_spec(~ 0.1 * gwesp(0.5, fixed = TRUE))),
              "not reachable")
-# The brute-force path does not support the mode yet, and says so.
-expect_error(pow_sim_networks(net_desc, spec, 2), "edges_logn")
-expect_error(pow_empirical(net_desc, spec, n_grid = 2, E = 1, cache_dir = NULL),
-             "edges_logn")
+# The calibration carries over to simulation, which pow_fit() then fits with
+# the same size adjustment.
+sn <- pow_sim_networks(net_desc, spec, 2, calibration = cal, burnin = 5000L)
+expect_equal(attr(sn, "calibration")$edges_logn, -1)

@@ -110,34 +110,33 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' \eqn{r = 1, \dots, E} the replicate. Each (\eqn{n}, \eqn{r}) pair is an
 #' independent task that runs three steps.
 #'
-#' **1. Simulate.** For each of the \eqn{n} networks draw a size \eqn{N_i}, a
-#' mean degree \eqn{k_i} and nodal attributes from `prior`. The mean degree
-#' fixes the network's number of edges, \eqn{e_i = \mathrm{round}(k_i N_i / 2)}
-#' (\eqn{\mathrm{round}(k_i N_i)} if directed). Network \eqn{i} is then drawn from the ERGM
-#' *conditional on that edge count*,
+#' **1. Simulate.** Draw a sample of \eqn{n} networks with
+#' [pow_sim_networks()]: a size \eqn{N_i} and nodal attributes from `prior` for
+#' each, and a network from the ERGM of the prior's mode. By default that is the
+#' regular ERGM,
 #'
-#' \deqn{P(Y_i = y \mid |y| = e_i) \propto \exp\Big\{ \sum_k \theta^*_k\, s_k(y)
-#'   \Big\}, \qquad |y| = e_i,}
+#' \deqn{P(Y_i = y) \propto \exp\Big\{(\theta_e + \beta \log N_i)\,
+#'   \mathrm{edges}(y) + \sum_k \theta^*_k\, s_k(y) \Big\},}
 #'
-#' where \eqn{s_k} are the statistics of the terms in `spec`. Sampling is by MCMC
-#' over graphs with exactly \eqn{e_i} edges ([ergm::simulate_formula()] with
-#' `constraints = ~edges`). Because the edge count cannot move, the prior is
-#' respected subject to rounding and clipping to feasible edge counts, and the
-#' edge-count degeneracy that makes
-#' unconstrained ERGM sampling fragile cannot occur. A draw whose edges
-#' nevertheless pack into a dense core surrounded by isolates carries no
-#' information about the parameters that produced it and is redrawn (up to five
-#' times). A network that is still degenerate after that is kept, and the sample
-#' is fitted anyway; [pow_sim_networks()] warns about this when called directly,
-#' but inside `pow_empirical()` the warning is suppressed.
+#' where \eqn{s_k} are the statistics of the terms in `spec`, \eqn{\beta} the
+#' prior's `edges_logn` and \eqn{\theta_e} the edges coefficient calibrated to
+#' its target mean degree (see [pow_calibrate()]; the calibration is run once,
+#' before any task). With `conditional = TRUE` in the prior, network \eqn{i}
+#' instead gets a mean degree \eqn{k_i} from the prior, and so
+#' \eqn{e_i = \mathrm{round}(k_i N_i / 2)} edges (\eqn{\mathrm{round}(k_i N_i)}
+#' if directed), and is drawn *conditional on that edge count*,
+#' \eqn{P(Y_i = y \mid |y| = e_i) \propto \exp\{\sum_k \theta^*_k s_k(y)\}}.
+#' A degenerate draw (see [pow_sim_networks()]) carries no information about the
+#' parameters that produced it and is redrawn (up to five times). A network
+#' that is still degenerate after that is kept, but the sample is not fitted
+#' (see "What a failed fit means").
 #'
-#' **2. Fit.** The pooled model is fitted to the whole sample by simulation, with
-#' each network conditioned on its own edge count (see [pow_control()]), giving
-#' estimates \eqn{\hat\theta_k} and a variance matrix \eqn{\hat V}. The standard
-#' error of coefficient \eqn{k} is
-#' \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}. Fitting conditionally is
-#' what makes the fit consistent with the simulation; see [pow_fit()], which
-#' also explains the estimation method.
+#' **2. Fit.** The pooled model of the same mode is fitted to the whole sample
+#' with [pow_fit()]: by [ergm::ergm()] for the regular ERGM, with the arguments
+#' in `...`, or conditional on each network's edge count for the conditional
+#' one. This gives estimates \eqn{\hat\theta_k} and a variance matrix
+#' \eqn{\hat V}; the standard error of coefficient \eqn{k} is
+#' \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}.
 #'
 #' **3. Test.** With \eqn{z_{1-\alpha/2}} the standard normal quantile, three
 #' indicators are computed for each coefficient:
@@ -210,8 +209,8 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' cache to be shared.
 #'
 #' When `cache_dir` is not `NULL`, every task's result is stored under a key made
-#' of the prior, the specification, \eqn{n}, \eqn{r}, `seed`, `control`, `alpha`
-#' and `timeout`, so an interrupted run resumes where it stopped and a repeated
+#' of the prior, the specification, \eqn{n}, \eqn{r}, `seed`, the calibration,
+#' the arguments in `...`, `alpha` and `timeout`, so an interrupted run resumes where it stopped and a repeated
 #' call is free. Changing any of those inputs invalidates the entry.
 #'
 #' Each fit also runs under a time limit in its own R session (see
@@ -219,11 +218,12 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #'
 #' @section What the prior controls:
 #'
-#' All of it is used. The prior supplies the distribution of network sizes, of
-#' mean degrees and of nodal attributes. Mean degree enters by fixing each network's
-#' edge count, as described in step 1, so the specification contains no `edges`
-#' effect size and none can be given: see [pow_terms]. Priors in the
-#' calibrated mode (with `edges_logn`) are not supported yet.
+#' All of it is used. The prior supplies the distribution of network sizes, the
+#' mean degree and the distribution of nodal attributes. The mean degree is the
+#' target the edges coefficient is calibrated to in the regular ERGM, or fixes
+#' each network's edge count in the conditional one, as described in step 1, so
+#' the specification contains no `edges` effect size and none can be given:
+#' see [pow_terms].
 #'
 #' @param prior A `pow_net_prior` object. Its size, mean-degree and node-attribute
 #'   distributions are all used; see "What the prior controls". Its directedness
@@ -236,20 +236,25 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' @param alpha Significance level of the Wald tests, and one minus the nominal
 #'   coverage.
 #' @param cache_dir Directory for the fit cache, or `NULL` to disable caching.
-#' @param control Estimator settings, passed to `pow_fit()`; see
-#'   [pow_control()].
 #' @param timeout Seconds allowed for fitting one model, passed to `pow_fit()`,
 #'   which kills the fit's R session at that point. A fit that times out counts
 #'   as failed. `Inf` disables the limit.
 #' @param cl Optional cluster made with [parallel::makeCluster()], to run the
 #'   replicates on, for instance on an HPC system. Overrides `ncores`. See
 #'   "Reproducibility, caching and parallelism".
-#' @param ncores Number of local workers to run the replicates on when `cl` is
-#'   `NULL`. The default, `1L`, runs them sequentially.
 #' @param seed Base seed. Each (sample size, replicate) task derives its own
 #'   seed from this, so results are reproducible and independent of the order
 #'   tasks happen to complete in under parallel execution.
 #' @param verbose Print progress.
+#' @param ncores Number of local workers to run the replicates on when `cl` is
+#'   `NULL`. The default, `1L`, runs them sequentially.
+#' @param calibration For the regular ERGM, the result of [pow_calibrate()] for
+#'   the same prior and `spec`. When `NULL`, the calibration is run with its
+#'   default settings, from `seed`, so repeated calls agree.
+#' @param ... Passed to [pow_fit()], and from there to [ergm::ergm()] for the
+#'   regular ERGM (for instance `control = ergm::control.ergm(...)` or
+#'   `eval.loglik = FALSE`), or `control = pow_control()` for the conditional
+#'   ERGM.
 #'
 #' @return A data frame with one row per (sample size, fitted term), ordered by
 #'   term then sample size:
@@ -273,7 +278,7 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #'
 #' @examples
 #' \donttest{
-#' prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+#' prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
 #'                        node('gender') ~ bernoulli(p = 0.5))
 #' spec  <- pow_spec(~ 0.8 * nodematch('gender'))
 #' pow_empirical(prior, spec, n_grid = c(5, 10), E = 5, cache_dir = NULL)
@@ -283,19 +288,20 @@ pow_empirical <- function(
     prior,
     spec,
     n_grid,
-    E         = 30,
-    alpha     = 0.05,
-    cache_dir = pow_cache_dir(),
-    control   = pow_control(),
-    timeout   = 120,
-    cl        = NULL,
-    seed      = 1L,
-    verbose   = FALSE,
-    ncores    = 1L
+    E           = 30,
+    alpha       = 0.05,
+    cache_dir   = pow_cache_dir(),
+    timeout     = 120,
+    cl          = NULL,
+    seed        = 1L,
+    verbose     = FALSE,
+    ncores      = 1L,
+    calibration = NULL,
+    ...
 ) {
 
   stopifnot(inherits(prior, "pow_net_prior"), inherits(spec, "pow_spec"))
-  pow_stop_calibrated(prior, "pow_empirical()")
+  dots <- list(...)
   # Check the terms against the prior once, up front: inside the tasks every
   # error is caught and recorded as a failed fit, which would hide a term the
   # user has to fix behind "Every fit failed".
@@ -308,8 +314,20 @@ pow_empirical <- function(
   ncores <- as.integer(ncores)
   n_grid <- sort(unique(as.integer(n_grid)))
 
+  # One calibration for every task, from `seed` (without disturbing the
+  # caller's random numbers), so that repeated calls agree and hit the cache.
+  if (pow_is_calibrated(prior)) {
+    if (is.null(calibration)) {
+      calibration <- pow_with_seed(seed, pow_calibrate(prior, spec))
+    }
+    calibration <- pow_check_calibration(calibration, prior, spec)
+  } else if (!is.null(calibration)) {
+    stop("`calibration` applies only to the regular ERGM; this prior ",
+         "conditions on each network's edge count.", call. = FALSE)
+  }
+
   tasks <- expand.grid(n = n_grid, rep = seq_len(E))
-  ctl_sig <- pow_sig(control)
+  fit_sig <- list(pow_sig(dots), calibration$edges)
   # The caller's generator, shipped to wherever a task runs: a fresh worker
   # starts from its own default, and the same seed means different draws under a
   # different generator.
@@ -317,7 +335,7 @@ pow_empirical <- function(
 
   run_one <- function(i) {
     n <- tasks$n[i]; r <- tasks$rep[i]
-    key <- pow_hash(list(pow_sig(prior), pow_sig(spec), n, r, seed, ctl_sig, alpha, timeout))
+    key <- pow_hash(list(pow_sig(prior), pow_sig(spec), n, r, seed, fit_sig, alpha, timeout))
 
     hit <- pow_cache_get(key, cache_dir)
     if (!is.null(hit)) return(hit)
@@ -329,7 +347,8 @@ pow_empirical <- function(
              sample.kind = rng_kind[3L])
 
     out <- tryCatch({
-      nets <- suppressWarnings(pow_sim_networks(prior, spec, n))
+      nets <- suppressWarnings(pow_sim_networks(prior, spec, n,
+                                                calibration = calibration))
 
       # A degenerate sample carries no information about the parameters that
       # produced it, and fitting one is not merely useless but expensive: a
@@ -343,7 +362,8 @@ pow_empirical <- function(
              sizes = attr(nets, "sizes"), mean_degree = attr(nets, "mean_degree"),
              density = attr(nets, "density"))
       } else {
-        fit <- pow_fit(nets, spec, control = control, alpha = alpha, timeout = timeout)
+        fit <- do.call(pow_fit, c(list(nets, spec, alpha = alpha,
+                                       timeout = timeout), dots))
         list(n = n, rep = r,
              converged = isTRUE(attr(fit, "converged")),
              message = attr(fit, "message"),

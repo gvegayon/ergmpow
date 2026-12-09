@@ -59,7 +59,8 @@ pow_effect_cols <- c("effect", "hypothesis", "observed", "result", "term",
 #'   prior    = pow_net_prior(
 #'     size             ~ 36,
 #'     mean_degree      ~ 6.4,
-#'     node('office')   ~ categorical(c(0.6, 0.3, 0.1))
+#'     node('office')   ~ categorical(c(0.6, 0.3, 0.1)),
+#'     conditional      = TRUE
 #'   ),
 #'   spec     = ~ 0.567 * nodematch('office') + 0.61 * gwesp(log(3), fixed = TRUE),
 #'   effects  = data.frame(

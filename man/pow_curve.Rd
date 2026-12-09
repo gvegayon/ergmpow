@@ -18,7 +18,7 @@ from \code{\link[=pow_net_prior]{pow_net_prior()}} and the right-hand side follo
 
 \item{...}{Simulation settings passed to \code{\link[=pow_information]{pow_information()}} when \code{x} is a
 formula (\code{n_setups}, \code{n_draws}, \code{burnin}, \code{interval}, and \code{calibration}
-for a prior in the calibrated mode).}
+for the regular ERGM).}
 }
 \value{
 A data frame with one row per statistic and sample size: \code{term}, \code{n},
@@ -80,7 +80,7 @@ as optimistic.
 
 \examples{
 \donttest{
-net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
                           node('gender') ~ bernoulli(p = 0.5))
 pow_curve(net_desc ~ 0.5 * nodematch('gender'), n = c(5, 10, 20),
           n_setups = 10)

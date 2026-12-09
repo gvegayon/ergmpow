@@ -127,7 +127,7 @@ $$
 
 Its Hessian, evaluated at $\params = \params_0$, is minus the sample covariance of the simulated statistics, that is, $-\Infohat{\params_0}$. `ergmpow` evaluates it at the effect sizes to be detected, $\params^*$, instead of at an estimate.
 
-The networks are simulated by MCMC with `ergm`. When the edge count is free, `ergm` uses its default tie-no-tie (TNT) proposal [@morris2008specification]; when each network is conditioned on its edge count (the package's default, see below), it uses a proposal that keeps the edge count fixed.
+The networks are simulated by MCMC with `ergm`. When the edge count is free, `ergm` uses its default tie-no-tie (TNT) proposal [@morris2008specification]; when each network is conditioned on its edge count (the conditional mode, see below), it uses a proposal that keeps the edge count fixed.
 
 ## Describe the population of networks
 
@@ -137,7 +137,7 @@ The information depends on the networks: their size, density and node attributes
 |---|---|---|
 | $\Indepvar$, node attributes | `node("name") ~ distribution` | `node("gender") ~ bernoulli(p = 0.5)` |
 | $M$, number of nodes | `size ~ distribution` | `size ~ uniform(20, 40)` |
-| $D$, mean degree | `mean_degree ~ distribution` | `mean_degree ~ uniform(3, 5)` |
+| $D$, mean degree | `mean_degree ~ target` (a distribution with `conditional = TRUE`) | `mean_degree ~ 4` |
 
 `ergmpow` takes the mean degree rather than the density because it stays comparable across network sizes: a density of 0.1 is a mean degree of about 1 in a 10-node network but about 10 in a 100-node one. A density $d$ at a typical size $n$ is a mean degree of $d(n - 1)$.
 
@@ -149,7 +149,7 @@ library(ergmpow)
 
 prior <- pow_net_prior(
   size           ~ uniform(20, 40),
-  mean_degree    ~ uniform(3, 5),
+  mean_degree    ~ 4,
   node("gender") ~ bernoulli(p = 0.5)
 )
 
@@ -189,27 +189,27 @@ info <- pow_information(
 
 Density is governed by the `edges` coefficient, which the effect sizes do not give. `ergmpow` handles it in one of two ways.
 
-**Calibrated mode.** This is the approach of the paper: taking the specification and its effect sizes, `pow_calibrate()` finds the `edges` coefficient that yields, on average over the prior, the target mean degree. The calibration is done once, across the whole prior, rather than separately for each sampled network. It is selected by including `edges_logn` in the prior, in which case `mean_degree` is a single target rather than a distribution. `edges_logn` is the coefficient on $\log{n}$ added to `edges` in a network of $n$ nodes; `edges_logn ~ -1` is the $-\log{n}$ offset of @krivitsky2011adjusting, which keeps the mean degree, rather than the density, stable across sizes.
-
-```{r}
-#| eval: false
-calibrated_prior <- pow_net_prior(
-  size           ~ uniform(20, 40),
-  mean_degree    ~ 4,
-  edges_logn     ~ -1,
-  node("gender") ~ bernoulli(p = 0.5)
-)
-```
+**Regular ERGM (the default).** This is the approach of the paper: taking the specification and its effect sizes, `pow_calibrate()` finds the `edges` coefficient that yields, on average over the prior, the target mean degree. The calibration is done once, across the whole prior, rather than separately for each sampled network. `mean_degree` is then a single target rather than a distribution. The prior's `edges_logn` is the coefficient on $\log{n}$ added to `edges` in a network of $n$ nodes; its default, `edges_logn ~ -1`, is the $-\log{n}$ offset of @krivitsky2011adjusting, which keeps the mean degree, rather than the density, stable across sizes. Another value can be given, as in `edges_logn ~ -0.5`.
 
 The calibration repeatedly simulates the model at the requested effects and adjusts the `edges` coefficient until the simulated mean degree, averaged over networks sampled from the prior, reaches the target; by default it uses 20 sampled networks and 10 draws per sampled network in each iteration. `pow_information()` runs it when needed, or a result of `pow_calibrate()` can be supplied and reused. The `edges` statistic is then part of the information matrix, and `edges` is a nuisance parameter: inverting the full matrix accounts for estimating it, but `pow_calc()` does not report power for it.
 
-**Conditional mode.** This is the package's default, used when the prior has no `edges_logn`. Each sampled network draws a mean degree from the prior, which fixes its edge count, $e_s = \mathrm{round}(d_s n_s / 2)$ for $n_s$ nodes and mean degree $d_s$ ($\mathrm{round}(d_s n_s)$ if directed). The networks are simulated conditional on that edge count, so there is no `edges` coefficient, and the information of sampled network $s$ is the covariance of the statistics among networks with that edge count:
+**Conditional mode.** It is selected with `conditional = TRUE` in the prior, which then takes no `edges_logn`. Each sampled network draws a mean degree from the prior, which fixes its edge count, $e_s = \mathrm{round}(d_s n_s / 2)$ for $n_s$ nodes and mean degree $d_s$ ($\mathrm{round}(d_s n_s)$ if directed). The networks are simulated conditional on that edge count, so there is no `edges` coefficient, and the information of sampled network $s$ is the covariance of the statistics among networks with that edge count:
 
 $$
 \Info{\params^*; N_s} = \Cov{\GRAPH[n_s, e_s]}{\s{\Graph, \Indepvar_s}; \params^*}.
 $$
 
 Conditioning on the edge count keeps the simulation well behaved, since the edge count is highly collinear with most ERGM terms, and lets the mean degree vary across networks as the prior says. The analysis it assumes conditions each network on its edge count too.
+
+```{r}
+#| eval: false
+conditional_prior <- pow_net_prior(
+  size           ~ uniform(20, 40),
+  mean_degree    ~ uniform(3, 5),
+  node("gender") ~ bernoulli(p = 0.5),
+  conditional    = TRUE
+)
+```
 
 ## Power as a function of network size
 

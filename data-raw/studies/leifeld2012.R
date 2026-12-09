@@ -84,7 +84,8 @@ leifeld_prior <- function(mean_degree) {
     f(bquote(mean_degree ~ .(mean_degree))),
     f(bquote(node("pref") ~ normal(0, .(pref_sd)))),
     f(bquote(node("type") ~ categorical(.(shares)))),
-    directed = TRUE
+    directed    = TRUE,
+    conditional = TRUE
   )
 }
 

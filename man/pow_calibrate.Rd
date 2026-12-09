@@ -16,8 +16,9 @@ pow_calibrate(
 )
 }
 \arguments{
-\item{prior}{A \code{pow_net_prior} in the calibrated mode, with a scalar
-\code{mean_degree} target and an \code{edges_logn} coefficient.}
+\item{prior}{A \code{pow_net_prior} for the regular ERGM (not
+\code{conditional = TRUE}), with its scalar \code{mean_degree} target and
+\code{edges_logn} coefficient.}
 
 \item{spec}{A model specification, from \code{\link[=pow_spec]{pow_spec()}}.}
 
@@ -48,8 +49,7 @@ An object of class \code{pow_calibration}: a list with
 }
 }
 \description{
-In the calibrated mode, chosen by giving the prior an \code{edges_logn}
-coefficient (see \code{\link[=pow_net_prior]{pow_net_prior()}}), networks are simulated without fixing
+In the regular ERGM, the default mode of \code{\link[=pow_net_prior]{pow_net_prior()}}, networks are simulated without fixing
 their edge count. Their density is then set by an edges coefficient
 \eqn{\theta_e}, which the user does not give: \code{pow_calibrate()} finds the
 value at which the mean degree, averaged over the prior, equals the prior's
@@ -94,14 +94,19 @@ raises the mean degree at a given \eqn{\theta_e}.
 \deqn{\theta_e \leftarrow \theta_e + \frac{k^* - \bar k}
      {\frac1J \sum_j c\,\widehat{\mathrm{Var}}_j(\mathrm{edges}) / N_j},}
 whose denominator, the derivative of \eqn{\bar k}, comes from the same
-draws. Steps are capped at 1 in absolute value.
+draws. Steps are capped at 1 in absolute value. The values tried so far
+bracket \eqn{\theta_e} (the mean degree rises with it): a step that
+would leave the bracket goes to its midpoint instead, and a value whose
+draws collapse (below) counts as too dense, so the next step goes back
+down rather than stopping.
 }
 
 The function stops with an error if \code{max_iter} iterations do not reach the
-target, or if more than a tenth of the draws collapse to half-complete
-graphs or denser. Both are signs that the specification is degenerate
-without the edge constraint: weaken the clustering or star effects, or use
-the conditional mode.
+target; the message says so when the last values tried still had more than
+a tenth of their draws collapse to half-complete graphs or denser. Either
+way it is a sign that the specification is near-degenerate without the edge
+constraint: weaken the clustering or star effects, or use the conditional
+mode (\code{conditional = TRUE} in \code{\link[=pow_net_prior]{pow_net_prior()}}).
 }
 
 \examples{

@@ -18,7 +18,7 @@ from \code{\link[=pow_net_prior]{pow_net_prior()}} and the right-hand side follo
 
 \item{...}{Simulation settings passed to \code{\link[=pow_information]{pow_information()}} when \code{x} is a
 formula (\code{n_setups}, \code{n_draws}, \code{burnin}, \code{interval}, and \code{calibration}
-for a prior in the calibrated mode).}
+for the regular ERGM).}
 }
 \value{
 A data frame with one row per term and target power:
@@ -58,7 +58,7 @@ term with \eqn{\theta_k = 0} cannot be detected, and gets \code{Inf}.
 
 \code{edges} is never reported. In the conditional mode every network is
 conditioned on its own edge count, so there is no \code{edges} coefficient; in the
-calibrated mode it is a nuisance parameter calibrated to the mean degree, and
+regular ERGM it is a nuisance parameter calibrated to the mean degree, and
 its estimation is accounted for in the other terms' standard errors.
 }
 
@@ -88,7 +88,7 @@ See the section "Accuracy" of \code{\link[=pow_curve]{pow_curve()}}.
 
 \examples{
 \donttest{
-net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ uniform(3, 4),
+net_desc <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
                           node('gender') ~ bernoulli(p = 0.5))
 req <- pow_calc(net_desc ~ 0.5 * nodematch('gender') +
                   0.2 * gwesp(0.5, fixed = TRUE),

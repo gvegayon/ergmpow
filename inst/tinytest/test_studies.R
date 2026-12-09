@@ -45,7 +45,8 @@ prior <- pow_net_prior(
   size             ~ 36,
   mean_degree      ~ 6.4,
   node('practice') ~ bernoulli(0.45),
-  node('office')   ~ categorical(c(0.6, 0.3, 0.1))
+  node('office')   ~ categorical(c(0.6, 0.3, 0.1)),
+  conditional      = TRUE
 )
 mine <- pow_study(
   citation = "My study (2026)",

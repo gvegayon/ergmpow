@@ -83,7 +83,8 @@ print.pow_dist <- function(x, ...) {
 #'   size           ~ poisson(40),
 #'   mean_degree    ~ gamma(shape = 8, rate = 2),
 #'   node('gender') ~ bernoulli(0.5),
-#'   node('group')  ~ categorical(c(0.5, 0.3, 0.2))
+#'   node('group')  ~ categorical(c(0.5, 0.3, 0.2)),
+#'   conditional    = TRUE   # a mean-degree distribution needs the conditional ERGM
 #' )
 NULL
 
@@ -194,22 +195,23 @@ pow_dist_env <- function() {
 #'
 #' The prior also decides how the number of edges is handled.
 #'
-#' * **Conditional** (the default). `mean_degree ~ <distribution>` gives each
-#'   network a mean degree drawn from the distribution, and so an exact number
-#'   of edges, and every network is simulated conditional on that edge count.
-#'   This is described in the next section.
-#' * **Calibrated.** Adding a fixed `edges_logn ~ -1` switches to an
-#'   unconditional ERGM. `mean_degree` must then be a single number, `~ 3`,
-#'   the *target* mean degree. Network \eqn{i} is drawn from
+#' * **Regular ERGM** (the default, `conditional = FALSE`). The networks are
+#'   unconditional ERGMs with an edges term. `mean_degree` must be a single
+#'   number, `~ 3`, the *target* mean degree. Network \eqn{i} is drawn from
 #'   \deqn{P(Y_i = y) \propto \exp\{(\theta_e + \beta \log N_i)\,
 #'     \mathrm{edges}(y) + \theta^\top s(y)\},}
 #'   where \eqn{\beta} is `edges_logn` and \eqn{\theta_e} the edges coefficient,
 #'   which [pow_calibrate()] chooses so that the mean degree, averaged over the
 #'   prior, equals the target. The edge count of each network is then random.
-#'   \eqn{\beta = -1} (Krivitsky, Handcock and Morris, 2011) keeps the expected
-#'   mean degree roughly constant across network sizes, and is the usual choice;
-#'   any other number can be given. [pow_sim_networks()] and [pow_empirical()]
-#'   do not support this mode yet.
+#'   `edges_logn` defaults to \eqn{\beta = -1} (Krivitsky, Handcock and Morris,
+#'   2011), which keeps the expected mean degree roughly constant across network
+#'   sizes; any other number can be given with `edges_logn ~ <number>`. This
+#'   mode is also called *calibrated* in this documentation.
+#' * **Conditional** (`conditional = TRUE`). `mean_degree ~ <distribution>`
+#'   gives each network a mean degree drawn from the distribution, and so an
+#'   exact number of edges, and every network is simulated and fitted
+#'   conditional on that edge count. There is no edges coefficient, so
+#'   `edges_logn` cannot be given. This is described in the next section.
 #'
 #' A bare number on the right-hand side is a fixed value: `mean_degree ~ 3` is
 #' `mean_degree ~ constant(3)`.
@@ -228,7 +230,10 @@ pow_dist_env <- function() {
 #' * **Size.** \eqn{N_i = \max\{5, \mathrm{round}(S_i)\}} with
 #'   \eqn{S_i \sim} `size`. The floor of five nodes is there because an ERGM on
 #'   a handful of nodes is not estimable.
-#' * **Mean degree.** \eqn{k_i \sim} `mean_degree`, floored at zero. The
+#' * **Mean degree.** In the regular ERGM, the target \eqn{k^*}: the starting
+#'   graph of each simulation has about \eqn{k^* N_i / 2} edges, and the
+#'   edge count then moves freely, set by the calibrated edges coefficient. In
+#'   the conditional mode, \eqn{k_i \sim} `mean_degree`, floored at zero, and the
 #'   network has exactly
 #'   \deqn{e_i = \mathrm{round}(k_i N_i / 2) \text{ (undirected)}, \qquad
 #'     e_i = \mathrm{round}(k_i N_i) \text{ (directed)}}
@@ -277,35 +282,42 @@ pow_dist_env <- function() {
 #' @param ... Two-sided formulas. The left-hand side must be `size`,
 #'   `mean_degree`, `edges_logn`, or `node('name')`; the right-hand side a
 #'   distribution from [pow_distributions], or a number for a fixed value.
-#'   `size` and `mean_degree` are required. `edges_logn` takes a number and
-#'   selects the calibrated mode (see "Two modes").
+#'   `size` and `mean_degree` are required. `edges_logn` takes a number, the
+#'   fixed size adjustment of the regular ERGM (default -1); see "Two modes".
 #' @param directed Logical. Are the networks directed? Determines which model
 #'   terms are valid (`mutual`, for instance, needs directed networks).
+#' @param conditional Logical. `FALSE` (the default) for the regular,
+#'   unconditional ERGM; `TRUE` to condition every network on its own edge
+#'   count. See "Two modes".
 #'
 #' @return An object of class `pow_net_prior`, a list with elements `size`,
 #'   `mean_degree`, `nodes` (a named list, possibly empty), `directed` and
-#'   `edges_logn` (`NULL` in the conditional mode).
+#'   `edges_logn` (`NULL` in the conditional mode, a number otherwise).
 #'
 #' @seealso [pow_distributions] for what can go on the right-hand side,
 #'   [pow_sim_networks()] to draw networks from the prior,
 #'   [pow_calc()] to run the power calculation.
 #'
 #' @examples
-#' pow_net_prior(
-#'   size           ~ uniform(20, 100),
-#'   mean_degree    ~ uniform(3, 6),
-#'   node('gender') ~ bernoulli(p = 0.5)
-#' )
-#'
-#' # Calibrated mode: no fixed edge count, a target mean degree of 3.
+#' # A regular ERGM with a target mean degree of 3.
 #' pow_net_prior(
 #'   size           ~ uniform(20, 100),
 #'   mean_degree    ~ 3,
-#'   edges_logn     ~ -1,
 #'   node('gender') ~ bernoulli(p = 0.5)
 #' )
+#'
+#' # Conditional mode: each network's mean degree drawn from a distribution,
+#' # and its edge count held fixed.
+#' pow_net_prior(
+#'   size           ~ uniform(20, 100),
+#'   mean_degree    ~ uniform(3, 6),
+#'   node('gender') ~ bernoulli(p = 0.5),
+#'   conditional    = TRUE
+#' )
 #' @export
-pow_net_prior <- function(..., directed = FALSE) {
+pow_net_prior <- function(..., directed = FALSE, conditional = FALSE) {
+
+  stopifnot(is.logical(conditional), length(conditional) == 1L, !is.na(conditional))
 
   specs <- list(...)
   if (!length(specs)) {
@@ -386,17 +398,27 @@ pow_net_prior <- function(..., directed = FALSE) {
   if (is.null(mean_degree)) {
     stop("A `mean_degree ~ ...` formula is required.", call. = FALSE)
   }
-  if (!is.null(edges_logn)) {
+  if (conditional) {
+    if (!is.null(edges_logn)) {
+      stop("`edges_logn` belongs to the regular (unconditional) ERGM, where the ",
+           "edge count is free. With `conditional = TRUE` every network keeps ",
+           "the edge count its mean-degree draw implies, so there is no edges ",
+           "coefficient to adjust: drop `edges_logn`.", call. = FALSE)
+    }
+  } else {
     k <- mean_degree$args$value
     if (mean_degree$name != "constant" || !is.numeric(k) || length(k) != 1L ||
         k <= 0) {
-      stop("With `edges_logn`, the mean degree is the target the edges ",
-           "coefficient is calibrated to, so it must be a single positive ",
-           "number, as in `mean_degree ~ 3`; got `", format(mean_degree), "`. ",
-           "Drop `edges_logn` to draw each network's mean degree from a ",
-           "distribution and condition on its edge count instead.",
-           call. = FALSE)
+      stop("In the regular (unconditional) ERGM the mean degree is the target ",
+           "the edges coefficient is calibrated to, so it must be a single ",
+           "positive number, as in `mean_degree ~ 3`; got `",
+           format(mean_degree), "`. To draw each network's mean degree from a ",
+           "distribution, use `conditional = TRUE`, which conditions every ",
+           "network on its own edge count.", call. = FALSE)
     }
+    # Krivitsky, Handcock and Morris (2011): keeps the mean degree roughly
+    # constant as networks grow.
+    if (is.null(edges_logn)) edges_logn <- -1
   }
 
   new_pow_net_prior(size, mean_degree, nodes, directed, edges_logn)
@@ -450,7 +472,7 @@ print.pow_net_prior <- function(x, ...) {
   cat("A network prior for ", if (x$directed) "directed" else "undirected",
       " networks\n", sep = "")
   cat(if (pow_is_calibrated(x)) {
-    "  (unconditional: edges calibrated to the mean degree)\n"
+    "  (regular ERGM: edges calibrated to the mean degree)\n"
   } else {
     "  (conditional on each network's edge count)\n"
   })

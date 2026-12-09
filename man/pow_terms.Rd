@@ -15,15 +15,23 @@ available.
 
 
 A specification assigns an effect size \eqn{\theta_k} to each statistic
-\eqn{s_k(y)} of the terms it uses. The probability of a network, given that
-it has \eqn{m} edges, is
+\eqn{s_k(y)} of the terms it uses. In the regular ERGM, the default, the
+probability of a network with \eqn{N} nodes is
+
+\deqn{P(Y = y) \propto \exp\Big\{(\theta_e + \beta \log N)\,
+  \mathrm{edges}(y) + \sum_k \theta_k\, s_k(y)\Big\},}
+
+with the edges coefficient \eqn{\theta_e} calibrated to the prior's mean
+degree and \eqn{\beta} its \code{edges_logn} (see \code{\link[=pow_net_prior]{pow_net_prior()}}). In the
+conditional ERGM (\code{conditional = TRUE} in the prior), the probability of a
+network given that it has \eqn{m} edges is
 
 \deqn{P(Y = y \mid |y| = m) = \frac{\exp\{\sum_k \theta_k\, s_k(y)\}}
   {\sum_{y' : |y'| = m} \exp\{\sum_k \theta_k\, s_k(y')\}}.}
 
-Read \eqn{\theta_k} as the log of the factor by which a network's relative
-probability is multiplied for each extra unit of \eqn{s_k}, with the number
-of edges and every other statistic held fixed. A positive value makes
+Either way, read \eqn{\theta_k} as the log of the factor by which a
+network's relative probability is multiplied for each extra unit of
+\eqn{s_k}, with the number of edges and every other statistic held fixed. A positive value makes
 networks that are rich in that statistic more likely than chance would, a
 negative value less likely, and zero means the statistic carries no
 information.
@@ -34,16 +42,15 @@ information.
 
 The constraints come from the model, not from a list of terms.
 \itemize{
-\item \strong{No \code{edges}.} By default every network is conditioned on its own edge
-count, drawn from the mean-degree prior in \code{\link[=pow_net_prior]{pow_net_prior()}}. The edges
-statistic is then constant, so an \code{edges} coefficient cannot be estimated
-and cannot be given an effect size. The same holds for any statistic that
-is a fixed multiple of the edge count, such as \code{kstar(1)}. Those are caught
-when the information matrix turns out singular. In the calibrated mode
-(a prior with \code{edges_logn}), the edges coefficient is calibrated to the
-target mean degree by \code{\link[=pow_calibrate]{pow_calibrate()}}, so it is not given here either,
-and the size adjustment \code{edges_logn} of Krivitsky, Handcock and Morris
-(2011) goes in the prior.
+\item \strong{No \code{edges}.} In the regular ERGM, the default, the edges coefficient is
+calibrated to the prior's target mean degree by \code{\link[=pow_calibrate]{pow_calibrate()}}, so it
+is not given here, and the size adjustment \code{edges_logn} of Krivitsky,
+Handcock and Morris (2011) goes in the prior. In the conditional ERGM
+(\code{conditional = TRUE}), every network is conditioned on its own edge
+count; the edges statistic is then constant, so an \code{edges} coefficient
+cannot be estimated either. The same holds there for any statistic that is
+a fixed multiple of the edge count, such as \code{kstar(1)}. Those are caught
+when the information matrix turns out singular.
 \item \strong{Fixed decay.} A curved term, whose decay \code{ergm} would estimate, has more
 statistics than coefficients and cannot be simulated at a fixed effect
 size. Fix the decay: write \code{gwesp(0.5, fixed = TRUE)}, not \code{gwesp}.

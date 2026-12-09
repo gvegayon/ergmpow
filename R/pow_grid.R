@@ -11,7 +11,9 @@
 #' by that single size, the information per network is estimated with
 #' [pow_information()], and the power at every `n` follows in closed form (see
 #' [pow_curve()]). The expensive step is the simulation, which runs once per
-#' size, so adding values to `n` is free while adding sizes is not.
+#' size, so adding values to `n` is free while adding sizes is not. For the
+#' regular ERGM, the default, the edges coefficient is calibrated to the mean
+#' degree separately at each size (see [pow_calibrate()]).
 #'
 #' This is how `ergmpow` gives power as a function of network size. The
 #' information depends on the number of nodes through the covariance of the
@@ -81,7 +83,8 @@
 #'   mean_degree    ~ uniform(3, 6),
 #'   node('gender') ~ binomial(n = 2, p = 0.5),
 #'   node('age')    ~ normal(mean = 30, sd = 5),
-#'   directed       = TRUE
+#'   directed       = TRUE,
+#'   conditional    = TRUE
 #' )
 #'
 #' # 1 to 20 networks, each of 20 to 50 nodes (a handful of sizes here to

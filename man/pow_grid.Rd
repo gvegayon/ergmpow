@@ -60,7 +60,9 @@ For each size in \code{net_sizes}, the size distribution of the prior is replace
 by that single size, the information per network is estimated with
 \code{\link[=pow_information]{pow_information()}}, and the power at every \code{n} follows in closed form (see
 \code{\link[=pow_curve]{pow_curve()}}). The expensive step is the simulation, which runs once per
-size, so adding values to \code{n} is free while adding sizes is not.
+size, so adding values to \code{n} is free while adding sizes is not. For the
+regular ERGM, the default, the edges coefficient is calibrated to the mean
+degree separately at each size (see \code{\link[=pow_calibrate]{pow_calibrate()}}).
 
 This is how \code{ergmpow} gives power as a function of network size. The
 information depends on the number of nodes through the covariance of the
@@ -108,7 +110,8 @@ net_desc <- pow_net_prior(
   mean_degree    ~ uniform(3, 6),
   node('gender') ~ binomial(n = 2, p = 0.5),
   node('age')    ~ normal(mean = 30, sd = 5),
-  directed       = TRUE
+  directed       = TRUE,
+  conditional    = TRUE
 )
 
 # 1 to 20 networks, each of 20 to 50 nodes (a handful of sizes here to

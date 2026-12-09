@@ -36,8 +36,7 @@ pow_sim_stats <- function(spec, base, theta, n_draws, control, edges = NULL) {
 
 #' Calibrate the edges coefficient to a target mean degree
 #'
-#' In the calibrated mode, chosen by giving the prior an `edges_logn`
-#' coefficient (see [pow_net_prior()]), networks are simulated without fixing
+#' In the regular ERGM, the default mode of [pow_net_prior()], networks are simulated without fixing
 #' their edge count. Their density is then set by an edges coefficient
 #' \eqn{\theta_e}, which the user does not give: `pow_calibrate()` finds the
 #' value at which the mean degree, averaged over the prior, equals the prior's
@@ -79,16 +78,22 @@ pow_sim_stats <- function(spec, base, theta, n_draws, control, edges = NULL) {
 #'    \deqn{\theta_e \leftarrow \theta_e + \frac{k^* - \bar k}
 #'      {\frac1J \sum_j c\,\widehat{\mathrm{Var}}_j(\mathrm{edges}) / N_j},}
 #'    whose denominator, the derivative of \eqn{\bar k}, comes from the same
-#'    draws. Steps are capped at 1 in absolute value.
+#'    draws. Steps are capped at 1 in absolute value. The values tried so far
+#'    bracket \eqn{\theta_e} (the mean degree rises with it): a step that
+#'    would leave the bracket goes to its midpoint instead, and a value whose
+#'    draws collapse (below) counts as too dense, so the next step goes back
+#'    down rather than stopping.
 #'
 #' The function stops with an error if `max_iter` iterations do not reach the
-#' target, or if more than a tenth of the draws collapse to half-complete
-#' graphs or denser. Both are signs that the specification is degenerate
-#' without the edge constraint: weaken the clustering or star effects, or use
-#' the conditional mode.
+#' target; the message says so when the last values tried still had more than
+#' a tenth of their draws collapse to half-complete graphs or denser. Either
+#' way it is a sign that the specification is near-degenerate without the edge
+#' constraint: weaken the clustering or star effects, or use the conditional
+#' mode (`conditional = TRUE` in [pow_net_prior()]).
 #'
-#' @param prior A `pow_net_prior` in the calibrated mode, with a scalar
-#'   `mean_degree` target and an `edges_logn` coefficient.
+#' @param prior A `pow_net_prior` for the regular ERGM (not
+#'   `conditional = TRUE`), with its scalar `mean_degree` target and
+#'   `edges_logn` coefficient.
 #' @param spec A model specification, from [pow_spec()].
 #' @param n_setups Number of sampled networks drawn from the prior, each a size
 #'   and set of attributes.
@@ -141,10 +146,10 @@ pow_calibrate <- function(
     max_iter >= 1L
   )
   if (!pow_is_calibrated(prior)) {
-    stop("`prior` has no `edges_logn`, so each network is conditioned on its ",
-         "own edge count and there is no edges coefficient to calibrate. Add ",
-         "`edges_logn ~ -1` and a scalar `mean_degree` to the prior to use ",
-         "the calibrated mode.", call. = FALSE)
+    stop("`prior` is conditional (`conditional = TRUE`), so each network is ",
+         "conditioned on its own edge count and there is no edges coefficient ",
+         "to calibrate. Drop `conditional = TRUE` and give a single ",
+         "`mean_degree` target to use the regular ERGM.", call. = FALSE)
   }
 
   target <- prior$mean_degree$args$value
@@ -190,6 +195,14 @@ pow_calibrate <- function(
   trace <- data.frame(iter = integer(0), edges = numeric(0),
                       mean_degree = numeric(0))
   converged <- FALSE
+  # The mean degree rises with the edges coefficient, so the iterates bracket
+  # the answer: below `hi` every value tried was too dense (or collapsed), above
+  # `lo` too sparse. A Newton step that leaves the bracket is replaced by its
+  # midpoint, so an overshoot into a degenerate region is walked back rather
+  # than ending the calibration.
+  lo <- -Inf
+  hi <- Inf
+  collapsed_last <- 0
   for (it in seq_len(max_iter)) {
     assign(".Random.seed", rng, envir = globalenv())
     e <- lapply(seq_along(bases), function(j) {
@@ -208,39 +221,64 @@ pow_calibrate <- function(
     trace[it, ] <- list(it, te, kbar)
 
     dyads <- sizes * (sizes - 1) / c_deg
-    collapsed <- mean(unlist(lapply(seq_along(e), function(j) {
+    collapsed_last <- mean(unlist(lapply(seq_along(e), function(j) {
       e[[j]] / dyads[j] >= dense[j]
     })))
-    if (collapsed > 0.1) {
-      stop("The simulated networks collapse to nearly complete graphs at ",
-           "edges = ", format(te, digits = 4), " (", round(100 * collapsed),
-           "% of draws). The specification is degenerate without the edge ",
-           "constraint: weaken the clustering or star effects, or drop ",
-           "`edges_logn` from the prior to condition on the edge count.",
-           call. = FALSE)
-    }
+    collapsed <- collapsed_last > 0.1
 
-    if (abs(kbar - target) / target < tol) {
+    if (!collapsed && abs(kbar - target) / target < tol) {
       converged <- TRUE
       break
     }
+    if (collapsed || kbar > target) hi <- min(hi, te) else lo <- max(lo, te)
+
     deriv <- mean(vapply(seq_along(e), function(j) {
       c_deg * stats::var(e[[j]]) / sizes[j]
     }, numeric(1)))
-    step <- if (is.finite(deriv) && deriv > 0) {
+    step <- if (!collapsed && is.finite(deriv) && deriv > 0) {
       (target - kbar) / deriv
     } else {
       sign(target - kbar)
     }
-    te <- te + max(-1, min(1, step))
+    if (collapsed) step <- -1
+    nxt <- te + max(-1, min(1, step))
+    if (nxt <= lo || nxt >= hi) {
+      nxt <- if (is.finite(lo) && is.finite(hi)) (lo + hi) / 2 else
+        if (is.finite(hi)) hi - 1 else lo + 1
+    }
+    te <- nxt
+  }
+
+  if (!converged && collapsed_last > 0.1) {
+    stop("The simulated networks collapse to nearly complete graphs at ",
+         "edges = ", format(trace$edges[nrow(trace)], digits = 4), " (",
+         round(100 * collapsed_last), "% of draws), and no smaller edges ",
+         "coefficient tried reached the target. The specification is ",
+         "degenerate without the edge constraint: weaken the clustering or ",
+         "star effects, or use `conditional = TRUE` in the prior to condition ",
+         "on the edge count.", call. = FALSE)
   }
 
   if (!converged) {
+    # The mean degrees on either side of the target, nearest first: a gap
+    # between them that no edges coefficient fills is the mark of a
+    # near-degenerate model.
+    below <- trace[trace$mean_degree < target, ]
+    above <- trace[trace$mean_degree > target, ]
+    side <- function(d) {
+      if (!nrow(d)) return("none")
+      i <- which.min(abs(d$mean_degree - target))
+      paste0(format(d$mean_degree[i], digits = 3), " at edges = ",
+             format(d$edges[i], digits = 3))
+    }
     stop("The edges coefficient did not reach a mean degree of ", target,
          " within ", max_iter, " iterations (last: ",
-         format(kbar, digits = 4), " at edges = ", format(te, digits = 4),
-         "). The specification may be near-degenerate without the edge ",
-         "constraint; raise `max_iter` or `n_draws`, or weaken the effects.",
+         format(kbar, digits = 4), " at edges = ",
+         format(trace$edges[nrow(trace)], digits = 4), "; closest below: ",
+         side(below), ", above: ", side(above), "). The specification may be ",
+         "near-degenerate without the edge constraint, so that no edges ",
+         "coefficient gives this mean degree; raise `max_iter` or `n_draws`, ",
+         "weaken the effects, or use `conditional = TRUE` in the prior.",
          call. = FALSE)
   }
 
@@ -263,4 +301,28 @@ print.pow_calibration <- function(x, ...) {
       format(x$target), ") after ", nrow(x$trace), " iteration",
       if (nrow(x$trace) != 1L) "s", "\n", sep = "")
   invisible(x)
+}
+
+#' Calibration to use for a regular-ERGM prior
+#'
+#' Runs pow_calibrate() with its defaults when `calibration` is `NULL`, and
+#' otherwise checks that it was made for the same prior and specification.
+#'
+#' @param calibration A `pow_calibration`, or `NULL`.
+#' @param prior,spec The prior (in the regular, calibrated mode) and the
+#'   specification.
+#' @param ... Settings passed to pow_calibrate() when it runs.
+#' @return A `pow_calibration`.
+#' @noRd
+pow_check_calibration <- function(calibration, prior, spec, ...) {
+  if (is.null(calibration)) {
+    calibration <- pow_calibrate(prior, spec, ...)
+  }
+  if (!inherits(calibration, "pow_calibration") ||
+      !identical(pow_sig(calibration$prior), pow_sig(prior)) ||
+      !identical(pow_sig(calibration$spec), pow_sig(spec))) {
+    stop("`calibration` must come from pow_calibrate() with the same prior ",
+         "and specification.", call. = FALSE)
+  }
+  calibration
 }

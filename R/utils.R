@@ -149,3 +149,22 @@ pow_check_workers <- function(ok) {
          call. = FALSE)
   }
 }
+
+#' Evaluate an expression under a seed, then restore the random numbers
+#'
+#' @param seed Integer seed.
+#' @param expr Expression to evaluate.
+#' @return The value of `expr`. The caller's `.Random.seed` (or its absence) is
+#'   put back afterwards.
+#' @noRd
+pow_with_seed <- function(seed, expr) {
+  had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
+  if (had) old <- get(".Random.seed", envir = globalenv())
+  on.exit(if (had) {
+    assign(".Random.seed", old, envir = globalenv())
+  } else {
+    rm(".Random.seed", envir = globalenv())
+  })
+  set.seed(seed)
+  expr
+}

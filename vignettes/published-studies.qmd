@@ -58,7 +58,7 @@ The inputs are published numbers, except where the data are public: then the bui
 
 A study holds one prior and one specification, the model behind its effects. A paper with several models, or with the same model fit to different kinds of networks, is split into several studies with the same citation and a `label` telling them apart. Only terms that `ergmpow` can express are kept: dyadic covariates that are not functions of node attributes (such as common committee membership) are left out.
 
-Every case conditions on each network's edge count, as the package does by default. Lubbers & Snijders, Snijders et al. and de la Haye et al. did so too; Goodreau et al. did not, and Section 4 explains why their case conditions on it anyway. Power is for a two-sided Wald test at the 5% level.
+Every case conditions on each network's edge count (`conditional = TRUE` in its prior). Lubbers & Snijders, Snijders et al. and de la Haye et al. did so too; Goodreau et al. did not, and Section 4 explains why their case conditions on it anyway. Power is for a two-sided Wald test at the 5% level.
 
 ## 1. A power analysis from a paper's numbers
 
@@ -78,7 +78,8 @@ prior <- pow_net_prior(
   size         ~ 30,
   mean_degree  ~ 11.4,
   node("pref") ~ normal(mean = 0, sd = 1.34),
-  directed     = TRUE
+  directed     = TRUE,
+  conditional  = TRUE
 )
 ```
 
@@ -271,7 +272,7 @@ With controls, the political network had power of about 0.2 to detect a preferen
 
 ## 6. Snijders, Pattison, Robins & Handcock (2006): Lazega's lawyers
 
-From @snijdersNewSpecificationsExponential2006 (estimates from Table 1). This is a highly cited methods paper with only significant covariate effects. Like `ergmpow`'s default mode, its model conditions on the number of ties.
+From @snijdersNewSpecificationsExponential2006 (estimates from Table 1). This is a highly cited methods paper with only significant covariate effects. Like `ergmpow`'s conditional mode, its model conditions on the number of ties.
 
 - **Design.** The collaboration network among the 36 partners of a law firm. It is undirected: a tie needs both partners to report it. Mean degree is 6.4. Model 2 was fit in SIENA after backward selection from Model 1.
 
