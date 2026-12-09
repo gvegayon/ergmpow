@@ -45,14 +45,14 @@ mean degree implies.
 \section{Conditioning on the edge count}{
 
 
-Network \eqn{i} has \eqn{N_i} nodes and \eqn{m_i = \mathrm{round}(k_i N_i / 2)}
+Network \eqn{i} has \eqn{N_i} nodes and \eqn{e_i = \mathrm{round}(k_i N_i / 2)}
 edges (\eqn{\mathrm{round}(k_i N_i)} if directed), where \eqn{k_i} is its
 mean-degree draw. It is then drawn from
 
-\deqn{P(Y_i = y \mid |y| = m_i) \propto
-  \exp\Big\{ \sum_k \theta_k\, s_k(y) \Big\}, \qquad |y| = m_i,}
+\deqn{P(Y_i = y \mid |y| = e_i) \propto
+  \exp\Big\{ \sum_k \theta_k\, s_k(y) \Big\}, \qquad |y| = e_i,}
 
-by MCMC over graphs with exactly \eqn{m_i} edges (\code{constraints = ~edges}).
+by MCMC over graphs with exactly \eqn{e_i} edges (\code{constraints = ~edges}).
 Consequences:
 \itemize{
 \item The mean-degree prior is respected subject to rounding to a whole number
@@ -75,10 +75,10 @@ model and biases the remaining coefficients.
 For each network \eqn{i = 1, \dots, n}:
 \enumerate{
 \item Take its size \eqn{N_i} from \code{sizes}, or draw it from the prior.
-\item Draw its mean degree \eqn{k_i} from the prior and compute \eqn{m_i},
+\item Draw its mean degree \eqn{k_i} from the prior and compute \eqn{e_i},
 kept between 1 and \eqn{D_i - 1}, with \eqn{D_i} the number of dyads.
 \item Draw nodal attributes from the prior, and a starting graph with exactly
-\eqn{m_i} edges placed uniformly at random.
+\eqn{e_i} edges placed uniformly at random.
 \item Run the MCMC, which swaps ties between dyads and so never changes the edge
 count, for \code{burnin} steps and keep the final graph.
 \item Reject the graph if it is degenerate and go back to step 3 (new attributes,

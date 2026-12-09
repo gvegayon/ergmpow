@@ -19,56 +19,78 @@
 #'
 #' @section The information of one network:
 #'
-#' Network \eqn{i} has \eqn{N_i} nodes, nodal attributes \eqn{x_i}, and is
-#' conditioned on its edge count \eqn{m_i}. Under the conditional ERGM
+#' ERGMs are exponential families, so the Hessian of the log-likelihood is
+#' minus the covariance of the sufficient statistics, and does not depend on
+#' the observed network (Snijders, 2002, eqs. 24--27; Lehmann and Casella,
+#' 1998, Theorem 2.6.2):
 #'
-#' \deqn{P(Y_i = y \mid |y| = m_i) \propto \exp\{\theta^\top s(y)\},}
+#' \deqn{I(\theta) = -\frac{\partial^2 l(\theta)}{\partial\theta\,
+#'   \partial\theta^\top} = \mathrm{Cov}_\theta\big[s(Y)\big].}
 #'
-#' the log-likelihood is \eqn{\theta^\top s(y) - \log\kappa(\theta)}, and its
-#' second derivative does not depend on \eqn{y}. The Fisher information is
-#' therefore exactly the covariance of the statistics,
+#' The covariance has no closed form for most ERGMs, so it is estimated with
+#' the sample covariance of the statistics of \eqn{m} networks (`n_draws`)
+#' simulated under \eqn{\theta}:
 #'
-#' \deqn{I(\theta \mid N_i, m_i, x_i) =
-#'   \mathrm{Cov}_\theta\big[s(Y) \mid |Y| = m_i\big].}
+#' \deqn{\hat I(\theta) = \frac{1}{m - 1} \sum_{i=1}^m
+#'   \big(s(Y_i) - \bar s\big)\big(s(Y_i) - \bar s\big)^\top.}
+#'
+#' This is the Hessian MCMC-MLE uses when it fits an ERGM, evaluated at the
+#' effect sizes to be detected instead of at an estimate. The networks are
+#' simulated by MCMC with [ergm::simulate_formula()].
+#'
+#' In the default conditional mode, sampled network \eqn{s} has \eqn{n_s}
+#' nodes, nodal attributes \eqn{x_s}, and is conditioned on its edge count
+#' \eqn{e_s}, so the covariance is among networks with that edge count:
+#'
+#' \deqn{I(\theta \mid n_s, e_s, x_s) =
+#'   \mathrm{Cov}_\theta\big[s(Y) \mid |Y| = e_s\big].}
+#'
+#' The simulation then uses a proposal that keeps the edge count fixed.
 #'
 #' @section The calibrated mode:
 #'
 #' When the prior has `edges_logn` (see [pow_net_prior()]), networks are not
-#' conditioned on their edge count. The edges coefficient is first calibrated to
-#' the target mean degree with [pow_calibrate()], unless a `calibration` is
-#' given, and network \eqn{i} is then simulated from the unconditional ERGM with
-#' edges coefficient \eqn{\theta_e + \beta \log N_i}. The information is again
-#' the covariance of the statistics, now with `edges` among them:
+#' conditioned on their edge count. The edges coefficient is first calibrated,
+#' once across the whole prior, to the target mean degree with
+#' [pow_calibrate()], unless a `calibration` is given, and a network of
+#' \eqn{n_s} nodes is then simulated from the unconditional ERGM with edges
+#' coefficient \eqn{\theta_e + \beta \log n_s}, using `ergm`'s default
+#' tie-no-tie (TNT) proposal. The information is again the covariance of the
+#' statistics, now with `edges` among them:
 #'
-#' \deqn{I(\theta_e, \theta \mid N_i, x_i) =
+#' \deqn{I(\theta_e, \theta \mid n_s, x_s) =
 #'   \mathrm{Cov}\big[(\mathrm{edges}(Y), s(Y))\big].}
 #'
 #' \eqn{\theta_e} is a nuisance parameter. [pow_calc()] and [pow_curve()] take
 #' the full inverse of \eqn{\bar I}, which accounts for estimating it, and
 #' report only the terms of `spec`. The analysis this assumes is one pooled
-#' ERGM with a shared edges coefficient, the \eqn{\beta \log N_i} offset, and
+#' ERGM with a shared edges coefficient, the \eqn{\beta \log n_s} offset, and
 #' shared effects.
 #'
 #' @section Averaging over the prior:
 #'
-#' A study samples its networks independently from the prior, so on average each
-#' network contributes
+#' The prior is the population information \eqn{\mathcal{N} = \{X, M, D\}}:
+#' the distributions of the node attributes, the number of nodes and the mean
+#' degree. A study samples its networks independently from it, so on average
+#' each network contributes
 #'
-#' \deqn{\bar I = \mathbb{E}_{\text{prior}}\big[I(\theta \mid N, m, x)\big],}
+#' \deqn{\bar I = \mathbb{E}_{N \sim \mathcal{N}}\big[I(\theta; N)\big],}
 #'
-#' and \eqn{n} networks carry \eqn{n \bar I}. The estimate is:
+#' and \eqn{P} networks carry \eqn{P \bar I}. The estimate is nested:
 #'
-#' 1. Draw `n_setups` sampled networks from the prior. A sampled network is one
-#'    network a study might observe: a size \eqn{N_j}, a mean degree
-#'    \eqn{k_j} (which fixes \eqn{m_j = \mathrm{round}(k_j N_j / 2)}, or
-#'    \eqn{\mathrm{round}(k_j N_j)} if directed) and nodal attributes
-#'    \eqn{x_j}. It describes one network, not a study: the number of networks
-#'    in a study, \eqn{n}, enters only afterwards, through \eqn{n \bar I}.
-#' 2. For each sampled network, run the conditional MCMC at \eqn{\theta} (the same
-#'    sampler as [pow_sim_networks()]) and record the statistics of `n_draws`
-#'    networks, `interval` steps apart, after `burnin` steps.
-#' 3. Take the sample covariance \eqn{\hat I_j} of those statistics.
-#' 4. Average: \eqn{\hat{\bar I} = \frac{1}{J}\sum_j \hat I_j}.
+#' 1. Draw \eqn{S} sampled networks \eqn{N_1, \dots, N_S} from the prior
+#'    (`n_setups`). A sampled network is one network a study might observe: a
+#'    size \eqn{n_s}, a mean degree \eqn{d_s} (which, in the conditional mode,
+#'    fixes \eqn{e_s = \mathrm{round}(d_s n_s / 2)}, or
+#'    \eqn{\mathrm{round}(d_s n_s)} if directed) and nodal attributes
+#'    \eqn{x_s}. It describes one network, not a study: the number of networks
+#'    in a study, \eqn{P}, enters only afterwards, through \eqn{P \bar I}.
+#' 2. For each sampled network, run the MCMC at \eqn{\theta} and record the
+#'    statistics of \eqn{m} networks (`n_draws`), `interval` steps apart, after
+#'    `burnin` steps.
+#' 3. Take the sample covariance \eqn{\hat I(\theta; N_s)} of those
+#'    statistics.
+#' 4. Average: \eqn{\hat{\bar I} = \frac{1}{S}\sum_s \hat I(\theta; N_s)}.
 #'
 #' No model is fitted at any point, which is why this takes seconds where
 #' [pow_empirical()] takes hours.
@@ -81,21 +103,35 @@
 #'
 #' @section Monte Carlo error:
 #'
-#' \eqn{\hat{\bar I}} is an average of `n_setups` independent covariance
+#' \eqn{\hat{\bar I}} is an average of \eqn{S} independent covariance
 #' estimates, one per sampled network. Its error falls with more sampled networks
 #' (variation across the prior) and more draws per sampled network (variation
 #' within one). [pow_calc()] reports a jackknife standard error over the sampled
 #' networks for the required sample size, which captures both.
 #'
+#' @references
+#' Snijders, T. A. B. (2002). Markov chain Monte Carlo estimation of
+#' exponential random graph models. *Journal of Social Structure*, 3(2), 1--40.
+#'
+#' Lehmann, E. L. and Casella, G. (1998). *Theory of Point Estimation* (2nd
+#' ed.). Springer.
+#'
+#' Morris, M., Handcock, M. S. and Hunter, D. R. (2008). Specification of
+#' exponential-family random graph models: terms and computational aspects.
+#' *Journal of Statistical Software*, 24(4), 1--24.
+#' \doi{10.18637/jss.v024.i04}
+#'
+#' @seealso `vignette("how-power-is-calculated")` for the derivation.
+#'
 #' @param prior A `pow_net_prior`, from [pow_net_prior()]. Its directedness and
 #'   nodal attributes decide which terms of `spec` are valid.
 #' @param spec A model specification, from [pow_spec()]. Its effect sizes are
 #'   the values the information is evaluated at.
-#' @param n_setups Number of sampled networks drawn from the prior, each a size,
-#'   mean degree and set of attributes. It sets the precision of the estimate,
+#' @param n_setups Number of sampled networks drawn from the prior, \eqn{S},
+#'   each a size, mean degree and set of attributes. It sets the precision of the estimate,
 #'   not the number of networks in the study.
-#' @param n_draws Networks simulated from the ERGM per sampled network to
-#'   estimate its covariance.
+#' @param n_draws Networks simulated from the ERGM per sampled network,
+#'   \eqn{m}, to estimate its covariance.
 #' @param burnin MCMC steps before the first draw for each sampled network.
 #' @param interval MCMC steps between draws.
 #' @param calibration For a prior in the calibrated mode, the result of
@@ -298,33 +334,52 @@ pow_unit_variance <- function(info) {
 #' Power of each term's test
 #'
 #' The power curve: for each term in the specification, the probability that its
-#' Wald test detects the effect, with the correct sign, in a study of \eqn{n}
+#' Wald test detects the effect, with the correct sign, in a study of `n`
 #' networks. Computed in closed form from the information per network (see
 #' [pow_information()]), so it is cheap to evaluate over many sample sizes.
 #'
 #' @section The formula:
 #'
-#' With \eqn{\bar I} the information per network, \eqn{n} networks give
-#' \eqn{\mathrm{Var}(\hat\theta) \approx (n \bar I)^{-1}}, so the standard
-#' error of coefficient \eqn{k} is
+#' With \eqn{\bar I} the information per network, \eqn{P} networks (the
+#' argument `n`) give \eqn{\mathrm{Var}(\hat\theta) \approx (P \bar I)^{-1}},
+#' so the standard error of coefficient \eqn{k} is
 #'
-#' \deqn{\mathrm{se}_k(n) = \sqrt{[\bar I^{-1}]_{kk} / n}.}
+#' \deqn{\sigma_k(P) = \sqrt{[\bar I^{-1}]_{kk} / P}.}
 #'
-#' The test rejects \eqn{H_0: \theta_k = 0} when
-#' \eqn{|\hat\theta_k / \mathrm{se}_k| > z_{1-\alpha/2}}, and it counts as a
-#' detection when the estimate also has the right sign. With
-#' \eqn{\hat\theta_k} approximately normal around \eqn{\theta_k}, the power is
+#' The two-sided Wald test of \eqn{H_0: \theta_k = 0} at level \eqn{\alpha}
+#' rejects when \eqn{|\hat\theta_k / \sigma_k| > z_{1-\alpha/2}}. With
+#' \eqn{\hat\theta_k} approximately normal around \eqn{\theta_k}, it rejects
+#' with probability
 #'
-#' \deqn{\mathrm{power}_k(n) = \Phi\!\left(\frac{|\theta_k|}{\mathrm{se}_k(n)} -
+#' \deqn{\Phi\!\left(z_{\alpha/2} - \frac{\theta_k}{\sigma_k(P)}\right) +
+#'   \Phi\!\left(\frac{\theta_k}{\sigma_k(P)} - z_{1-\alpha/2}\right).}
+#'
+#' One of the two terms is the probability of rejecting with an estimate of
+#' the wrong sign, which vanishes as soon as the effect is sizable relative to
+#' its standard error. A rejection counts as a detection only when the
+#' estimate also has the right sign, so the reported power is the other term:
+#'
+#' \deqn{\mathrm{power}_k(P) = \Phi\!\left(\frac{|\theta_k|}{\sigma_k(P)} -
 #'   z_{1-\alpha/2}\right).}
 #'
 #' A term with \eqn{\theta_k = 0} gets \eqn{\alpha}, the test's size. This is
 #' the quantity [pow_empirical()] estimates by brute force, and the output has
 #' the same `term`, `n` and `power` columns, so the two can be compared directly.
 #'
-#' The normal approximation is weakest when there are few networks: in the
+#' @section Accuracy:
+#'
+#' In simulations comparing it with empirical power, over networks of 15 to
+#' 500 nodes, mean degrees of 3 to 12 and 5 to 40 networks, this power had a
+#' correlation of 0.989 with empirical power, with a mean absolute difference
+#' of 0.018. It is least accurate, and tends to be too generous, in small
+#' networks (fewer than about 50 nodes) and in dense ones sampled in small
+#' numbers, most of all for endogenous terms such as `gwesp` and `gwdsp`. There,
+#' check a power that looks adequate with [pow_empirical()]; a power that is
+#' already low needs no such check. See `vignette("how-power-is-calculated")`.
+#'
+#' The normal approximation is also weakest when there are few networks: in the
 #' package's calibration runs a nominal 5% test rejected a true null about 9% of
-#' the time with 5 networks, and 5% with 15. Treat power for very small \eqn{n}
+#' the time with 5 networks, and 5% with 15. Treat power for very small \eqn{P}
 #' as optimistic.
 #'
 #' @param x A design formula `prior ~ effect sizes`, for example
@@ -334,7 +389,8 @@ pow_unit_variance <- function(info) {
 #' @param n Numbers of networks (sample sizes) to evaluate the power at.
 #' @param alpha Significance level of the tests.
 #' @param ... Simulation settings passed to [pow_information()] when `x` is a
-#'   formula (`n_setups`, `n_draws`, `burnin`, `interval`).
+#'   formula (`n_setups`, `n_draws`, `burnin`, `interval`, and `calibration`
+#'   for a prior in the calibrated mode).
 #'
 #' @return A data frame with one row per statistic and sample size: `term`, `n`,
 #'   `power`, and `se`, the standard error of the estimate at that sample size.
@@ -374,14 +430,14 @@ pow_curve <- function(x, n, alpha = 0.05, ...) {
 #'
 #' @section The formula:
 #'
-#' Setting the power in [pow_curve()] equal to the target \eqn{p} and solving
-#' for \eqn{n} gives
+#' Setting the power in [pow_curve()] equal to the target \eqn{1 - \beta} and
+#' solving for the number of networks \eqn{P} gives
 #'
-#' \deqn{n^*_k = \frac{(z_{1-\alpha/2} + z_p)^2\, [\bar I^{-1}]_{kk}}
+#' \deqn{P^*_k = \frac{(z_{1-\alpha/2} + z_{1-\beta})^2\, [\bar I^{-1}]_{kk}}
 #'   {\theta_k^2},}
 #'
 #' where \eqn{\bar I} is the information per network ([pow_information()]).
-#' The reported `n` is \eqn{n^*_k} rounded up to a whole number of networks. A
+#' The reported `n` is \eqn{P^*_k} rounded up to a whole number of networks. A
 #' term with \eqn{\theta_k = 0} cannot be detected, and gets `Inf`.
 #'
 #' `edges` is never reported. In the conditional mode every network is
@@ -391,18 +447,23 @@ pow_curve <- function(x, n, alpha = 0.05, ...) {
 #'
 #' @section Monte Carlo error:
 #'
-#' \eqn{\bar I} is estimated by simulation, so \eqn{n^*_k} carries Monte Carlo
-#' error. `n_mcse` is its jackknife standard error over the sampled networks of
-#' [pow_information()] (`n_setups`, each one network's size, mean degree and
-#' attributes drawn from the prior): recompute \eqn{n^*_k} leaving out each
-#' sampled network in turn.
+#' \eqn{\bar I} is estimated by simulation, so \eqn{P^*_k} carries Monte Carlo
+#' error. `n_mcse` is its jackknife standard error over the \eqn{S} sampled
+#' networks of [pow_information()] (`n_setups`, each one network's size, mean
+#' degree and attributes drawn from the prior): recompute \eqn{P^*_k} leaving
+#' out each sampled network in turn.
 #' If it is large relative to `n`, increase `n_setups` (or `n_draws`).
 #'
-#' @section Small samples:
+#' @section When to check with empirical power:
 #'
-#' The calculation relies on the normal approximation to the estimator, which is
-#' weakest with few networks. When the required `n` is below about 15, treat it
-#' as a lower bound and check it with [pow_empirical()].
+#' The calculation relies on Wald asymptotics, which are weakest with few
+#' networks and with small or dense ones, where it tends to understate the
+#' number of networks needed. For networks of fewer than about 50 nodes, or a
+#' required `n` below about 15, treat the result as a lower bound and check it
+#' with [pow_empirical()], which is affordable at those sizes. The check
+#' matters most when the result says a feasible sample is enough; when it says
+#' a test needs more networks than the study can collect, it is rarely needed.
+#' See the section "Accuracy" of [pow_curve()].
 #'
 #' @inheritParams pow_curve
 #' @param pow Target power(s), each strictly between 0 and 1.
@@ -414,7 +475,8 @@ pow_curve <- function(x, n, alpha = 0.05, ...) {
 #'     \item{`power`}{The target power.}
 #'     \item{`n`}{Required number of networks, rounded up.}
 #'     \item{`n_mcse`}{Jackknife Monte Carlo standard error of the unrounded
-#'       \eqn{n^*_k}.}
+#'       \eqn{P^*_k}; `NA` for a term with \eqn{\theta_k = 0}, whose `n` is
+#'       `Inf`.}
 #'     \item{`binding`}{`TRUE` for the term that needs the most networks at
 #'       that power, which is the one that sets the study's sample size.}
 #'   }

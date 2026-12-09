@@ -137,78 +137,102 @@ pow_curve(attr(req, "information"), n = c(5, 10, 20, 40))
 
 ## Method: power from the information matrix
 
-`ergmpow` computes power analytically. It uses the Fisher information of
-the conditional ERGM, so it never fits an ERGM to simulated networks.
+`ergmpow` computes power analytically, with Wald asymptotics. ERGMs are
+exponential families, so the Fisher information of the model equals the
+variance–covariance matrix of its sufficient statistics, which can be
+estimated by simulating networks under the effect sizes to detect. Power
+then follows in closed form, so `ergmpow` never fits an ERGM to
+simulated networks. `vignette("how-power-is-calculated")` gives the full
+derivation.
 
-**1. Information from one network.** Each network $i$ has $N_i$ nodes
-and is conditioned on its own edge count $m_i$. For the remaining
-coefficients, the information at the true $\theta$ is the covariance of
-their statistics under the conditional model:
-
-$$
-I(\theta \mid N_i, m_i, x_i) = \mathrm{Cov}_\theta\left[s(Y) \mid |Y| = m_i\right]
-$$
-
-**2. Average over the prior.** The networks in a study are independent
-draws from `net_desc`, so $n$ networks carry $n\,\bar I$ units of
-information, where
+**1. Information from one network.** For effect sizes $\theta$, the
+information of one network is the covariance of its statistics,
+$I(\theta) = \mathrm{Cov}_\theta\left[s(Y)\right]$, estimated from $m$
+networks simulated under $\theta$ (`n_draws`):
 
 $$
-\bar I = \mathbb{E}_{\text{prior}}\left[I(\theta \mid N, m, x)\right]
+\hat I(\theta) = \frac{1}{m - 1}\sum_{i=1}^m \left(s(Y_i) - \bar s\right)\left(s(Y_i) - \bar s\right)^\top
 $$
 
-$\bar I$ is estimated by Monte Carlo. We draw sampled networks from the
-prior: each is one network a study might observe, with its size, mean
-degree and node attributes. For each sampled network we simulate from
-the conditional ERGM at the fixed $\theta$, take the covariance of the
-statistics, and average across sampled networks. A sampled network
-describes one network, not a study: the number of networks $n$ enters
-only through $n\,\bar I$.
+In the default conditional mode, each network is simulated conditional
+on its own edge count, so the covariance is among networks with that
+edge count and there is no `edges` coefficient. In the calibrated mode,
+the `edges` coefficient is first calibrated, once across the prior, to
+the target mean degree, and `edges` is among the statistics, as a
+nuisance parameter.
+
+**2. Average over the prior.** The prior describes the population of
+networks, $\mathcal{N} = \{X, M, D\}$: distributions of the node
+attributes, the number of nodes and the mean degree. The networks in a
+study are independent draws from it, so $P$ networks carry $P\,\bar I$
+units of information, where
+
+$$
+\bar I = \mathbb{E}_{N \sim \mathcal{N}}\left[I(\theta; N)\right] \approx \frac{1}{S}\sum_{s=1}^S \hat I(\theta; N_s)
+$$
+
+averages the information of $S$ sampled networks drawn from the prior
+(`n_setups`). Each sampled network is one network a study might observe,
+with its size, mean degree and node attributes; the number of networks
+$P$ enters only through $P\,\bar I$.
 
 **3. Power and sample size.** Write $v_k$ for the $k$-th diagonal
-element of $\bar I^{-1}$. The Wald test of $H_0: \theta_k = 0$ at level
-$\alpha$ has standard error $\mathrm{SE}_k(n) = \sqrt{v_k / n}$, so
+element of $\bar I^{-1}$, so that the standard error with $P$ networks
+is $\sigma_k(P) = \sqrt{v_k / P}$. For the two-sided Wald test of
+$H_0: \theta_k = 0$ at level $\alpha$, the power to detect the effect
+with the correct sign, and the number of networks needed for power
+$1 - \beta$, are
 
 $$
-\text{power}_k(n) = \Phi\left(\frac{|\theta_k|}{\mathrm{SE}_k(n)} - z_{1-\alpha/2}\right),
+\text{power}_k(P) = \Phi\left(\frac{|\theta_k|}{\sigma_k(P)} - z_{1-\alpha/2}\right),
 \qquad
-n^{\ast}_k = \frac{(z_{1-\alpha/2} + z_{\text{power}})^2\, v_k}{\theta_k^2}
+P^{\ast}_k = \frac{(z_{1-\alpha/2} + z_{1-\beta})^2\, v_k}{\theta_k^2}
 $$
 
-The required number of networks is the largest of these,
-$\max_k n_k^{\ast}$. Taking $v_k$ from the full inverse, rather than
-using $1/\bar I_{kk}$, accounts for correlation between terms. That
-correlation (for example between `gwesp` and `kstar`) is what makes some
-specifications expensive.
+The study needs the largest of these, $\max_k P_k^{\ast}$ (the functions
+take the number of networks as `n`). Taking $v_k$ from the full inverse,
+rather than using $1/\bar I_{kk}$, accounts for correlation between
+terms. That correlation (for example between `gwesp` and `gwdsp`) is
+what makes some specifications expensive.
 
 ``` mermaid
 flowchart LR
-  prior((Prior<br>net_desc)) -->|Draw sampled<br>networks| setups[Sizes, densities,<br>attributes]
+  prior((Prior<br>net_desc)) -->|Draw S sampled<br>networks| setups[Sizes, mean degrees,<br>attributes]
   spec((Effect<br>sizes θ)) --> sim
-  setups --> sim[Simulate conditional<br>ERGM at θ]
+  setups --> sim[Simulate m networks<br>per sampled network]
   sim -->|Covariance of<br>statistics| info[Average<br>information Ī]
   info -->|Wald, closed form| out[Power curve and<br>required sample size]
 ```
 
-In the calibrated mode the networks are not conditioned on their edge
-count. The information then also covers the `edges` coefficient, and
-inverting the full matrix accounts for estimating it.
+**Power by network size.** The information depends on the number of
+nodes, so there is no closed form for the network size that reaches a
+target power. `pow_grid()` computes power at successive sizes and
+numbers of networks instead.
 
-**Why this approach.** On a set of 30 simulated study designs, power
-from the information matrix had a correlation of 0.994 with empirical
-power from fitted ERGMs (mean absolute error 0.020). Each design took
-1–4 seconds, against hours of model fitting.
+**Why this approach.** In a simulation study over networks of 15 to 500
+nodes, mean degrees of 3 to 12 and samples of 5 to 40 networks, with
+`nodematch`, `gwesp` and `gwdsp` terms, analytic power had a correlation
+of 0.989 with empirical power from fitted ERGMs (mean absolute
+difference 0.018). The analytic calculation took at most about 45
+seconds and returned the whole power curve, while empirical power for a
+single sample size could take over 100 hours of computing.
 
-**Known limitation.** Wald asymptotics are weakest when there are few
-networks. In our calibration runs, a nominal 5% test rejected a true
-null 9.2% of the time with 5 networks, and 5.0% of the time with 15. A
-small-sample correction is being developed (see
+**Known limitations.** Agreement is weakest in small networks
+(correlations of 0.93 and 0.96 with 15 and 30 nodes) and in dense
+networks sampled in small numbers, mostly for `gwesp` and `gwdsp`, where
+analytic power tends to be too generous. Wald asymptotics are also
+weakest with few networks: in our calibration runs, a nominal 5% test
+rejected a true null 9.2% of the time with 5 networks, and 5.0% of the
+time with 15. A small-sample correction is being developed (see
 [\#19](https://github.com/gvegayon/ergmpow/issues/19)).
 
-The simulation and fitting functions (`pow_sim_networks()`, `pow_fit()`,
-`pow_empirical()`) remain in the package as a validation tool (for the
-conditional mode only). You can simulate at the predicted sample size
-and check that realised power lands on target.
+We therefore recommend starting with analytic power whatever the network
+size, and, for networks of fewer than about 50 nodes, checking it with
+empirical power (`pow_empirical()`, conditional mode only), which is
+affordable at those sizes. The check matters most when analytic power
+says a sample is large enough; when it says a test is underpowered, it
+is usually not needed. You can also simulate at the predicted sample
+size and check that realised power lands on target.
 
 ## Project history
 

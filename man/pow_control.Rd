@@ -41,10 +41,10 @@ Write \eqn{s(y)} for the vector of statistics of the model's terms and
 edge count, network \eqn{i} has the distribution given in \code{\link[=pow_fit]{pow_fit()}}, and the
 score of the log-likelihood at \eqn{\theta} is
 
-\deqn{U(\theta) = \sum_{i=1}^{n} \big[s_i - E_\theta\{s(Y_i) \mid m_i\}\big],}
+\deqn{U(\theta) = \sum_{i=1}^{n} \big[s_i - E_\theta\{s(Y_i) \mid e_i\}\big],}
 
 with derivative \eqn{-I(\theta)}, where
-\eqn{I(\theta) = \sum_i \mathrm{Cov}_\theta\{s(Y_i) \mid m_i\}}. Neither
+\eqn{I(\theta) = \sum_i \mathrm{Cov}_\theta\{s(Y_i) \mid e_i\}}. Neither
 expectation can be computed, so each iteration estimates them by simulation:
 for every network, \code{m} networks are drawn at the current \eqn{\theta} by MCMC
 with that network's own edge count fixed (\code{constraints = ~edges}), starting

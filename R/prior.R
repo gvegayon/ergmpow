@@ -230,13 +230,13 @@ pow_dist_env <- function() {
 #'   a handful of nodes is not estimable.
 #' * **Mean degree.** \eqn{k_i \sim} `mean_degree`, floored at zero. The
 #'   network has exactly
-#'   \deqn{m_i = \mathrm{round}(k_i N_i / 2) \text{ (undirected)}, \qquad
-#'     m_i = \mathrm{round}(k_i N_i) \text{ (directed)}}
+#'   \deqn{e_i = \mathrm{round}(k_i N_i / 2) \text{ (undirected)}, \qquad
+#'     e_i = \mathrm{round}(k_i N_i) \text{ (directed)}}
 #'   edges, kept between 1 and \eqn{D_i - 1}, with \eqn{D_i} the number of
 #'   dyads (\eqn{N_i(N_i - 1)/2} undirected, \eqn{N_i(N_i - 1)} directed), so
 #'   the network is neither empty nor complete. In a directed network
 #'   \eqn{k_i} is the mean *out*-degree, which equals the mean in-degree.
-#'   Its density is \eqn{m_i / D_i \approx k_i / (N_i - 1)}.
+#'   Its density is \eqn{e_i / D_i \approx k_i / (N_i - 1)}.
 #' * **Attributes.** For each `node('name')`, every node \eqn{v} draws
 #'   \eqn{x_{v} \sim} the stated distribution independently of all other nodes
 #'   and networks. Nothing correlates attributes with ties except the model

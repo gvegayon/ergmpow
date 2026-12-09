@@ -80,14 +80,14 @@ pow_stop_calibrated <- function(prior, fun) {
 #'
 #' @section Conditioning on the edge count:
 #'
-#' Network \eqn{i} has \eqn{N_i} nodes and \eqn{m_i = \mathrm{round}(k_i N_i / 2)}
+#' Network \eqn{i} has \eqn{N_i} nodes and \eqn{e_i = \mathrm{round}(k_i N_i / 2)}
 #' edges (\eqn{\mathrm{round}(k_i N_i)} if directed), where \eqn{k_i} is its
 #' mean-degree draw. It is then drawn from
 #'
-#' \deqn{P(Y_i = y \mid |y| = m_i) \propto
-#'   \exp\Big\{ \sum_k \theta_k\, s_k(y) \Big\}, \qquad |y| = m_i,}
+#' \deqn{P(Y_i = y \mid |y| = e_i) \propto
+#'   \exp\Big\{ \sum_k \theta_k\, s_k(y) \Big\}, \qquad |y| = e_i,}
 #'
-#' by MCMC over graphs with exactly \eqn{m_i} edges (`constraints = ~edges`).
+#' by MCMC over graphs with exactly \eqn{e_i} edges (`constraints = ~edges`).
 #' Consequences:
 #'
 #' * The mean-degree prior is respected subject to rounding to a whole number
@@ -107,10 +107,10 @@ pow_stop_calibrated <- function(prior, fun) {
 #' For each network \eqn{i = 1, \dots, n}:
 #'
 #' 1. Take its size \eqn{N_i} from `sizes`, or draw it from the prior.
-#' 2. Draw its mean degree \eqn{k_i} from the prior and compute \eqn{m_i},
+#' 2. Draw its mean degree \eqn{k_i} from the prior and compute \eqn{e_i},
 #'    kept between 1 and \eqn{D_i - 1}, with \eqn{D_i} the number of dyads.
 #' 3. Draw nodal attributes from the prior, and a starting graph with exactly
-#'    \eqn{m_i} edges placed uniformly at random.
+#'    \eqn{e_i} edges placed uniformly at random.
 #' 4. Run the MCMC, which swaps ties between dyads and so never changes the edge
 #'    count, for `burnin` steps and keep the final graph.
 #' 5. Reject the graph if it is degenerate and go back to step 3 (new attributes,
@@ -225,10 +225,10 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
 #' edge count, network \eqn{i} has the distribution given in [pow_fit()], and the
 #' score of the log-likelihood at \eqn{\theta} is
 #'
-#' \deqn{U(\theta) = \sum_{i=1}^{n} \big[s_i - E_\theta\{s(Y_i) \mid m_i\}\big],}
+#' \deqn{U(\theta) = \sum_{i=1}^{n} \big[s_i - E_\theta\{s(Y_i) \mid e_i\}\big],}
 #'
 #' with derivative \eqn{-I(\theta)}, where
-#' \eqn{I(\theta) = \sum_i \mathrm{Cov}_\theta\{s(Y_i) \mid m_i\}}. Neither
+#' \eqn{I(\theta) = \sum_i \mathrm{Cov}_\theta\{s(Y_i) \mid e_i\}}. Neither
 #' expectation can be computed, so each iteration estimates them by simulation:
 #' for every network, `m` networks are drawn at the current \eqn{\theta} by MCMC
 #' with that network's own edge count fixed (`constraints = ~edges`), starting
@@ -408,11 +408,11 @@ pow_cmle_worker <- function(nets, rhs_txt, control, seed, rng_kind) {
 #' @section The model:
 #'
 #' The networks \eqn{y_1, \dots, y_n} are treated as independent draws sharing
-#' one parameter vector \eqn{\theta}. Network \eqn{i} has \eqn{m_i} edges, and
+#' one parameter vector \eqn{\theta}. Network \eqn{i} has \eqn{e_i} edges, and
 #' the model is conditional on that count:
 #'
-#' \deqn{P(Y_i = y \mid |y| = m_i) = \frac{\exp\{\theta^\top s(y)\}}{\kappa_i(\theta)},
-#'   \qquad \kappa_i(\theta) = \sum_{y' : |y'| = m_i} \exp\{\theta^\top s(y')\},}
+#' \deqn{P(Y_i = y \mid |y| = e_i) = \frac{\exp\{\theta^\top s(y)\}}{\kappa_i(\theta)},
+#'   \qquad \kappa_i(\theta) = \sum_{y' : |y'| = e_i} \exp\{\theta^\top s(y')\},}
 #'
 #' so the log-likelihood is
 #'
@@ -424,7 +424,7 @@ pow_cmle_worker <- function(nets, rhs_txt, control, seed, rng_kind) {
 #' Fisher scoring on simulated moments (see "The estimation method"). The
 #' variance of the estimate is approximated by the inverse
 #' of the information matrix,
-#' \eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid m_i\}\big]^{-1}},
+#' \eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid e_i\}\big]^{-1}},
 #' again estimated by simulation, and the standard error of coefficient \eqn{k}
 #' is \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}.
 #'

@@ -51,11 +51,11 @@ value the data were generated from.
 
 
 The networks \eqn{y_1, \dots, y_n} are treated as independent draws sharing
-one parameter vector \eqn{\theta}. Network \eqn{i} has \eqn{m_i} edges, and
+one parameter vector \eqn{\theta}. Network \eqn{i} has \eqn{e_i} edges, and
 the model is conditional on that count:
 
-\deqn{P(Y_i = y \mid |y| = m_i) = \frac{\exp\{\theta^\top s(y)\}}{\kappa_i(\theta)},
-  \qquad \kappa_i(\theta) = \sum_{y' : |y'| = m_i} \exp\{\theta^\top s(y')\},}
+\deqn{P(Y_i = y \mid |y| = e_i) = \frac{\exp\{\theta^\top s(y)\}}{\kappa_i(\theta)},
+  \qquad \kappa_i(\theta) = \sum_{y' : |y'| = e_i} \exp\{\theta^\top s(y')\},}
 
 so the log-likelihood is
 
@@ -67,7 +67,7 @@ observed ones (the maximiser of \eqn{\ell}), is found by simulation: by
 Fisher scoring on simulated moments (see "The estimation method"). The
 variance of the estimate is approximated by the inverse
 of the information matrix,
-\eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid m_i\}\big]^{-1}},
+\eqn{\hat V \approx \big[\sum_i \mathrm{Var}_{\hat\theta}\{s(Y_i) \mid e_i\}\big]^{-1}},
 again estimated by simulation, and the standard error of coefficient \eqn{k}
 is \eqn{\widehat{\mathrm{se}}_k = \sqrt{\hat V_{kk}}}.
 

@@ -10,6 +10,10 @@
 
 * New dataset `pow_studies_power`: the precomputed `pow_study_power()` of every entry of `pow_studies`, with a longer MCMC burn-in for large networks. `vignette("published-studies")` reads it, so it now computes only one example, and opens with a worked power analysis of one published model, by hand and with `pow_study()`.
 
+## Documentation
+
+* `vignette("how-power-is-calculated")`, the README and the help of `pow_information()`, `pow_curve()`, `pow_calc()` and `pow_grid()` now follow the paper describing the method: its notation ($P$ networks, $S$ sampled networks, $m$ simulated networks each, and the population information $\mathcal{N} = \{X, M, D\}$), the exact two-sided power function and the approximation the package reports, why the information equals the covariance of the sufficient statistics and how it relates to the MCMC-MLE Hessian, the calibration of `edges` across the prior, power as a function of network size, and the paper's simulation results with its advice on when to check analytic power with `pow_empirical()` (networks of fewer than about 50 nodes, especially when analytic power looks adequate). The edge count of a network is now written $e_i$ throughout, since $m$ is the number of simulated networks.
+
 ## Bug fixes
 
 * `pow_net_prior()` now finds variables where the formula is written, so

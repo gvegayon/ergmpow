@@ -4,32 +4,38 @@ vignette: >
   %\VignetteIndexEntry{How ergmpow calculates power}
   %\VignetteEngine{quarto::html}
   %\VignetteEncoding{UTF-8}
+bibliography:
+  - references.bib
 ---
 
 <!-- Generated using AI (Claude). Not yet reviewed by a human. -->
 
-<!-- Notation: the macros of the paper's notation.tex, rewritten for MathJax. -->
+<!-- Notation: the macros of the paper's notation.tex, rewritten for MathJax. MathJax has no starred or xparse commands, so the estimates get their own macros (\Infohat, \InfoInvhat). -->
 
 ::: {.hidden}
 $$
 \renewcommand{\Pr}[2]{{\mathbb{P}_{#1}\left\{#2\right\}}}
-\newcommand{\Prcond}[3]{{\mathbb{P}_{#1}\left\{#2\vphantom{#3}\;\right|\left.\vphantom{#2}#3\right\}}}
 \newcommand{\Expected}[1]{{\mathbb{E}\left\{#1\right\}}}
-\newcommand{\ExpectedCond}[2]{{\mathbb{E}\left\{#1\vphantom{#2}\right|\left.\vphantom{#1}#2\right\}}}
+\newcommand{\ExpectedSub}[2]{{\mathbb{E}_{#1}\left\{#2\right\}}}
 \renewcommand{\exp}[1]{\mbox{exp}\left\{#1\right\}}
 \renewcommand{\log}[1]{\mbox{log}\left\{#1\right\}}
 \newcommand{\transpose}[1]{{#1}^\mathbf{t}}
 \renewcommand{\t}[1]{\transpose{#1}}
+\newcommand{\Cov}[2]{{\mathrm{Cov}_{#1}\left(#2\right)}}
+\newcommand{\Covhat}[2]{{\widehat{\mathrm{Cov}}_{#1}\left(#2\right)}}
 \newcommand{\isone}[1]{{\boldsymbol{1}\left\{ #1 \right\}}}
 \newcommand{\loglik}[1]{l\left(#1\right)}
-\newcommand{\s}[1][]{s\left(#1\right)}
-\newcommand{\SUFF}{\mathcal{S}}
-\newcommand{\Suff}{\mathbf{S}}
-\newcommand{\suff}{\mathbf{s}}
-\newcommand{\Graph}{\mathbf{Y}}
-\newcommand{\graph}{\mathbf{y}}
-\newcommand{\GRAPH}{\mathcal{Y}}
-\newcommand{\INDEPVAR}{\mathcal{X}}
+\newcommand{\Hessian}[2]{\frac{\partial^2}{\partial#1\,\partial\t{#1}}#2}
+\newcommand{\Info}[2][]{I_{#1}\left(#2\right)}
+\newcommand{\Infohat}[2][]{\hat{I}_{#1}\left(#2\right)}
+\newcommand{\InfoInv}[3][]{\left[I_{#1}\left(#2\right)^{-1}\right]_{#3#3}}
+\newcommand{\InfoInvhat}[3][]{\left[\hat{I}_{#1}\left(#2\right)^{-1}\right]_{#3#3}}
+\newcommand{\s}[1]{s\left(#1\right)}
+\newcommand{\ssim}[1]{s\left(\mathbf{Y}_{#1}\right)}
+\newcommand{\Popinfo}{\mathcal{N}}
+\newcommand{\Graph}[1][]{\mathbf{Y}_{#1}}
+\newcommand{\graph}[1][]{\mathbf{y}_{#1}}
+\newcommand{\GRAPH}[1][]{\mathcal{Y}_{#1}}
 \newcommand{\Indepvar}{X}
 \newcommand{\indepvar}{x}
 \newcommand{\params}{\boldsymbol{\theta}}
@@ -37,13 +43,108 @@ $$
 $$
 :::
 
-`ergmpow` estimates the number of independent networks needed to detect specified ERGM effects. This vignette explains the calculation from the description of the networks that may be observed through the reported sample size and its Monte Carlo standard error.
+`ergmpow` computes the power of an exponential random graph model (ERGM) fitted to a sample of networks, and the number of networks a study needs to reach a target power. It does so analytically, with Wald asymptotics: the variance of the estimates comes from the Fisher information of the model, and the information of an ERGM equals the variance--covariance matrix of its sufficient statistics, which can be estimated by simulation. Power then follows in closed form, without fitting a single ERGM. A calculation takes seconds where empirical power, which fits a model to each of many simulated samples, can take hundreds of hours [see @krivitsky2023tale; @vegayon2023power for empirical power in samples of small networks].
 
-The calculation uses simulation to estimate Fisher information. It does not fit an ERGM to every simulated network. Once information has been estimated, power at different numbers of networks is calculated in closed form.
+This vignette goes through the calculation step by step, from the model to the reported sample size and its Monte Carlo error, and ends with guidance on when to check the analytic result with empirical power.
 
-## Describe the networks and the effects
+A note on notation. We follow the notation of the paper describing the method: $P$ is the number of networks in a study, $n$ the number of nodes of a network, $S$ the number of networks sampled from the prior, and $m$ the number of networks simulated for each of them. The functions call the number of networks `n` (as in `pow_curve(info, n = 10)`), $S$ `n_setups` and $m$ `n_draws`.
 
-Start by describing the networks expected in the study with `pow_net_prior()`. The prior gives a distribution for network size and mean degree, and it can also give distributions for nodal attributes. The model specification gives the ERGM terms and the effect sizes to be detected.
+## The model: a pooled ERGM
+
+An ERGM gives the probability of observing the network $\graph$ out of $\GRAPH$, all the networks that could be observed on a fixed set of nodes, as
+
+$$
+\Pr{\GRAPH}{\Graph = \graph; \params, \Indepvar} =
+  \frac{\exp{\t{\params}\s{\graph, \Indepvar}}}{\normconst{\params, \Indepvar}},
+$$
+
+where $\s{\graph, \Indepvar}$ are the sufficient statistics of the model, computed on the network and the exogenous node attributes $\Indepvar$, $\params$ the parameters, and $\normconst{\params, \Indepvar}$ the normalizing constant. A pooled ERGM combines $P$ independent networks into one model with a common parameter vector:
+
+$$
+\Pr{}{\Graph[1] = \graph[1], \dots, \Graph[P] = \graph[P]; \params, \Indepvar_1, \dots, \Indepvar_P} =
+  \prod_{p=1}^P \frac{\exp{\t{\params}\s{\graph[p], \Indepvar_p}}}{\normconst{\params, \Indepvar_p}}.
+$$
+
+This is the model `ergmpow` computes power for. Because the networks are independent, the information of the sample is the sum of the information of its networks.
+
+## Power from the information matrix
+
+With $P$ independent networks and true parameter $\params^*$, the power of a two-sided Wald test of $H_0\colon \theta_k = 0$ at level $\alpha$ is
+
+$$
+1 - \beta =
+  \Phi\left(z_{\alpha/2} - \frac{\theta_k^*}{\hat\sigma_k}\right) +
+  \Phi\left(\frac{\theta_k^*}{\hat\sigma_k} - z_{1-\alpha/2}\right),
+  \quad \hat\sigma_k^2 = P^{-1}\InfoInvhat{\params^*}{k},
+$$
+
+where $\Info{\params^*}$ is the information of one network. The first term is the probability of rejecting with an estimate of the wrong sign, the second with an estimate of the right sign. When the effect is sizable relative to its standard error, the wrong-sign term vanishes, which leaves
+
+$$
+1 - \beta \approx
+  \Phi\left(\frac{|\theta_k^*|}{\hat\sigma_k} - z_{1-\alpha/2}\right).
+$$
+
+The absolute value covers negative effects, for which the other term is the one that vanishes. This is the power `pow_curve()` reports. It is exactly the probability of detecting the effect *with the correct sign*, which is also what `pow_empirical()` counts as a detection, so the two can be compared directly. A term with $\theta_k^* = 0$ gets $\alpha$, the test's size.
+
+Solving for $P$ at a target power $1 - \beta$ gives the number of networks needed:
+
+$$
+P^* = \frac{\left(z_{1-\alpha/2} + z_{1-\beta}\right)^2}{(\theta_k^*)^2}\InfoInvhat{\params^*}{k}.
+$$
+
+`pow_calc()` rounds $P^*$ up to a whole number of networks for every term and marks the term that needs the most as `binding`: that term sets the study's sample size. The standard errors use the diagonal of the full inverse of the information matrix, not $1/\Info{\params^*}_{kk}$, so correlation among ERGM terms (between `gwesp` and `gwdsp`, for instance) is taken into account. That correlation is what makes some specifications expensive.
+
+```{r}
+#| eval: false
+required <- pow_calc(info, pow = c(0.8, 0.9))
+pow_curve(info, n = c(10, 20, 40))
+```
+
+## Why the information is the covariance of the statistics
+
+ERGMs are exponential families, and in an exponential family the gradient and the Hessian of the log-likelihood are given by the mean and the variance--covariance matrix of the sufficient statistics [@snijders2002markov, eqs. 24--27; @lehmannTheoryPointEstimation1998, Theorem 2.6.2]:
+
+$$
+\frac{\partial}{\partial\params}\loglik{\params} = \s{\graph} - \ExpectedSub{\params}{\s{\Graph}},
+\quad
+\Info{\params} = -\Hessian{\params}{\loglik{\params}} = \Cov{\GRAPH}{\s{\Graph};\params}.
+$$
+
+The Hessian does not depend on the observed network, so the information can be computed before any data are collected. The covariance has no closed form for most ERGMs, so `ergmpow` estimates it with the sample variance--covariance matrix of the statistics of $m$ networks simulated under $\params^*$:
+
+$$
+\Infohat{\params^*} =
+  \frac{1}{m - 1}\sum_{i=1}^m \left(\ssim{i} - \bar{s}\right)\t{\left(\ssim{i} - \bar{s}\right)} =
+  \Covhat{\GRAPH}{\s{\Graph};\params^*},
+  \quad \bar{s} \equiv \frac{1}{m}\sum_{i=1}^m \ssim{i}.
+$$
+
+This is the same quantity MCMC-MLE uses when it fits an ERGM [@geyer1992constrained; @hunter2008ergm]. MCMC-MLE maximizes the log-likelihood ratio with respect to a reference value $\params_0$, approximated with $m$ networks simulated at $\params_0$:
+
+$$
+\loglik{\params} - \loglik{\params_0} \approx
+  \t{\left(\params - \params_0\right)}\s{\graph} -
+  \log{\frac{1}{m}\sum_{i=1}^m \exp{\t{\left(\params - \params_0\right)}\ssim{i}}}.
+$$
+
+Its Hessian, evaluated at $\params = \params_0$, is minus the sample covariance of the simulated statistics, that is, $-\Infohat{\params_0}$. `ergmpow` evaluates it at the effect sizes to be detected, $\params^*$, instead of at an estimate.
+
+The networks are simulated by MCMC with `ergm`. When the edge count is free, `ergm` uses its default tie-no-tie (TNT) proposal [@morris2008specification]; when each network is conditioned on its edge count (the package's default, see below), it uses a proposal that keeps the edge count fixed.
+
+## Describe the population of networks
+
+The information depends on the networks: their size, density and node attributes. `ergmpow` characterizes the population a study samples from with prior information $\Popinfo \equiv \{\Indepvar, M, D\}$, where $\Indepvar$ are the distributions of the node attributes in the model, $M$ the distribution of the number of nodes, and $D$ the distribution of the mean degree. These can come from the literature or from other knowledge of the networks to be collected. `pow_net_prior()` takes one formula for each:
+
+| Paper | `pow_net_prior()` | Example |
+|---|---|---|
+| $\Indepvar$, node attributes | `node("name") ~ distribution` | `node("gender") ~ bernoulli(p = 0.5)` |
+| $M$, number of nodes | `size ~ distribution` | `size ~ uniform(20, 40)` |
+| $D$, mean degree | `mean_degree ~ distribution` | `mean_degree ~ uniform(3, 5)` |
+
+`ergmpow` takes the mean degree rather than the density because it stays comparable across network sizes: a density of 0.1 is a mean degree of about 1 in a 10-node network but about 10 in a 100-node one. A density $d$ at a typical size $n$ is a mean degree of $d(n - 1)$.
+
+The model specification, `pow_spec()`, gives the ERGM terms and the effect sizes $\params^*$ to be detected:
 
 ```{r}
 #| eval: false
@@ -59,100 +160,108 @@ spec <- pow_spec(~ 0.5 * nodematch("gender") +
                    0.1 * gwesp(0.5, fixed = TRUE))
 ```
 
-The prior is not a single network. It represents the range of network sizes, mean degrees, and attributes that may occur in the study. The calculation averages information over that range.
+The prior is not a single network. It describes the range of network sizes, mean degrees and attributes the study may observe, and the calculation averages the information over that range.
 
-### Two ways to handle the number of edges
+## Estimate the information of the population
 
-The conditional mode is the default. For each network, the package draws a mean degree from the prior and converts it to an edge count. Simulation is then conditional on that edge count. This means there is no `edges` coefficient to estimate.
+The information of the population is the expected information over the prior, $\Info{\params^*} = \ExpectedSub{N}{\Info{\params^*; N}}$, where $N \sim \Popinfo$ is a *sampled network*: one network the study might observe, with a number of nodes, a mean degree and node attributes drawn from the prior. `pow_information()` approximates it with nested sampling:
 
-The calibrated mode is selected by including `edges_logn` in the prior. In that mode, `mean_degree` is a single target, edge count is allowed to vary, and `pow_calibrate()` finds the `edges` coefficient that reaches the target mean degree on average over the prior. The `edges` coefficient is a nuisance parameter: it is included when information is calculated, but it is not a term for which `pow_calc()` reports power.
+1. Draw $S$ sampled networks $N_1, \dots, N_S$ from the prior (`n_setups`, 40 by default).
 
-```{r}
-#| eval: false
-calibrated_prior <- pow_net_prior(
-  size        ~ uniform(20, 40),
-  mean_degree ~ 4,
-  edges_logn  ~ -1,
-  node("gender") ~ bernoulli(p = 0.5)
-)
-```
+2. For each sampled network $N_s$, simulate $m$ networks under $\params^*$ with its size and attributes (`n_draws`, 25 by default), and estimate $\Infohat{\params^*; N_s}$ as the covariance of their statistics, as above.
 
-Calibration is part of the calibrated mode only. It repeatedly simulates the model at the requested effects and adjusts the `edges` coefficient until the simulated mean degree, averaged over networks sampled from the prior, reaches the target. The default calibration uses 20 sampled networks and 10 draws per sampled network in each iteration. `pow_information()` runs this calibration automatically when it is needed, or a result from `pow_calibrate()` can be supplied and reused.
-
-## Estimate information for one network
-
-`pow_information()` estimates how much information one network contributes on average. Its simulation has two levels.
-
-First, it draws `n_setups` sampled networks from the prior. A sampled network is one network the study might observe: a network size, the nodal attributes, and, in conditional mode, a mean degree and its resulting edge count. It describes a single network, not a study: the number of networks in the study, $n$, enters only later, when information is turned into power. The default is 40 sampled networks.
-
-Second, for each sampled network, it simulates `n_draws` networks from the ERGM at the specified effect sizes, all with that network's size, attributes and, in conditional mode, edge count. The default is 25 draws per sampled network. The package takes the covariance of the simulated sufficient statistics for each sampled network. That covariance is the estimated Fisher information of one network like it.
-
-For a conditional ERGM with sufficient statistics $\s[\Graph]$, the information for sampled network $j$, with size $N_j$, edge count $m_j$, and attributes $\Indepvar_j$, is
+3. Average the $S$ matrices:
 
 $$
-I_j(\params) = \mathrm{Cov}_{\GRAPH_{N_j, m_j, \Indepvar_j}}\left(\s[\Graph]; \params\right).
+\Info{\params^*} \approx \frac{1}{S}\sum_{s=1}^{S} \Infohat{\params^*; N_s}.
 $$
 
-Here $\params$ is the vector of effect sizes from the specification. In calibrated mode the covariance also includes the `edges` statistic, because edge count is not fixed.
-
-The package averages the matrices of the sampled networks:
-
-$$
-\widehat{\bar I} = \frac{1}{J}\sum_{j=1}^{J}\widehat I_j,
-$$
-
-where $J$ is `n_setups`. This is a Monte Carlo estimate of the information averaged over the prior. With the defaults, the calculation simulates approximately $40 \times 25 = 1{,}000$ networks to produce 40 information matrices, one per sampled network; it averages the 40 matrices, not 1,000 separate matrices.
+With the defaults, the calculation simulates about $40 \times 25 = 1{,}000$ networks to produce 40 information matrices, one per sampled network, and averages the 40 matrices. A sampled network describes one network, not a study: the number of networks in the study, $P$, enters only later, when information is turned into power.
 
 ```{r}
 #| eval: false
 info <- pow_information(
-  prior, spec,
+  prior,
+  spec,
   n_setups = 40,
-  n_draws = 25
+  n_draws  = 25
 )
 ```
 
-## Turn information into power and sample size
+### The edges parameter
 
-If a study has $n$ independent networks, its information is $n\widehat{\bar I}$. Let $v_k$ be element $k$ of the diagonal of $\widehat{\bar I}^{-1}$. The standard error for coefficient $k$ is
+Density is governed by the `edges` coefficient, which the effect sizes do not give. `ergmpow` handles it in one of two ways.
 
-$$
-\mathrm{SE}_k(n) = \sqrt{v_k / n}.
-$$
-
-For a two-sided Wald test at level $\alpha$, the package calculates
-
-$$
-\mathrm{power}_k(n) = \Phi\left(\frac{|\theta_k|}{\mathrm{SE}_k(n)} - z_{1-\alpha/2}\right).
-$$
-
-Solving this expression for a desired power $p$ gives the unrounded required number of networks:
-
-$$
-n_k^* = \frac{(z_{1-\alpha/2} + z_p)^2 v_k}{\theta_k^2}.
-$$
-
-`pow_calc()` rounds each $n_k^*$ up to a whole number of networks and marks the term requiring the most networks as `binding`. It uses the full inverse of the information matrix, so correlation among ERGM terms is included in the standard errors. `pow_curve()` uses the same information estimate to calculate power at selected sample sizes.
+**Calibrated mode.** This is the approach of the paper: taking the specification and its effect sizes, `pow_calibrate()` finds the `edges` coefficient that yields, on average over the prior, the target mean degree. The calibration is done once, across the whole prior, rather than separately for each sampled network. It is selected by including `edges_logn` in the prior, in which case `mean_degree` is a single target rather than a distribution. `edges_logn` is the coefficient on $\log{n}$ added to `edges` in a network of $n$ nodes; `edges_logn ~ -1` is the $-\log{n}$ offset of @krivitsky2011adjusting, which keeps the mean degree, rather than the density, stable across sizes.
 
 ```{r}
 #| eval: false
-required <- pow_calc(info, pow = c(0.8, 0.9))
-pow_curve(info, n = c(10, 20, 40))
+calibrated_prior <- pow_net_prior(
+  size           ~ uniform(20, 40),
+  mean_degree    ~ 4,
+  edges_logn     ~ -1,
+  node("gender") ~ bernoulli(p = 0.5)
+)
 ```
+
+The calibration repeatedly simulates the model at the requested effects and adjusts the `edges` coefficient until the simulated mean degree, averaged over networks sampled from the prior, reaches the target; by default it uses 20 sampled networks and 10 draws per sampled network in each iteration. `pow_information()` runs it when needed, or a result of `pow_calibrate()` can be supplied and reused. The `edges` statistic is then part of the information matrix, and `edges` is a nuisance parameter: inverting the full matrix accounts for estimating it, but `pow_calc()` does not report power for it.
+
+**Conditional mode.** This is the package's default, used when the prior has no `edges_logn`. Each sampled network draws a mean degree from the prior, which fixes its edge count, $e_s = \mathrm{round}(d_s n_s / 2)$ for $n_s$ nodes and mean degree $d_s$ ($\mathrm{round}(d_s n_s)$ if directed). The networks are simulated conditional on that edge count, so there is no `edges` coefficient, and the information of sampled network $s$ is the covariance of the statistics among networks with that edge count:
+
+$$
+\Info{\params^*; N_s} = \Cov{\GRAPH[n_s, e_s]}{\s{\Graph, \Indepvar_s}; \params^*}.
+$$
+
+Conditioning on the edge count keeps the simulation well behaved, since the edge count is highly collinear with most ERGM terms, and lets the mean degree vary across networks as the prior says. The analysis it assumes conditions each network on its edge count too.
+
+## Power as a function of network size
+
+The method can also answer how large the networks should be, rather than how many. The information depends on the number of nodes, through the covariance of the statistics, so there is no closed form for the network size that reaches a target power. Instead, power can be computed at successive network sizes. `pow_grid()` does this: for each size in `net_sizes` it replaces the prior's size distribution with that size, estimates the information, and evaluates power at every number of networks in `n`. The simulation runs once per size, so adding numbers of networks is free while adding sizes is not.
+
+```{r}
+#| eval: false
+grid <- pow_grid(
+  prior ~ 0.5 * nodematch("gender") + 0.1 * gwesp(0.5, fixed = TRUE),
+  n         = 1:20,
+  net_sizes = c(15, 30, 50, 100)
+)
+```
+
+The grid answers whether a study is better off with more networks or with larger ones, and a single network is the special case $P = 1$. An alternative is to minimize the squared difference between the target power and the power at each candidate size; `ergmpow` does not implement it.
 
 ## Check Monte Carlo precision
 
-The reported `n` is based on a finite number of simulations, so it has Monte Carlo error. `pow_calc()` reports this as `n_mcse`, the jackknife Monte Carlo standard error of the *unrounded* required sample size.
+The reported number of networks is based on a finite number of simulations, so it has Monte Carlo error. `pow_calc()` reports it as `n_mcse`, the jackknife Monte Carlo standard error of the *unrounded* $P^*$.
 
-The jackknife does not simulate additional networks. It reuses the information matrices of the sampled networks. For each sampled network $j$, it leaves out $\widehat I_j$, averages the remaining $J - 1$ matrices, and recomputes the required sample size. This produces $J$ leave-one-out estimates, $n^*_{(-1)}, \ldots, n^*_{(-J)}$. Their variation gives
+The jackknife does not simulate additional networks. It reuses the information matrices of the sampled networks: for each sampled network $s$, it leaves out $\Infohat{\params^*; N_s}$, averages the remaining $S - 1$ matrices, and recomputes the required number of networks. This produces $S$ leave-one-out estimates, $P^*_{(-1)}, \ldots, P^*_{(-S)}$, and
 
 $$
-\mathtt{n\_mcse} = \sqrt{\frac{J-1}{J}\sum_{j=1}^{J}
-  \left(n^*_{(-j)} - \overline{n^*_{(-\cdot)}}\right)^2}.
+\mathtt{n\_mcse} = \sqrt{\frac{S-1}{S}\sum_{s=1}^{S}
+  \left(P^*_{(-s)} - \overline{P^*_{(-\cdot)}}\right)^2}.
 $$
 
-`n_mcse` describes uncertainty from approximating the prior-averaged information with a finite simulation run. It is not a confidence interval for the number of networks a future study will need. A small `n_mcse` relative to `n` indicates that the simulation-based recommendation is stable. If it is large relative to `n`, increase `n_setups`, `n_draws`, or both and compare the result.
+`n_mcse` describes the uncertainty from approximating the population information with a finite simulation. It is not a confidence interval for the number of networks a future study will need. A small `n_mcse` relative to `n` means the recommendation is stable; if it is large, increase `n_setups`, `n_draws` or both and compare. More sampled networks represent the prior more completely, and more draws per sampled network improve each covariance estimate. The right balance depends on the design, so the defaults are a starting point rather than a guarantee.
 
-More sampled networks represent the prior more completely. More draws per sampled network improve the covariance estimate for each one. The appropriate balance is design-specific, so the defaults are a starting point rather than a guarantee.
+## When to check the result with empirical power
 
-For required sample sizes below about 15 networks, the normal approximation used by the Wald calculation is weakest. Treat such a result as a lower bound and check it with `pow_empirical()`.
+Wald asymptotics can perform poorly in small samples, so the analytic power was compared with empirical power, the share of significant estimates among ERGMs fitted to 1,000 simulated samples, in a simulation study. The model had `edges`, `nodematch` on a binary attribute (0.5), `gwesp` at decay 0.3 (0.2) and `gwdsp` at decay 0.2 (0.2) [@hunter2006inference], with networks of 15 to 500 nodes, mean degrees of 3 to 12, and samples of 5 to 40 networks. The results:
+
+- The two agree closely: their correlation across conditions is 0.989, and the mean absolute difference is 0.018.
+
+- Agreement is weakest in small and dense networks. With a mean degree of 9 or 12 and only 5 or 10 networks, the two differ by about 0.15, most of all for the `gwesp` and `gwdsp` terms. With networks of 15 or 30 nodes, the correlation falls to 0.93 and 0.96. In those conditions the analytic power tends to be too generous.
+
+- The endogenous terms can need very large samples in small, dense networks. With 15 nodes and a mean degree of 7 (a density of 50%), 95% power takes 177 networks for `gwdsp` and 263 for `gwesp`, and over 1,000 for `gwdsp` at a mean degree of 8 or more. These requirements fall sharply as networks grow, and from about 50 nodes the mean degree matters little. The exogenous `nodematch` term is much less sensitive to size and density. This is in line with the known difficulty of identifying endogenous effects in small, dense networks [@mele2017structural].
+
+- The analytic calculation took at most about 45 seconds and gave the whole power curve, whereas a single fit took a median of 21 seconds, so empirical power for one sample size could take over 100 hours of computing.
+
+This suggests a simple workflow:
+
+1. Start with the analytic power of `pow_calc()`, `pow_curve()` or `pow_grid()`, whatever the network size.
+
+2. For networks of fewer than about 50 nodes, check the result with empirical power, `pow_empirical()`, which is affordable for networks of that size. For very small networks, of fewer than about 10 nodes, exact likelihood estimation with the `ergmito` package is an option [@vegayon2021ergmito].
+
+3. The check matters most when the analytic power says the sample is large enough, since it tends to overstate power in small networks. When it says a test is underpowered, the check is usually not needed.
+
+The same caution applies when the required number of networks is small: the normal approximation behind the Wald test is weakest with few networks. In the package's own calibration runs, a nominal 5% test rejected a true null about 9% of the time with 5 networks and 5% of the time with 15.
+
+## References

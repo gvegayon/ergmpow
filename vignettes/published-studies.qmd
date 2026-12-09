@@ -13,7 +13,9 @@ bibliography:
   - references.bib
 ---
 
-The present vignette shows how `ergmpow` can be used to do post-hoc power analysis of a published ERGM study. The package includes a dataset of published studies, `pow_studies`, and a function, `pow_study_power()`, that computes the power of each study's effects. While the default power calculation tools included in the package can be used for the same objective, the function `pow_study()` is a convenient wrapper that can be used to store the prior, specification and published effects of a study in a single object. 
+The present vignette shows how `ergmpow` can be used to do post-hoc power analysis of a published ERGM study. The package includes a dataset of published studies, `pow_studies`, and a function, `pow_study_power()`, that computes the power of each study's effects. While the default power calculation tools included in the package can be used for the same objective, the function `pow_study()` is a convenient wrapper that can be used to store the prior, specification and published effects of a study in a single object.
+
+Such a post-publication audit is one of the uses analytic power makes practical: fitting an ERGM to each of many simulated samples, as empirical power does, would take days for a single study, while `ergmpow` takes seconds to minutes. The question is whether a null result reflects the absence of an effect or a test that had little chance of detecting it. Analytic power tends to be too generous in small networks, not too strict (see `vignette("how-power-is-calculated")`), so when it says a test was underpowered the conclusion is robust; a high power for a small network is the result to double-check with `pow_empirical()`.
 
 ```{r}
 #| label: counts
