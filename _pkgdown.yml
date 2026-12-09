@@ -5,9 +5,8 @@ url: https://gvegayon.github.io/ergmpow
 template:
   bootstrap: 5
   # Rd \eqn{} / \deqn{} and the README's $...$ need a renderer (the MathML
-  # default leaves Rd math as raw TeX). MathJax rather than KaTeX: the
-  # vignettes define their notation once, with \newcommand, and KaTeX keeps a
-  # macro only within the equation that defines it.
+  # default leaves Rd math as raw TeX). The vignettes' notation macros are
+  # expanded by pandoc at build time, so the renderer only sees plain TeX.
   math-rendering: mathjax
 
 articles:

@@ -11,6 +11,7 @@ knitr:
     cache: true
 bibliography: 
   - references.bib
+html-math-method: mathml
 ---
 
 The present vignette shows how `ergmpow` can be used to do post-hoc power analysis of a published ERGM study. The package includes a dataset of published studies, `pow_studies`, and a function, `pow_study_power()`, that computes the power of each study's effects. While the default power calculation tools included in the package can be used for the same objective, the function `pow_study()` is a convenient wrapper that can be used to store the prior, specification and published effects of a study in a single object.
@@ -20,6 +21,7 @@ Such a post-publication audit is one of the uses analytic power makes practical:
 ```{r}
 #| label: counts
 #| include: false
+#| cache: false
 library(ergmpow)
 n_papers  <- length(unique(tolower(unlist(lapply(pow_studies, `[[`, "doi")))))
 n_models  <- function(prefix) sum(startsWith(names(pow_studies), prefix))

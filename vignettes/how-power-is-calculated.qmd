@@ -6,14 +6,13 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 bibliography:
   - references.bib
+html-math-method: mathml
 ---
 
 <!-- Generated using AI (Claude). Not yet reviewed by a human. -->
 
-<!-- Notation: the macros of the paper's notation.tex, rewritten for MathJax. Edit them here to change the notation everywhere in this vignette. MathJax has no starred or xparse commands, so the estimates get their own macros (\Infohat, \InfoInvhat). The macros need MathJax (math-rendering: mathjax in _pkgdown.yml): KaTeX keeps a \newcommand only within its own equation. `.hidden` hides the block in quarto, `.d-none` on the pkgdown site. -->
+<!-- Notation: the macros of the paper's notation.tex. Edit them here to change the notation everywhere in this vignette. They are raw LaTeX, not math, so pandoc expands them in every equation when the vignette is built: the HTML gets plain TeX, whatever renders the math (MathJax, KaTeX or MathML). Pandoc has no starred or xparse commands, so the estimates get their own macros (\Infohat, \InfoInvhat). -->
 
-::: {.hidden .d-none}
-$$
 \renewcommand{\Pr}[2]{{\mathbb{P}_{#1}\left\{#2\right\}}}
 \newcommand{\Expected}[1]{{\mathbb{E}\left\{#1\right\}}}
 \newcommand{\ExpectedSub}[2]{{\mathbb{E}_{#1}\left\{#2\right\}}}
@@ -40,8 +39,6 @@ $$
 \newcommand{\indepvar}{x}
 \newcommand{\params}{\boldsymbol{\theta}}
 \newcommand{\normconst}[1]{\eta\left(#1\right)}
-$$
-:::
 
 `ergmpow` computes the power of an exponential random graph model (ERGM) fitted to a sample of networks, and the number of networks a study needs to reach a target power. It does so analytically, with Wald asymptotics: the variance of the estimates comes from the Fisher information of the model, and the information of an ERGM equals the variance--covariance matrix of its sufficient statistics, which can be estimated by simulation. Power then follows in closed form, without fitting a single ERGM. A calculation takes seconds where empirical power, which fits a model to each of many simulated samples, can take hundreds of hours [see @krivitsky2023tale; @vegayon2023power for empirical power in samples of small networks].
 
