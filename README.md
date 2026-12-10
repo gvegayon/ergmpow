@@ -2,6 +2,8 @@
 
 <!-- Sections "Method" and "Project history": Generated using AI (Claude). Not yet reviewed by a human. -->
 
+# ergmpow: Power calculation in Exponential-Family Random Graph Models <img src="man/figures/logo.png" align="right" height="200" alt="ergmpow hex sticker logo"/>
+
 <!-- badges: start -->
 
 [![R-CMD-check](https://github.com/gvegayon/ergmpow/actions/workflows/R-CMD-check.yml/badge.svg)](https://github.com/gvegayon/ergmpow/actions/workflows/R-CMD-check.yml)
@@ -9,9 +11,8 @@
 [![codecov](https://codecov.io/gh/gvegayon/ergmpow/branch/main/graph/badge.svg)](https://app.codecov.io/gh/gvegayon/ergmpow)
 [![R-universe](https://gvegayon.r-universe.dev/badges/ergmpow)](https://gvegayon.r-universe.dev/ergmpow)
 [![Dependencies](https://tinyverse.netlify.app/badge/ergmpow)](https://tinyverse.netlify.app/)
-<!-- badges: end -->
 
-# ergmpow: Power calculation in Exponential-Family Random Graph Models <img src="man/figures/logo.png" align="right" height="200" alt="ergmpow hex sticker logo"/>
+<!-- badges: end -->
 
 ## Overview
 
