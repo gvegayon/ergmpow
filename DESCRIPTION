@@ -1,6 +1,6 @@
 Type: Package
 Package: ergmpow
-Title: Power and Sample Size Calculation for Exponential-Family Random Graph Models
+Title: Power Analysis for Exponential-Family Random Graph Models
 Version: 0.2.0
 Authors@R: c(
     person(given = "George", family = "Vega Yon",
@@ -19,14 +19,16 @@ Description: Power and sample size calculation for multilevel
     by simulation, so no model has to be fitted to simulated data. The ERGM is
     either conditional on each network's edge count or unconditional, with an
     edges coefficient calibrated to a target mean degree and a size adjustment.
+    A paper describing the method is in preparation; its reference will be
+    added here once it is available.
 License: MIT + file LICENSE
-URL: https://gvegayon.github.io/ergmpow, https://github.com/gvegayon/ergmpow
+URL: https://gvegayon.github.io/ergmpow/, https://github.com/gvegayon/ergmpow
 BugReports: https://github.com/gvegayon/ergmpow/issues
 Depends:
     R (>= 4.1.0)
 Imports:
     callr,
-    ergm,
+    ergm (>= 4.7.5),
     network,
     parallel,
     stats,
@@ -38,8 +40,9 @@ Suggests:
     plotly,
     tinytest,
     knitr,
-    quarto,
-    pkgdown
+    quarto
+SystemRequirements: Quarto command line tool
+    (https://github.com/quarto-dev/quarto-cli)
 VignetteBuilder: quarto
 Encoding: UTF-8
 LazyData: true

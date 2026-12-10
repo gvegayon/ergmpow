@@ -1,5 +1,3 @@
-<!-- Generated using AI (Claude). Not yet reviewed by a human. -->
-
 # Calibrated mean degree: unconditional power without a fixed edge count
 
 Status: first PR implements steps 1-5 and 7. Step 6, the validation path through

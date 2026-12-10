@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # Integration test of pow_grid(): power over numbers of networks and network
 # sizes, from a design formula, through the same path a user takes.
 

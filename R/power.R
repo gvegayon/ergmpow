@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-
 # Cache -----------------------------------------------------------------------
 #
 # Fitting a multilevel ERGM takes seconds, and pow_empirical() performs
@@ -7,9 +5,13 @@
 # fit means an interrupted run resumes for free and a re-run costs nothing.
 
 #' Default cache directory
+#'
+#' A folder in the session's temporary directory, so nothing is written
+#' elsewhere unless the user asks for it, through `cache_dir` or the
+#' `ergmpow.cache_dir` option.
 #' @noRd
 pow_cache_dir <- function() {
-  getOption("ergmpow.cache_dir", file.path(getwd(), "cache"))
+  getOption("ergmpow.cache_dir", file.path(tempdir(), "ergmpow-cache"))
 }
 
 #' Stable signature of an object containing closures
@@ -193,9 +195,15 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #'
 #' @section Reproducibility, caching and parallelism:
 #'
-#' Each task sets its own seed, `seed * 1000003 + n * 1009 + r`, so results do
-#' not depend on the order tasks complete in, or on how many workers there are:
-#' the same call gives the same answer on a laptop and on a cluster.
+#' When `seed` is given, each task sets its own seed,
+#' `seed * 1000003 + n * 1009 + r`, so results do not depend on the order tasks
+#' complete in, or on how many workers there are: the same call gives the same
+#' answer on a laptop and on a cluster. This calls [set.seed()], so it also
+#' changes the random number stream of the session the tasks run in (yours,
+#' when they run sequentially). With `seed = NULL`, the default, no seed is set:
+#' the tasks draw from the session's (or each worker's) random number stream as
+#' it is, and a call that runs sequentially can be made reproducible by calling
+#' [set.seed()] before it.
 #'
 #' The \eqn{|\texttt{n\_grid}| \times E} tasks are independent. By default they
 #' run one after the other. With `ncores` above one, a cluster of that many local
@@ -208,10 +216,15 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' `cache_dir` must be on a file system every worker can see if you want the
 #' cache to be shared.
 #'
-#' When `cache_dir` is not `NULL`, every task's result is stored under a key made
-#' of the prior, the specification, \eqn{n}, \eqn{r}, `seed`, the calibration,
-#' the arguments in `...`, `alpha` and `timeout`, so an interrupted run resumes where it stopped and a repeated
-#' call is free. Changing any of those inputs invalidates the entry.
+#' When `cache_dir` is not `NULL` and `seed` is given, every task's result is
+#' stored under a key made of the prior, the specification, \eqn{n}, \eqn{r},
+#' `seed`, the calibration, the arguments in `...`, `alpha` and `timeout`, so an
+#' interrupted run resumes where it stopped and a repeated call is free.
+#' Changing any of those inputs invalidates the entry. Without a seed a task's
+#' result is not determined by its inputs, so the cache is not used. By default
+#' the cache lives in a folder of the session's temporary directory, and so
+#' lasts until the R session ends; to keep it across sessions, set `cache_dir`,
+#' or the option `ergmpow.cache_dir`, to a folder of your choice.
 #'
 #' Each fit also runs under a time limit in its own R session (see
 #' [pow_fit()]), so a single model that will not converge cannot stall a worker.
@@ -236,21 +249,26 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' @param alpha Significance level of the Wald tests, and one minus the nominal
 #'   coverage.
 #' @param cache_dir Directory for the fit cache, or `NULL` to disable caching.
+#'   Defaults to the option `ergmpow.cache_dir` or, when it is unset, to a
+#'   folder in [tempdir()]. Used only when `seed` is given.
 #' @param timeout Seconds allowed for fitting one model, passed to `pow_fit()`,
 #'   which kills the fit's R session at that point. A fit that times out counts
 #'   as failed. `Inf` disables the limit.
 #' @param cl Optional cluster made with [parallel::makeCluster()], to run the
 #'   replicates on, for instance on an HPC system. Overrides `ncores`. See
 #'   "Reproducibility, caching and parallelism".
-#' @param seed Base seed. Each (sample size, replicate) task derives its own
-#'   seed from this, so results are reproducible and independent of the order
-#'   tasks happen to complete in under parallel execution.
+#' @param seed Base seed, or `NULL` (the default) to set none. When given, each
+#'   (sample size, replicate) task derives its own seed from it and calls
+#'   [set.seed()] with it, so results are reproducible and independent of the
+#'   order tasks happen to complete in under parallel execution. See
+#'   "Reproducibility, caching and parallelism".
 #' @param verbose Print progress.
 #' @param ncores Number of local workers to run the replicates on when `cl` is
 #'   `NULL`. The default, `1L`, runs them sequentially.
 #' @param calibration For the regular ERGM, the result of [pow_calibrate()] for
 #'   the same prior and `spec`. When `NULL`, the calibration is run with its
-#'   default settings, from `seed`, so repeated calls agree.
+#'   default settings, from `seed` when it is given (without disturbing the
+#'   session's random numbers), so repeated calls agree.
 #' @param ... Passed to [pow_fit()], and from there to [ergm::ergm()] for the
 #'   regular ERGM (for instance `control = ergm::control.ergm(...)` or
 #'   `eval.loglik = FALSE`), or `control = pow_control()` for the conditional
@@ -281,7 +299,7 @@ pow_cache_put <- function(key, value, dir = pow_cache_dir()) {
 #' prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
 #'                        node('gender') ~ bernoulli(p = 0.5))
 #' spec  <- pow_spec(~ 0.8 * nodematch('gender'))
-#' pow_empirical(prior, spec, n_grid = c(5, 10), E = 5, cache_dir = NULL)
+#' pow_empirical(prior, spec, n_grid = c(5, 10), E = 5, seed = 1)
 #' }
 #' @export
 pow_empirical <- function(
@@ -293,7 +311,7 @@ pow_empirical <- function(
     cache_dir   = pow_cache_dir(),
     timeout     = 120,
     cl          = NULL,
-    seed        = 1L,
+    seed        = NULL,
     verbose     = FALSE,
     ncores      = 1L,
     calibration = NULL,
@@ -312,13 +330,23 @@ pow_empirical <- function(
   }
   stopifnot(is.numeric(ncores), length(ncores) == 1L, ncores >= 1)
   ncores <- as.integer(ncores)
+  if (!is.null(seed)) {
+    stopifnot(is.numeric(seed), length(seed) == 1L, !is.na(seed))
+  } else {
+    # Without a seed a task's result is not a function of its inputs.
+    cache_dir <- NULL
+  }
   n_grid <- sort(unique(as.integer(n_grid)))
 
-  # One calibration for every task, from `seed` (without disturbing the
-  # caller's random numbers), so that repeated calls agree and hit the cache.
+  # One calibration for every task, from `seed` when given (without disturbing
+  # the caller's random numbers), so that repeated calls agree and hit the cache.
   if (pow_is_calibrated(prior)) {
     if (is.null(calibration)) {
-      calibration <- pow_with_seed(seed, pow_calibrate(prior, spec))
+      calibration <- if (is.null(seed)) {
+        pow_calibrate(prior, spec)
+      } else {
+        pow_with_seed(seed, pow_calibrate(prior, spec))
+      }
     }
     calibration <- pow_check_calibration(calibration, prior, spec)
   } else if (!is.null(calibration)) {
@@ -341,10 +369,15 @@ pow_empirical <- function(
     if (!is.null(hit)) return(hit)
 
     # A seed derived from the task, not from execution order, so that parallel
-    # and sequential runs produce identical results.
-    set.seed(as.integer(seed) * 1000003L + n * 1009L + r,
-             kind = rng_kind[1L], normal.kind = rng_kind[2L],
-             sample.kind = rng_kind[3L])
+    # and sequential runs produce identical results. Only when asked for one.
+    if (!is.null(seed)) {
+      set.seed(
+        as.integer(seed) * 1000003L + n * 1009L + r,
+        kind        = rng_kind[1L],
+        normal.kind = rng_kind[2L],
+        sample.kind = rng_kind[3L]
+      )
+    }
 
     out <- tryCatch({
       nets <- suppressWarnings(pow_sim_networks(prior, spec, n,

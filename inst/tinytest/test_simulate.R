@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # Integration test of the simulation-and-fitting workflow: prior -> spec ->
 # pow_sim_networks() -> pow_fit(), for the regular ERGM (the default) and the
 # conditional one. See AGENTS.md -- internal helpers (pow_random_graph,
@@ -95,17 +93,20 @@ expect_false(attr(bad, "converged"))
 # simulator and the fitter must agree, so that the effect sizes given are the
 # ones recovered.
 
-recovered <- do.call(rbind, lapply(1:6, function(i) {
-  set.seed(1000 + i)
-  n <- pow_sim_networks(prior, gspec, n_networks = 10, calibration = gcal)
-  f <- pow_fit(n, gspec, eval.loglik = FALSE)
-  if (!attr(f, "converged")) return(NULL)
-  f
-}))
-expect_true(nrow(recovered) >= 2L * 5L)
-for (k in unique(recovered$term)) {
-  r <- recovered[recovered$term == k, ]
-  expect_true(abs(mean(r$estimate - r$truth)) < 0.15)
+# Six fits of ten networks each: at home only (see tests/tinytest.R).
+if (at_home()) {
+  recovered <- do.call(rbind, lapply(1:6, function(i) {
+    set.seed(1000 + i)
+    n <- pow_sim_networks(prior, gspec, n_networks = 10, calibration = gcal)
+    f <- pow_fit(n, gspec, eval.loglik = FALSE)
+    if (!attr(f, "converged")) return(NULL)
+    f
+  }))
+  expect_true(nrow(recovered) >= 2L * 5L)
+  for (k in unique(recovered$term)) {
+    r <- recovered[recovered$term == k, ]
+    expect_true(abs(mean(r$estimate - r$truth)) < 0.15)
+  }
 }
 
 # ---- the conditional ERGM ---------------------------------------------------------

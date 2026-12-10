@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # Integration tests of published studies: the bundled `pow_studies`, a study
 # built by a user with pow_study(), the list methods, and pow_study_power()
 # end to end.

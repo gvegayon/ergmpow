@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-
 set.seed(20260911)
 
 # ---- construction -----------------------------------------------------------

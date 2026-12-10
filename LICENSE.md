@@ -1,8 +1,6 @@
-<!-- Generated using AI (Claude). Not yet reviewed by a human. -->
-
 # MIT License
 
-Copyright (c) 2026 George G. Vega Yon
+Copyright (c) 2026 ergmpow authors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

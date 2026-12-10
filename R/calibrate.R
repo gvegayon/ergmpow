@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-
 # Calibrating the edges coefficient ------------------------------------------
 #
 # In the calibrated mode (a prior with `edges_logn`), networks are simulated

@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-
 #' Published ERGM studies, as inputs to a power analysis
 #'
 #' Highly cited ERGM studies with null and significant results, and what is

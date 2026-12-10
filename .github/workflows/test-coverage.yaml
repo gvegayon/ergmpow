@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # Workflow derived from https://github.com/r-lib/actions/tree/v2/examples
 # Adapted from gvegayon/ABCoptim .github/workflows/coverage.yaml. The upload
 # uses the CODECOV_TOKEN secret when set, and is tokenless otherwise.
@@ -19,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      # Cover the checks skipped on CRAN too.
+      NOT_CRAN: true
 
     steps:
       - uses: actions/checkout@v6

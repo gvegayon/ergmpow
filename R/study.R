@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-
 # Published studies -----------------------------------------------------------
 
 pow_effect_cols <- c("effect", "hypothesis", "observed", "result", "term",

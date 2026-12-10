@@ -91,6 +91,28 @@ in \code{ncores}; with neither, they run one after the other. The workers need
 session's library paths and \pkg{ergmpow} is loaded on them for you (from
 source, if you have it loaded with \code{devtools::load_all()}), or an error says
 why that was not possible.
+
+Fine grids take a while. With the prior of the examples, every size from 20
+to 50 nodes for 1 to 20 networks takes a few minutes on four workers,
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{pow_grid(
+  net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE),
+  n         = 1:20,
+  net_sizes = 20:50,
+  ncores    = 4
+)
+}\if{html}{\out{</div>}}
+
+and a larger study, 1 to 50 networks of 30 to 400 nodes, about 20 minutes:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{pow_grid(
+  net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE) +
+    2 * mutual,
+  n         = 1:50,
+  net_sizes = 30:400,
+  ncores    = 4
+)
+}\if{html}{\out{</div>}}
 }
 
 \section{Optional packages}{
@@ -126,24 +148,16 @@ pow_grid(
   plot      = FALSE,
   n_setups  = 10
 )
-}
 
-\dontrun{
-# Every size from 20 to 50, 1 to 20 networks: a few minutes
+# The same on two local workers, with a few more sizes; see "Parallelism"
+# for larger grids
 pow_grid(
   net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE),
   n         = 1:20,
-  net_sizes = 20:50,
-  ncores    = 4
-)
-
-# A larger study, 1 to 50 networks of 30 to 400 nodes: about 20 minutes
-pow_grid(
-  net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE) +
-    2 * mutual,
-  n         = 1:50,
-  net_sizes = 30:400,
-  ncores    = 4
+  net_sizes = seq(20, 50, by = 10),
+  plot      = FALSE,
+  ncores    = 2,
+  n_setups  = 10
 )
 }
 }

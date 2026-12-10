@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # Goodreau, Kitts & Morris (2009) for `pow_studies`, sourced by
 # data-raw/pow_studies.R. The paper fits one ERGM per Add Health school and
 # reports neither school sizes nor compositions, so the case uses two schools

@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # Builds `pow_studies_power`: the power of every effect in `pow_studies`,
 # computed once so that vignette("published-studies") only reads it. Run from
 # the package root, after data-raw/pow_studies.R:

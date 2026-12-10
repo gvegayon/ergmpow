@@ -9,8 +9,6 @@ bibliography:
 html-math-method: mathml
 ---
 
-<!-- Generated using AI (Claude). Not yet reviewed by a human. -->
-
 <!-- Notation: the macros of the paper's notation.tex. Edit them here to change the notation everywhere in this vignette. They are raw LaTeX, not math, so pandoc expands them in every equation when the vignette is built: the HTML gets plain TeX, whatever renders the math (MathJax, KaTeX or MathML). Pandoc has no starred or xparse commands, so the estimates get their own macros (\Infohat, \InfoInvhat). -->
 
 \renewcommand{\Pr}[2]{{\mathbb{P}_{#1}\left\{#2\right\}}}

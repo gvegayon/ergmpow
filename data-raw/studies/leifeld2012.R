@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # Leifeld & Schneider (2012) for `pow_studies`, sourced by
 # data-raw/pow_studies.R. The data are public (btergm::chemnet, the paper's
 # replication data), so the network size, mean out-degrees, actor types and
