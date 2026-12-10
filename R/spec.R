@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-
 #' Model terms in a specification
 #'
 #' A specification can use any `ergm` term whose coefficients are fixed:

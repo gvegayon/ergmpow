@@ -22,5 +22,5 @@
 ^paper$
 ^vignettes/\.quarto$
 ^vignettes/.*_files$
-
 ^vignettes/.*_cache$
+^cran-comments\.md$

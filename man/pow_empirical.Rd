@@ -13,7 +13,7 @@ pow_empirical(
   cache_dir = pow_cache_dir(),
   timeout = 120,
   cl = NULL,
-  seed = 1L,
+  seed = NULL,
   verbose = FALSE,
   ncores = 1L,
   calibration = NULL,
@@ -36,7 +36,9 @@ estimates falls with \eqn{\sqrt{E}}.}
 \item{alpha}{Significance level of the Wald tests, and one minus the nominal
 coverage.}
 
-\item{cache_dir}{Directory for the fit cache, or \code{NULL} to disable caching.}
+\item{cache_dir}{Directory for the fit cache, or \code{NULL} to disable caching.
+Defaults to the option \code{ergmpow.cache_dir} or, when it is unset, to a
+folder in \code{\link[=tempdir]{tempdir()}}. Used only when \code{seed} is given.}
 
 \item{timeout}{Seconds allowed for fitting one model, passed to \code{pow_fit()},
 which kills the fit's R session at that point. A fit that times out counts
@@ -46,9 +48,11 @@ as failed. \code{Inf} disables the limit.}
 replicates on, for instance on an HPC system. Overrides \code{ncores}. See
 "Reproducibility, caching and parallelism".}
 
-\item{seed}{Base seed. Each (sample size, replicate) task derives its own
-seed from this, so results are reproducible and independent of the order
-tasks happen to complete in under parallel execution.}
+\item{seed}{Base seed, or \code{NULL} (the default) to set none. When given, each
+(sample size, replicate) task derives its own seed from it and calls
+\code{\link[=set.seed]{set.seed()}} with it, so results are reproducible and independent of the
+order tasks happen to complete in under parallel execution. See
+"Reproducibility, caching and parallelism".}
 
 \item{verbose}{Print progress.}
 
@@ -57,7 +61,8 @@ tasks happen to complete in under parallel execution.}
 
 \item{calibration}{For the regular ERGM, the result of \code{\link[=pow_calibrate]{pow_calibrate()}} for
 the same prior and \code{spec}. When \code{NULL}, the calibration is run with its
-default settings, from \code{seed}, so repeated calls agree.}
+default settings, from \code{seed} when it is given (without disturbing the
+session's random numbers), so repeated calls agree.}
 
 \item{...}{Passed to \code{\link[=pow_fit]{pow_fit()}}, and from there to \code{\link[ergm:ergm]{ergm::ergm()}} for the
 regular ERGM (for instance \code{control = ergm::control.ergm(...)} or
@@ -196,9 +201,15 @@ fit converges at all the function stops with the first failure message.
 \section{Reproducibility, caching and parallelism}{
 
 
-Each task sets its own seed, \code{seed * 1000003 + n * 1009 + r}, so results do
-not depend on the order tasks complete in, or on how many workers there are:
-the same call gives the same answer on a laptop and on a cluster.
+When \code{seed} is given, each task sets its own seed,
+\code{seed * 1000003 + n * 1009 + r}, so results do not depend on the order tasks
+complete in, or on how many workers there are: the same call gives the same
+answer on a laptop and on a cluster. This calls \code{\link[=set.seed]{set.seed()}}, so it also
+changes the random number stream of the session the tasks run in (yours,
+when they run sequentially). With \code{seed = NULL}, the default, no seed is set:
+the tasks draw from the session's (or each worker's) random number stream as
+it is, and a call that runs sequentially can be made reproducible by calling
+\code{\link[=set.seed]{set.seed()}} before it.
 
 The \eqn{|\texttt{n\_grid}| \times E} tasks are independent. By default they
 run one after the other. With \code{ncores} above one, a cluster of that many local
@@ -211,10 +222,15 @@ paths and \pkg{ergmpow} loaded for you, or an error saying it could not.
 \code{cache_dir} must be on a file system every worker can see if you want the
 cache to be shared.
 
-When \code{cache_dir} is not \code{NULL}, every task's result is stored under a key made
-of the prior, the specification, \eqn{n}, \eqn{r}, \code{seed}, the calibration,
-the arguments in \code{...}, \code{alpha} and \code{timeout}, so an interrupted run resumes where it stopped and a repeated
-call is free. Changing any of those inputs invalidates the entry.
+When \code{cache_dir} is not \code{NULL} and \code{seed} is given, every task's result is
+stored under a key made of the prior, the specification, \eqn{n}, \eqn{r},
+\code{seed}, the calibration, the arguments in \code{...}, \code{alpha} and \code{timeout}, so an
+interrupted run resumes where it stopped and a repeated call is free.
+Changing any of those inputs invalidates the entry. Without a seed a task's
+result is not determined by its inputs, so the cache is not used. By default
+the cache lives in a folder of the session's temporary directory, and so
+lasts until the R session ends; to keep it across sessions, set \code{cache_dir},
+or the option \code{ergmpow.cache_dir}, to a folder of your choice.
 
 Each fit also runs under a time limit in its own R session (see
 \code{\link[=pow_fit]{pow_fit()}}), so a single model that will not converge cannot stall a worker.
@@ -236,6 +252,6 @@ see \link{pow_terms}.
 prior <- pow_net_prior(size ~ uniform(20, 30), mean_degree ~ 3,
                        node('gender') ~ bernoulli(p = 0.5))
 spec  <- pow_spec(~ 0.8 * nodematch('gender'))
-pow_empirical(prior, spec, n_grid = c(5, 10), E = 5, cache_dir = NULL)
+pow_empirical(prior, spec, n_grid = c(5, 10), E = 5, seed = 1)
 }
 }

@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # de la Haye, Robins, Mohr & Wilson (2010) for `pow_studies`, sourced by
 # data-raw/pow_studies.R. The paper fits one ERGM (PNet) per friendship
 # network: three school year groups, each split into boys' and girls'

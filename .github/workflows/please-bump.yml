@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # Fails a PR that changes the package without a version that is new or still
 # unreleased. Configured in .github/please-bump.yaml.
 name: please-bump

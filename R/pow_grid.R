@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-
 #' Power over a grid of numbers of networks and network sizes
 #'
 #' Evaluates the power of each term's test, as in [pow_curve()], for every
@@ -41,6 +39,30 @@
 #' session's library paths and \pkg{ergmpow} is loaded on them for you (from
 #' source, if you have it loaded with `devtools::load_all()`), or an error says
 #' why that was not possible.
+#'
+#' Fine grids take a while. With the prior of the examples, every size from 20
+#' to 50 nodes for 1 to 20 networks takes a few minutes on four workers,
+#'
+#' ```r
+#' pow_grid(
+#'   net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE),
+#'   n         = 1:20,
+#'   net_sizes = 20:50,
+#'   ncores    = 4
+#' )
+#' ```
+#'
+#' and a larger study, 1 to 50 networks of 30 to 400 nodes, about 20 minutes:
+#'
+#' ```r
+#' pow_grid(
+#'   net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE) +
+#'     2 * mutual,
+#'   n         = 1:50,
+#'   net_sizes = 30:400,
+#'   ncores    = 4
+#' )
+#' ```
 #'
 #' @section Optional packages:
 #'
@@ -99,24 +121,16 @@
 #'   plot      = FALSE,
 #'   n_setups  = 10
 #' )
-#' }
 #'
-#' \dontrun{
-#' # Every size from 20 to 50, 1 to 20 networks: a few minutes
+#' # The same on two local workers, with a few more sizes; see "Parallelism"
+#' # for larger grids
 #' pow_grid(
 #'   net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE),
 #'   n         = 1:20,
-#'   net_sizes = 20:50,
-#'   ncores    = 4
-#' )
-#'
-#' # A larger study, 1 to 50 networks of 30 to 400 nodes: about 20 minutes
-#' pow_grid(
-#'   net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE) +
-#'     2 * mutual,
-#'   n         = 1:50,
-#'   net_sizes = 30:400,
-#'   ncores    = 4
+#'   net_sizes = seq(20, 50, by = 10),
+#'   plot      = FALSE,
+#'   ncores    = 2,
+#'   n_setups  = 10
 #' )
 #' }
 #' @export

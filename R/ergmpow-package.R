@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-
 #' @keywords internal
 "_PACKAGE"
 

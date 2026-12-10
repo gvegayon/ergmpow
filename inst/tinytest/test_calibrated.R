@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # Integration test of the regular ERGM's calibration: a prior with a target
 # mean degree and a fixed edges_logn -> pow_calibrate() -> pow_information() ->
 # pow_calc() and pow_curve(), with the edge count left free.

@@ -1,8 +1,21 @@
-<!-- Generated using AI (Claude). Not yet reviewed by a human. -->
-
 # ergmpow 0.2.0
 
+* Initial CRAN submission.
+
 ## Breaking changes
+
+* **`pow_empirical()` no longer sets a seed by default.** `seed` now defaults
+  to `NULL`, in which case no seed is set and the replicates draw from the
+  session's random numbers, so `set.seed()` before a sequential call makes it
+  reproducible. Passing a `seed` gives the previous behaviour: every task seeds
+  itself from it, with the same results sequentially and in parallel. The fit
+  cache is used only when `seed` is given, since only then is a result
+  determined by its inputs.
+
+* **The fit cache of `pow_empirical()` defaults to the session's temporary
+  directory**, a folder in `tempdir()`, instead of a `cache/` folder in the
+  working directory. Set `cache_dir`, or the option `ergmpow.cache_dir`, to
+  keep the cache across sessions.
 
 * **The regular (unconditional) ERGM is now the default.** `pow_net_prior()`
   gains `conditional = FALSE`. By default the networks are ERGMs with an
@@ -26,6 +39,21 @@
   conditional ERGM keeps the package's own estimator, whose settings are passed
   as `control = pow_control()`. In `pow_empirical()`, `control` likewise moves
   into `...`, which is passed to `pow_fit()`.
+
+## Packaging
+
+* The title is now "Power Analysis for Exponential-Family Random Graph
+  Models".
+
+* 'ergm' 4.7.5 or later is required, the oldest version the tests pass with.
+
+* Quarto, which builds the vignettes, is declared in `SystemRequirements`.
+
+* On CRAN the tests skip the longest checks (brute-force comparisons, parameter
+  recovery, clusters of workers) and use fewer replicates; they run in full
+  when `NOT_CRAN` is `"true"`, as with `make test` and in CI. The large
+  `pow_grid()` examples are now described in its help page instead of being
+  wrapped in `\dontrun{}`.
 
 ## New features
 
@@ -56,7 +84,7 @@
 
 ## Documentation
 
-* `vignette("how-power-is-calculated")`, the README and the help of `pow_information()`, `pow_curve()`, `pow_calc()` and `pow_grid()` now follow the paper describing the method: its notation ($P$ networks, $S$ sampled networks, $m$ simulated networks each, and the population information $\mathcal{N} = \{X, M, D\}$), the exact two-sided power function and the approximation the package reports, why the information equals the covariance of the sufficient statistics and how it relates to the MCMC-MLE Hessian, the calibration of `edges` across the prior, power as a function of network size, and the paper's simulation results with its advice on when to check analytic power with `pow_empirical()` (networks of fewer than about 50 nodes, especially when analytic power looks adequate). The edge count of a network is now written $e_i$ throughout, since $m$ is the number of simulated networks.
+* `vignette("how-power-is-calculated")`, the README and the help of `pow_information()`, `pow_curve()`, `pow_calc()` and `pow_grid()` now follow the paper describing the method: its notation ($P$ networks, $S$ sampled networks, $m$ simulated networks each, and the population information $\mathcal{N} = \{X, M, D\}$), the exact two-sided power function and the approximation the package reports, why the information equals the covariance of the sufficient statistics and how it relates to the MCMC-MLE Hessian, the calibration of `edges` across the prior, power as a function of network size, and the paper's simulation results (the simulation study is in <https://github.com/gvegayon/ergmpow-simulation-paper>) with its advice on when to check analytic power with `pow_empirical()` (networks of fewer than about 50 nodes, especially when analytic power looks adequate). The edge count of a network is now written $e_i$ throughout, since $m$ is the number of simulated networks.
 
 * Vignette equations render on the pkgdown site and in the installed package. The notation macros of `vignette("how-power-is-calculated")` are now raw LaTeX that pandoc expands at build time, instead of a math block that only some renderers understood, so most equations failed on the site. The installed vignettes use MathML, since quarto's vignette engine loads no math renderer, and the site uses MathJax.
 
@@ -154,7 +182,9 @@
   result through `calibration`, and `pow_calc()` and `pow_curve()` treat
   $\theta_e$ as a nuisance parameter. Priors without `edges_logn` behave as
   before. `pow_sim_networks()` and `pow_empirical()` do not support the new
-  mode yet. The design is in `design/calibrated-mean-degree.md`.
+  mode yet. The design is in
+  [`design/calibrated-mean-degree.md`](https://github.com/gvegayon/ergmpow/blob/main/design/calibrated-mean-degree.md)
+  in the GitHub repository.
 * A bare number in a prior formula is a fixed value: `mean_degree ~ 3` means
   `mean_degree ~ constant(3)`.
 
@@ -173,12 +203,10 @@
 * Equations render on the pkgdown site, in both the README and the reference
   pages (KaTeX), and so does the README's flowchart.
 * Scott Duxbury is added as an author.
-* The package has a hex sticker: a network jumping into a Mario-style POW
-  block over a power-analysis landscape (`man/figures/logo.png`, shown in the
-  README and on the pkgdown site; the editable source is
-  `man/figures/logo-svg.svg`).
+* The package has a hex sticker (`man/figures/logo.png`, shown in the README
+  and on the pkgdown site).
 
-# ergmpow 0.0.0.9000
+# ergmpow 0.0.1
 
 ## Bug fixes
 

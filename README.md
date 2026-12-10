@@ -1,7 +1,3 @@
-
-
-<!-- Sections "Method" and "Project history": Generated using AI (Claude). Not yet reviewed by a human. -->
-
 # ergmpow: Power calculation in Exponential-Family Random Graph Models <img src="man/figures/logo.png" align="right" height="200" alt="ergmpow hex sticker logo"/>
 
 <!-- badges: start -->

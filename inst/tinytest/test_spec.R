@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # pow_spec() through its public behaviour: what it accepts, what it rejects up
 # front, and how it prints. Which ergm terms work is decided by ergm against
 # networks from the prior, so that is tested through pow_calc() in

@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-
 #' Default value for `NULL`
 #'
 #' Returns `y` when `x` is `NULL`, otherwise `x`.

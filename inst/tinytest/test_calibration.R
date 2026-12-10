@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # Statistical validation is opt-in because these 200 fits are too expensive
 # for routine CRAN checks. Run with make test-slow, in the calibration CI job,
 # and before releases. The default suite still exercises pow_empirical().
@@ -16,15 +14,29 @@ prior <- pow_net_prior(
 
 # A null effect should be rejected at approximately the nominal alpha.
 null_spec <- pow_spec(~ 0 * nodematch('gender'))
-rn <- pow_empirical(prior, null_spec, n_grid = 15, E = 120, cache_dir = NULL,
-                    ncores = 2L)
+rn <- pow_empirical(
+  prior,
+  null_spec,
+  n_grid    = 15,
+  E         = 120,
+  cache_dir = NULL,
+  ncores    = 2L,
+  seed      = 1L
+)
 nm_n <- rn[rn$term == "nodematch.gender", ]
 ci <- binom.test(nm_n$rejects, nm_n$E_eff, 0.05)$conf.int
 expect_true(ci[1] <= 0.05 && ci[2] >= 0.05)
 
 # Power should rise with sample size.
 weak <- pow_spec(~ 0.45 * nodematch('gender'))
-rw <- pow_empirical(prior, weak, n_grid = c(3, 25), E = 40, cache_dir = NULL,
-                    ncores = 2L)
+rw <- pow_empirical(
+  prior,
+  weak,
+  n_grid    = c(3, 25),
+  E         = 40,
+  cache_dir = NULL,
+  ncores    = 2L,
+  seed      = 1L
+)
 pw <- rw[rw$term == "nodematch.gender", ]
 expect_true(pw$power[pw$n == 25] > pw$power[pw$n == 3])

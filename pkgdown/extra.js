@@ -1,5 +1,3 @@
-// Generated using AI (Claude). Not yet reviewed by a human.
-//
 // Draw ```mermaid blocks, which GitHub renders natively but pkgdown leaves as
 // <pre class="mermaid"><code>. Mermaid is fetched only on pages that have one.
 document.addEventListener("DOMContentLoaded", async () => {

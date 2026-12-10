@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-
 .PHONY: help docs check build install test test-slow site clean
 
 help:

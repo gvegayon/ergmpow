@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-
 # Distribution DSL ------------------------------------------------------------
 #
 # The right-hand side of every formula passed to pow_net_prior() is evaluated in

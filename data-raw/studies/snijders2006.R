@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # Snijders, Pattison, Robins & Handcock (2006) for `pow_studies`, sourced by
 # data-raw/pow_studies.R. The paper's application is Lazega's law firm: the
 # collaboration ties among its 36 partners, kept when both partners report

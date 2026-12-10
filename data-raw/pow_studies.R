@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # Builds `pow_studies`: published ERGM studies, with what is needed to compute
 # the power their designs had (see vignette("published-studies") and issue
 # #28). Only published numbers are used. Run from the package root:

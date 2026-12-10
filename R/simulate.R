@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-
 # Network generation ----------------------------------------------------------
 
 #' Draw a random graph with an exact edge count

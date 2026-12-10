@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-#
 # Integration test of the information-matrix workflow: prior -> design formula
 # -> pow_calc() / pow_curve(), checked against the brute-force pow_empirical().
 
@@ -75,12 +73,23 @@ expect_equal(pow_curve(attr(nul, "information"), n = 10, alpha = 0.05)$power[1L]
 # The point of the method: the standard error it predicts should match the one
 # obtained by actually fitting the model to simulated samples.
 
+# Fitting the samples takes a while, so this runs at home only (see
+# tests/tinytest.R), not on CRAN.
 spec <- pow_spec(~ 0.45 * nodematch('gender'))
-set.seed(3)
-se_info <- pow_curve(pow_information(net_desc, spec), n = 8)$se
-emp <- pow_empirical(net_desc, spec, n_grid = 8, E = 6, cache_dir = NULL,
-                     ncores = 2L)
-expect_true(abs(se_info / emp$mean_se - 1) < 0.25)
+if (at_home()) {
+  set.seed(3)
+  se_info <- pow_curve(pow_information(net_desc, spec), n = 8)$se
+  emp <- pow_empirical(
+    net_desc,
+    spec,
+    n_grid    = 8,
+    E         = 6,
+    cache_dir = NULL,
+    ncores    = 2L,
+    seed      = 1L
+  )
+  expect_true(abs(se_info / emp$mean_se - 1) < 0.25)
+}
 
 # ---- errors a user can act on ---------------------------------------------------
 
@@ -140,10 +149,20 @@ expect_error(do.call(pow_calc, c(list(race_desc ~ 0.3 * nodefactor('race')), fas
 
 # The brute-force fit estimates the same statistics, and agrees with the
 # information matrix on their standard errors.
-gspec <- pow_spec(~ -0.5 * gwdegree(0.5, fixed = TRUE) + 0.4 * nodematch('gender'))
-set.seed(5)
-gcurve <- pow_curve(pow_information(race_desc, gspec), n = 10)
-gemp <- pow_empirical(race_desc, gspec, n_grid = 10, E = 6, cache_dir = NULL)
-expect_equal(gemp$term, gcurve$term)
-expect_equal(gemp$truth, c(-0.5, 0.4))
-expect_true(all(abs(gcurve$se / gemp$mean_se - 1) < 0.35))
+# At home only, like the comparison above.
+if (at_home()) {
+  gspec <- pow_spec(~ -0.5 * gwdegree(0.5, fixed = TRUE) + 0.4 * nodematch('gender'))
+  set.seed(5)
+  gcurve <- pow_curve(pow_information(race_desc, gspec), n = 10)
+  gemp <- pow_empirical(
+    race_desc,
+    gspec,
+    n_grid    = 10,
+    E         = 6,
+    cache_dir = NULL,
+    seed      = 1L
+  )
+  expect_equal(gemp$term, gcurve$term)
+  expect_equal(gemp$truth, c(-0.5, 0.4))
+  expect_true(all(abs(gcurve$se / gemp$mean_se - 1) < 0.35))
+}

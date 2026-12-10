@@ -8,7 +8,6 @@ knitr:
   opts_chunk:
     collapse: true
     comment: "#>"
-    cache: true
 bibliography: 
   - references.bib
 html-math-method: mathml
@@ -21,7 +20,6 @@ Such a post-publication audit is one of the uses analytic power makes practical:
 ```{r}
 #| label: counts
 #| include: false
-#| cache: false
 library(ergmpow)
 n_papers  <- length(unique(tolower(unlist(lapply(pow_studies, `[[`, "doi")))))
 n_models  <- function(prefix) sum(startsWith(names(pow_studies), prefix))

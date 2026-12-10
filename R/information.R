@@ -1,5 +1,3 @@
-# Generated using AI (Claude). Not yet reviewed by a human.
-
 # Information-matrix power ------------------------------------------------------
 #
 # Power for a Wald test depends on the data only through the standard error of
