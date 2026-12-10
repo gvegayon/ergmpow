@@ -176,11 +176,17 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
          "conditions on each network's edge count.", call. = FALSE)
   }
 
-  if (is.null(sizes)) sizes <- pow_draw_sizes(prior, n_networks)
+  idx <- pow_draw_index(prior, n_networks)
+  if (is.null(sizes)) {
+    sizes <- pow_draw_sizes(prior, n_networks, idx)
+  } else if (pow_n_observed(prior) > 0L) {
+    stop("`sizes` cannot be given for a prior with observed values, whose ",
+         "networks have the sizes it states.", call. = FALSE)
+  }
   sizes <- as.integer(sizes)
   stopifnot(length(sizes) == n_networks)
 
-  edges <- pow_draw_edges(prior, sizes)
+  edges <- pow_draw_edges(prior, sizes, idx)
   directed <- prior$directed
   c_deg <- if (directed) 1 else 2
 
@@ -198,7 +204,7 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
       # In the conditional ERGM the starting graph fixes the edge count, and
       # `constraints = ~edges` preserves it for the whole simulation.
       base <- pow_random_graph(size, edges[i], directed = directed,
-                               attrs = pow_draw_attrs(prior, size))
+                               attrs = pow_draw_attrs(prior, size, idx[i]))
       theta <- pow_resolve_spec(spec, base)
       if (is.null(stat_names)) stat_names <- names(theta)
       if (!identical(names(theta), stat_names)) pow_stop_levels(stat_names, names(theta))

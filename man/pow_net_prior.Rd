@@ -8,9 +8,12 @@ pow_net_prior(..., directed = FALSE, conditional = FALSE)
 }
 \arguments{
 \item{...}{Two-sided formulas. The left-hand side must be \code{size},
-\code{mean_degree}, \code{edges_logn}, or \code{node('name')}; the right-hand side a
-distribution from \link{pow_distributions}, or a number for a fixed value.
-\code{size} and \code{mean_degree} are required. \code{edges_logn} takes a number, the
+\code{mean_degree}, \code{edges}, \code{edges_logn}, or \code{node('name')}; the right-hand
+side a distribution from \link{pow_distributions}, a number for a fixed value,
+or observed values (several values, a list, or \code{observed()}; see
+"Observed networks"). \code{size} and either \code{mean_degree} or \code{edges} are
+required, except that observed node attributes can stand in for \code{size}.
+\code{edges} takes known edge counts only. \code{edges_logn} takes a number, the
 fixed size adjustment of the regular ERGM (default -1); see "Two modes".}
 
 \item{directed}{Logical. Are the networks directed? Determines which model
@@ -22,8 +25,9 @@ count. See "Two modes".}
 }
 \value{
 An object of class \code{pow_net_prior}, a list with elements \code{size},
-\code{mean_degree}, \code{nodes} (a named list, possibly empty), \code{directed} and
-\code{edges_logn} (\code{NULL} in the conditional mode, a number otherwise).
+\code{mean_degree} (also when \code{edges} is given), \code{nodes} (a named list,
+possibly empty), \code{directed} and \code{edges_logn} (\code{NULL} in the conditional
+mode, a number otherwise).
 }
 \description{
 A power calculation for an ERGM needs prior information about the networks
@@ -76,7 +80,8 @@ network \eqn{i}:
 \itemize{
 \item \strong{Size.} \eqn{N_i = \max\{5, \mathrm{round}(S_i)\}} with
 \eqn{S_i \sim} \code{size}. The floor of five nodes is there because an ERGM on
-a handful of nodes is not estimable.
+a handful of nodes is not estimable. A fixed or observed size below five
+is an error rather than being raised.
 \item \strong{Mean degree.} In the regular ERGM, the target \eqn{k^*}: the starting
 graph of each simulation has about \eqn{k^* N_i / 2} edges, and the
 edge count then moves freely, set by the calibrated edges coefficient. In
@@ -94,6 +99,47 @@ Its density is \eqn{e_i / D_i \approx k_i / (N_i - 1)}.
 and networks. Nothing correlates attributes with ties except the model
 terms in the specification (for example \code{nodematch}).
 }
+
+Components with observed values are not drawn but taken from one of the
+observed networks; see the next section.
+}
+
+\section{Observed networks}{
+
+
+When the networks of a study are known, or partly known, their
+characteristics can be given exactly with \code{observed()} (see
+\link{pow_distributions}) instead of a distribution:
+\itemize{
+\item \code{size ~ observed(c(25, 40, 32, 18))}: the number of nodes of each network.
+\item \code{mean_degree ~ observed(c(4.8, 5.5, 5.3, 3.3))}, or the edge counts
+themselves, \code{edges ~ observed(c(60, 110, 85, 30))}, which need the sizes
+to be known and are turned into the mean degrees that reproduce them
+exactly. Either needs \code{conditional = TRUE}, where each network keeps its
+edge count; the regular ERGM has a single target mean degree instead.
+\item \code{node('party') ~ observed(list(party_1, party_2, ...))}: one vector per
+network, with one value per node. A single vector, \code{node('party') ~ observed(party)} or simply \code{node('party') ~ party}, is the attribute of a
+single network. Each network's vector must have as many values as the
+network has nodes, so \code{size} must then be fixed or observed, or left out,
+in which case the attributes give it.
+}
+
+Each network in a sample, and each sampled network of \code{\link[=pow_information]{pow_information()}},
+is one of the observed networks, with all of their values together: the
+size, edge count and attributes of network \eqn{j} stay paired, and several
+attributes of the same nodes keep their joint distribution (party and
+ideology, say). The networks are used in turn, from a random start, so a
+number of sampled networks (\code{n_setups}) that is a multiple of the number of
+observed networks weighs them all equally. Only the ties are simulated.
+Components given as distributions are still drawn, so observed sizes can be
+combined with attributes drawn from a distribution, for instance. Every
+\code{observed()} in a prior must describe the same networks, so they must all
+have the same length.
+
+A single observed network is the usual case for a study of one network: the
+power is then conditional on its size, edge count and attributes.
+\code{\link[=pow_grid]{pow_grid()}}, which changes the network size, does not accept observed
+attributes.
 
 In the conditional mode, the mean-degree prior is not a nuisance. Each
 network gets a mean degree
@@ -145,6 +191,24 @@ pow_net_prior(
   mean_degree    ~ uniform(3, 6),
   node('gender') ~ bernoulli(p = 0.5),
   conditional    = TRUE
+)
+
+# Four observed networks, their sizes and edge counts kept paired.
+pow_net_prior(
+  size           ~ observed(c(25, 40, 32, 18)),
+  edges          ~ observed(c(60, 110, 85, 30)),
+  node('gender') ~ bernoulli(p = 0.5),
+  conditional    = TRUE
+)
+
+# One observed network: its attributes, one value per node, keep their
+# joint distribution; the size is the number of values.
+party    <- c(0, 0, 0, 1, 1, 1, 1, 0)
+ideology <- c(-0.4, -0.5, -0.2, 0.5, 0.4, 0.6, 0.3, -0.1)
+pow_net_prior(
+  mean_degree      ~ 3,
+  node('party')    ~ party,
+  node('ideology') ~ ideology
 )
 }
 \seealso{

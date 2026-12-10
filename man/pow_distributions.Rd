@@ -41,6 +41,23 @@ both positive. Convenient for mean-degree priors; its mean is
 need not sum to one.}
 \item{\code{constant(value)}}{Degenerate: \eqn{X = } \code{value} always.}
 }
+
+One more is not a distribution but a set of known values, for networks
+whose characteristics are already known (see "Observed networks" in
+\code{\link[=pow_net_prior]{pow_net_prior()}}):
+
+\describe{
+\item{\code{observed(values)}}{The observed values, one per network. For \code{size}
+and \code{mean_degree}, a numeric vector with one number per network. For a
+node attribute, a list with one vector per network, holding one value
+per node; a single vector is the attribute of a single network. Network
+\eqn{j} takes the \eqn{j}-th entry of every \code{observed()} in the prior, so
+the values stay paired.}
+}
+
+A vector of several values on the right-hand side, or a list, is read as
+\code{observed()}: \code{node('party') ~ c(0, 0, 1, 1, 1)} is
+\code{node('party') ~ observed(c(0, 0, 1, 1, 1))}.
 }
 \examples{
 # A prior can use any of these on the right-hand side of a formula:

@@ -14,6 +14,16 @@
 #' for Goodreau et al., four models for Leifeld & Schneider, and six networks
 #' for de la Haye et al. An entry `ergmpow` cannot compute has no model.
 #'
+#' The large school of Goodreau et al. (`goodreau2009_large`, 1,461 nodes) is
+#' far bigger than the others (at most about 100 nodes). With the default MCMC
+#' settings of [pow_information()] its chains do not settle, so its standard
+#' errors come out too large and its power too low. Pass a larger burn-in to
+#' [pow_study_power()], for instance
+#' `pow_study_power(pow_studies$goodreau2009_large, burnin = 5e5)`, and check
+#' that the results no longer change when it grows; see "MCMC settings and
+#' large networks" in [pow_information()]. [pow_studies_power] was computed
+#' that way.
+#'
 #' @format A [pow_study_list]: a named list of [pow_study()] objects, one per
 #'   model. See [pow_study()] for the elements of each.
 #'

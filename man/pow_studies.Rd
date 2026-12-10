@@ -30,6 +30,16 @@ networks, is split into entries that share the citation and differ in
 \code{label}: boys' and girls' networks for Lubbers, a large and a small school
 for Goodreau et al., four models for Leifeld & Schneider, and six networks
 for de la Haye et al. An entry \code{ergmpow} cannot compute has no model.
+
+The large school of Goodreau et al. (\code{goodreau2009_large}, 1,461 nodes) is
+far bigger than the others (at most about 100 nodes). With the default MCMC
+settings of \code{\link[=pow_information]{pow_information()}} its chains do not settle, so its standard
+errors come out too large and its power too low. Pass a larger burn-in to
+\code{\link[=pow_study_power]{pow_study_power()}}, for instance
+\code{pow_study_power(pow_studies$goodreau2009_large, burnin = 5e5)}, and check
+that the results no longer change when it grows; see "MCMC settings and
+large networks" in \code{\link[=pow_information]{pow_information()}}. \link{pow_studies_power} was computed
+that way.
 }
 \examples{
 pow_studies

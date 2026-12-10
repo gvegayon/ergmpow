@@ -40,6 +40,13 @@
   as `control = pow_control()`. In `pow_empirical()`, `control` likewise moves
   into `...`, which is passed to `pow_fit()`.
 
+* **`constant()` takes a single value, and fixed sizes below five nodes are an
+  error.** A vector in `constant()` used to be recycled over the nodes, which
+  fixed node attributes only by accident; it is now an error that points to
+  `observed()`. `size ~ 4` used to give 5-node networks silently; a fixed or
+  observed size below five is now an error, while draws from a size
+  distribution are still raised to five (#36).
+
 ## Packaging
 
 * The title is now "Power Analysis for Exponential-Family Random Graph
@@ -57,6 +64,22 @@
 
 ## New features
 
+* **Observed networks in the prior** (#25, #36). `observed()` gives the known
+  values of each network: `size ~ observed(c(25, 40))`,
+  `mean_degree ~ observed(...)`, or the edge counts themselves with the new
+  `edges ~ observed(c(60, 110))`, and node attributes with one value per node,
+  `node('party') ~ observed(party)` for one network or a list of vectors for
+  several. A vector of several values, or a list, on the right-hand side means
+  `observed()`, so `node('party') ~ party` works. Each network drawn is one of
+  the observed networks, with all its values together, so sizes, edge counts
+  and attributes stay paired and correlated attributes keep their joint
+  distribution; only the ties are simulated. The observed networks are used in
+  turn. Sizes are checked against the attributes, and `size` can be left out
+  when observed attributes give it. Observed mean degrees and edge counts need
+  `conditional = TRUE`. Priors print observed values compactly, e.g.
+  `observed(1 network of 8 nodes)`. See "Observed networks" in
+  `?pow_net_prior`.
+
 * **`pow_calibrate()` is sturdier.** The values it tries bracket the edges
   coefficient; a Newton step that would leave the bracket goes to its midpoint,
   and draws that collapse to near-complete graphs count as too dense, so the
@@ -65,6 +88,13 @@
   could not be calibrated in 0.1.0 now are.
 
 ## Documentation
+
+* `?pow_information` has a section on MCMC settings for large networks: the
+  default `burnin` and `interval` are too short for networks of many hundreds
+  of nodes, whose standard errors then come out too large, and there is no
+  general rule for what is enough, so they should be increased until the
+  results stop changing. `?pow_studies` says the same of the large Goodreau
+  et al. school (#37).
 
 * The vignettes, README and reference pages describe the regular ERGM as the
   default, and the conditional mode as `conditional = TRUE`. The published
