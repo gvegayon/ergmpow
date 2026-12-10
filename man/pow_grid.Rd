@@ -68,10 +68,13 @@ This is how \code{ergmpow} gives power as a function of network size. The
 information depends on the number of nodes through the covariance of the
 statistics, so there is no closed form for the size that reaches a target
 power; the grid approximates it by computing power at successive sizes. A
-single network is the special case \code{n = 1}. Analytic power is least
-accurate for networks of fewer than about 50 nodes, especially dense ones,
-where it tends to be too generous: check such sizes with \code{\link[=pow_empirical]{pow_empirical()}}
-(see \code{vignette("how-power-is-calculated")}).
+single network is the special case \code{n = 1}, which gives the power of a
+single-network study at each size. \code{ergmpow} does not yet return the number
+of nodes such a study needs, the way \code{\link[=pow_calc]{pow_calc()}} returns a number of
+networks; extending it to that case is under consideration. Analytic power
+is least accurate for networks of fewer than about 50 nodes, especially
+dense ones, where it tends to be too generous: check such sizes with
+\code{\link[=pow_empirical]{pow_empirical()}} (see \code{vignette("how-power-is-calculated")}).
 
 With \code{plot = TRUE} the power curves of all the terms are drawn in one
 figure, which is easy to read for a parsimonious model and cluttered for one

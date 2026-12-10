@@ -2,6 +2,15 @@
 
 <!-- Sections "Method" and "Project history": Generated using AI (Claude). Not yet reviewed by a human. -->
 
+<!-- badges: start -->
+
+[![R-CMD-check](https://github.com/gvegayon/ergmpow/actions/workflows/R-CMD-check.yml/badge.svg)](https://github.com/gvegayon/ergmpow/actions/workflows/R-CMD-check.yml)
+[![pkgdown](https://github.com/gvegayon/ergmpow/actions/workflows/pkgdown.yaml/badge.svg)](https://github.com/gvegayon/ergmpow/actions/workflows/pkgdown.yaml)
+[![codecov](https://codecov.io/gh/gvegayon/ergmpow/branch/main/graph/badge.svg)](https://app.codecov.io/gh/gvegayon/ergmpow)
+[![R-universe](https://gvegayon.r-universe.dev/badges/ergmpow)](https://gvegayon.r-universe.dev/ergmpow)
+[![Dependencies](https://tinyverse.netlify.app/badge/ergmpow)](https://tinyverse.netlify.app/)
+<!-- badges: end -->
+
 # ergmpow: Power calculation in Exponential-Family Random Graph Models <img src="man/figures/logo.png" align="right" height="200" alt="ergmpow hex sticker logo"/>
 
 ## Overview
@@ -12,13 +21,32 @@ sizes you want to detect, it returns the number of networks you need to
 collect. It works for collections of independent, whole networks,
 directed or undirected, with nodal attributes. It does not (yet) cover
 egocentric designs, snowball sampling, or longitudinal models
-(TERGM/STERGM).
+(TERGM/STERGM). Nor does it yet give the number of nodes a
+single-network study needs, the way it gives the number of networks a
+multi-network study needs; `pow_grid()` with `n = 1` gives the power of
+one network at chosen sizes. We are considering extending `ergmpow` to
+that case.
 
 Any `ergm` term with fixed coefficients can be part of the
 specification, including curved terms such as
 `gwesp(0.5, fixed = TRUE)`. Power is computed from the Fisher
 information of the model, estimated by simulation, so no ERGM is fitted
 to simulated data (see “Method” below).
+
+## Installation
+
+`ergmpow` is built on
+[R-universe](https://gvegayon.r-universe.dev/ergmpow). Install the
+latest version with:
+
+``` r
+install.packages(
+  "ergmpow",
+  repos = c("https://gvegayon.r-universe.dev", "https://cloud.r-project.org")
+)
+```
+
+Or from GitHub with `remotes::install_github("gvegayon/ergmpow")`.
 
 ## Usage
 
@@ -188,8 +216,10 @@ $1 - \beta$, are
 
 $$
 \text{power}_k(P) = \Phi\left(\frac{|\theta_k|}{\sigma_k(P)} - z_{1-\alpha/2}\right),
-\qquad
-P^{\ast}_k = \frac{(z_{1-\alpha/2} + z_{1-\beta})^2\, v_k}{\theta_k^2}
+$$
+
+$$
+P^{\ast}_k = \frac{(z_{1-\alpha/2} + z_{1-\beta})^2\, v_k}{\theta_k^2}.
 $$
 
 The study needs the largest of these, $\max_k P_k^{\ast}$ (the functions
@@ -210,7 +240,8 @@ flowchart LR
 **Power by network size.** The information depends on the number of
 nodes, so there is no closed form for the network size that reaches a
 target power. `pow_grid()` computes power at successive sizes and
-numbers of networks instead.
+numbers of networks instead. A dedicated calculation of the number of
+nodes for a single-network study is not available yet.
 
 **Why this approach.** In a simulation study over networks of 15 to 500
 nodes, mean degrees of 3 to 12 and samples of 5 to 40 networks, with

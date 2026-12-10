@@ -22,7 +22,7 @@ html-math-method: mathml
 \renewcommand{\t}[1]{\transpose{#1}}
 \newcommand{\Cov}[2]{{\mathrm{Cov}_{#1}\left(#2\right)}}
 \newcommand{\Covhat}[2]{{\widehat{\mathrm{Cov}}_{#1}\left(#2\right)}}
-\newcommand{\isone}[1]{{\boldsymbol{1}\left\{ #1 \right\}}}
+\newcommand{\isone}[1]{{\mathbf{1}\left\{ #1 \right\}}}
 \newcommand{\loglik}[1]{l\left(#1\right)}
 \newcommand{\Hessian}[2]{\frac{\partial^2}{\partial#1\,\partial\t{#1}}#2}
 \newcommand{\Info}[2][]{I_{#1}\left(#2\right)}
@@ -37,7 +37,7 @@ html-math-method: mathml
 \newcommand{\GRAPH}[1][]{\mathcal{Y}_{#1}}
 \newcommand{\Indepvar}{X}
 \newcommand{\indepvar}{x}
-\newcommand{\params}{\boldsymbol{\theta}}
+\newcommand{\params}{\theta}
 \newcommand{\normconst}[1]{\eta\left(#1\right)}
 
 `ergmpow` computes the power of an exponential random graph model (ERGM) fitted to a sample of networks, and the number of networks a study needs to reach a target power. It does so analytically, with Wald asymptotics: the variance of the estimates comes from the Fisher information of the model, and the information of an ERGM equals the variance--covariance matrix of its sufficient statistics, which can be estimated by simulation. Power then follows in closed form, without fitting a single ERGM. A calculation takes seconds where empirical power, which fits a model to each of many simulated samples, can take hundreds of hours [see @krivitsky2023tale; @vegayon2023power for empirical power in samples of small networks].
@@ -224,7 +224,7 @@ grid <- pow_grid(
 )
 ```
 
-The grid answers whether a study is better off with more networks or with larger ones, and a single network is the special case $P = 1$. An alternative is to minimize the squared difference between the target power and the power at each candidate size; `ergmpow` does not implement it.
+The grid answers whether a study is better off with more networks or with larger ones, and a single network is the special case $P = 1$. `ergmpow` does not yet return the number of nodes a single-network study needs, the way `pow_calc()` returns a number of networks; we are considering extending it to that case. An alternative is to minimize the squared difference between the target power and the power at each candidate size; `ergmpow` does not implement it.
 
 ## Check Monte Carlo precision
 
