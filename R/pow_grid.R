@@ -78,9 +78,9 @@
 #'   `net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE)`,
 #'   where `net_desc` comes from [pow_net_prior()] and the right-hand side
 #'   follows the rules of [pow_spec()]. The prior's own size distribution is
-#'   ignored: each size in `net_sizes` takes its place. Node attributes with
-#'   observed values (see [pow_net_prior()]) fix the size, so they are an
-#'   error here.
+#'   ignored: each size in `net_sizes` takes its place. Node attributes given
+#'   node by node (see "Fixed values" in [pow_net_prior()]) fix the size, so
+#'   they are an error here.
 #' @param n Numbers of networks (sample sizes) to evaluate the power at.
 #' @param net_sizes Network sizes (numbers of nodes) to evaluate the power at.
 #'   Sizes below five are raised to five, as in [pow_net_prior()].
@@ -165,11 +165,12 @@ pow_grid <- function(
          call. = FALSE)
   }
   spec <- pow_parse_spec(x[[3L]], env = environment(x))
-  fixed <- names(Filter(function(d) identical(d$name, "observed"), prior$nodes))
+  fixed <- names(Filter(pow_per_node, prior$nodes))
   if (length(fixed)) {
-    stop("`pow_grid()` varies the network size, which the observed values of ",
-         paste0("`node('", fixed, "')`", collapse = ", "), " fix. Use ",
-         "pow_curve() for power at the observed networks.", call. = FALSE)
+    stop("`pow_grid()` varies the network size, which the values of ",
+         paste0("`node('", fixed, "')`", collapse = ", "), ", one per node, ",
+         "fix. Use pow_curve() for power at the networks they describe.",
+         call. = FALSE)
   }
 
   # Checked now rather than after a long run, so that a missing package costs
@@ -182,7 +183,7 @@ pow_grid <- function(
 
   # Power at every `n` for one network size.
   one_size <- function(size, ...) {
-    prior$size <- pow_dist_make("constant", size)
+    prior$size <- pow_dist_make("fixed", size)
     out <- pow_information(prior, spec, ...) |> pow_curve(n = n, alpha = alpha)
     out$net_size <- size
     out

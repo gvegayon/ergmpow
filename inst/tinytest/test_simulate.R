@@ -139,7 +139,7 @@ expect_true(all(attr(dn, "mean_degree") > 8.5))
 
 # Mean degree, not density, is held across sizes: networks of 10 and of 100
 # nodes get the same number of ties per node, so the larger is far sparser.
-hetero <- pow_net_prior(size ~ uniform(10, 100), mean_degree ~ constant(4),
+hetero <- pow_net_prior(size ~ uniform(10, 100), mean_degree ~ 4,
                         node('gender') ~ bernoulli(p = 0.5), conditional = TRUE)
 hn <- pow_sim_networks(hetero, spec, n_networks = 2, sizes = c(10, 100))
 expect_equal(attr(hn, "mean_degree"), c(4, 4))

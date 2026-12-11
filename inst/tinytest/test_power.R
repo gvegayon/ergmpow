@@ -167,7 +167,7 @@ expect_true(attr(pow_fit(tn, spec, timeout = Inf), "converged"))
 # A prior that can only produce empty networks fails every task as degenerate.
 # Those failures must be cached, or a resumed run repeats all the work.
 
-dprior <- pow_net_prior(size ~ uniform(30, 30), mean_degree ~ constant(0),
+dprior <- pow_net_prior(size ~ uniform(30, 30), mean_degree ~ 0,
                         node('gender') ~ bernoulli(p = 0.5), conditional = TRUE)
 dspec <- pow_spec(~ 0.5 * nodematch('gender'))
 dd <- tempfile("ergmpow-degenerate-"); dir.create(dd)

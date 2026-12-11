@@ -40,11 +40,11 @@
   as `control = pow_control()`. In `pow_empirical()`, `control` likewise moves
   into `...`, which is passed to `pow_fit()`.
 
-* **`constant()` takes a single value, and fixed sizes below five nodes are an
-  error.** A vector in `constant()` used to be recycled over the nodes, which
-  fixed node attributes only by accident; it is now an error that points to
-  `observed()`. `size ~ 4` used to give 5-node networks silently; a fixed or
-  observed size below five is now an error, while draws from a size
+* **`constant()` is deprecated, and fixed sizes below five nodes are an
+  error.** A fixed value is now written as itself (`size ~ 30`); `constant(x)`
+  still works, with a warning. Priors built with 0.1.0, such as those in
+  `pow_studies`, keep working. `size ~ 4` used to give 5-node networks
+  silently; a fixed size below five is now an error, while draws from a size
   distribution are still raised to five (#36).
 
 ## Packaging
@@ -64,21 +64,21 @@
 
 ## New features
 
-* **Observed networks in the prior** (#25, #36). `observed()` gives the known
-  values of each network: `size ~ observed(c(25, 40))`,
-  `mean_degree ~ observed(...)`, or the edge counts themselves with the new
-  `edges ~ observed(c(60, 110))`, and node attributes with one value per node,
-  `node('party') ~ observed(party)` for one network or a list of vectors for
-  several. A vector of several values, or a list, on the right-hand side means
-  `observed()`, so `node('party') ~ party` works. Each network drawn is one of
-  the observed networks, with all its values together, so sizes, edge counts
-  and attributes stay paired and correlated attributes keep their joint
-  distribution; only the ties are simulated. The observed networks are used in
-  turn. Sizes are checked against the attributes, and `size` can be left out
-  when observed attributes give it. Observed mean degrees and edge counts need
-  `conditional = TRUE`. Priors print observed values compactly, e.g.
-  `observed(1 network of 8 nodes)`. See "Observed networks" in
-  `?pow_net_prior`.
+* **Fixed values in the prior** (#25, #36). Plain values on the right-hand
+  side are used as given rather than drawn: one for every network
+  (`size ~ 30`), one per network (`size ~ c(25, 40)`,
+  `mean_degree ~ c(4.8, 5.5)`, or the edge counts themselves with the new
+  `edges ~ c(60, 110)`), and, for node attributes, one value per node
+  (`node('party') ~ party` for one network, a list of vectors for several).
+  Each network drawn is one of the networks the values describe, with all its
+  values together, so sizes, edge counts and attributes stay paired and
+  correlated attributes keep their joint distribution; only the ties are
+  simulated. Values that describe one network apply to every network, and the
+  networks are used in turn. Sizes are checked against the node values, and
+  `size` can be left out when they give it. One mean degree or edge count per
+  network needs `conditional = TRUE`. Priors print several values as
+  `c(25, 40)` and node values as `<one value per node: 1 network of 8 nodes>`.
+  See "Fixed values" in `?pow_net_prior`.
 
 * **`pow_calibrate()` is sturdier.** The values it tries bracket the edges
   coefficient; a Newton step that would leave the bracket goes to its midpoint,

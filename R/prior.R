@@ -25,37 +25,59 @@ new_pow_dist <- function(name, sampler, args) {
 
 #' @export
 format.pow_dist <- function(x, ...) {
-  if (identical(x$name, "observed")) return(pow_format_observed(x$args$value))
+  if (pow_is_fixed(x)) return(pow_format_fixed(x$args$value))
   a <- paste(names(x$args), unlist(lapply(x$args, function(z) {
     paste(format(z, digits = 3), collapse = ", ")
   })), sep = " = ", collapse = ", ")
   paste0(x$name, "(", a, ")")
 }
 
-#' Format the values of `observed()`
+#' Fixed values: given in the prior rather than drawn
 #'
-#' One number per network for `size` and `mean_degree`, listed (the first few
-#' when there are many); one vector per network for a node attribute, given by
-#' the number of networks and their sizes.
+#' `value` holds the values as given: for `size`, `mean_degree` and `edges` a
+#' vector, one value per network or a single value for every network; for a
+#' node attribute, a list with one vector per network (see pow_check_node()).
+#' The sampler is only a fallback: the draw functions pick the values by
+#' network.
 #' @noRd
-pow_format_observed <- function(v) {
+new_pow_fixed <- function(value) {
+  new_pow_dist("fixed", function(k) rep_len(value, k), list(value = value))
+}
+
+#' Is a component fixed values? (`constant` is their name in priors built by
+#' ergmpow 0.1.0.)
+#' @noRd
+pow_is_fixed <- function(d) !is.null(d) && d$name %in% c("fixed", "constant")
+
+#' Format fixed values
+#'
+#' As they would be written, `c(25, 40)` (the first few when there are many).
+#' Node values are summarized by the number of networks and their sizes.
+#' @noRd
+pow_format_fixed <- function(v) {
   if (is.list(v)) {
     n <- lengths(v)
+    if (all(n == 1L)) return(pow_format_fixed(unlist(v)))
     sz <- if (length(n) > 5L) {
       paste0(paste(n[1:4], collapse = ", "), ", ..., ", n[length(n)])
     } else {
       paste(n, collapse = ", ")
     }
     return(paste0(
-      "observed(", length(v), if (length(v) == 1L) " network" else " networks",
-      " of ", sz, " nodes)"
+      "<one value per node: ", length(v),
+      if (length(v) == 1L) " network" else " networks", " of ", sz, " nodes>"
     ))
   }
-  shown <- format(v, digits = 3, trim = TRUE)
+  shown <- if (is.numeric(v)) {
+    format(v, digits = 3, trim = TRUE)
+  } else {
+    encodeString(as.character(v), quote = "'")
+  }
+  if (length(shown) == 1L) return(shown)
   if (length(shown) > 6L) {
     shown <- c(shown[1:4], "...", shown[length(shown)])
   }
-  paste0("observed(", paste(shown, collapse = ", "), ")")
+  paste0("c(", paste(shown, collapse = ", "), ")")
 }
 
 #' @export
@@ -97,25 +119,14 @@ print.pow_dist <- function(x, ...) {
 #'   \item{`categorical(probs)`}{On \eqn{\{1, \dots, K\}} with
 #'     \eqn{K} = `length(probs)`, \eqn{P(X = k) = p_k / \sum_j p_j}, so `probs`
 #'     need not sum to one.}
-#'   \item{`constant(value)`}{Degenerate: \eqn{X = } `value` always.}
 #' }
 #'
-#' One more is not a distribution but a set of known values, for networks
-#' whose characteristics are already known (see "Observed networks" in
-#' [pow_net_prior()]):
-#'
-#' \describe{
-#'   \item{`observed(values)`}{The observed values, one per network. For `size`
-#'     and `mean_degree`, a numeric vector with one number per network. For a
-#'     node attribute, a list with one vector per network, holding one value
-#'     per node; a single vector is the attribute of a single network. Network
-#'     \eqn{j} takes the \eqn{j}-th entry of every `observed()` in the prior, so
-#'     the values stay paired.}
-#' }
-#'
-#' A vector of several values on the right-hand side, or a list, is read as
-#' `observed()`: `node('party') ~ c(0, 0, 1, 1, 1)` is
-#' `node('party') ~ observed(c(0, 0, 1, 1, 1))`.
+#' Instead of a distribution, the right-hand side can be plain values, used as
+#' given rather than drawn: a number (`size ~ 30`), one number per network
+#' (`size ~ c(25, 40)`), or, for a node attribute, one value per node
+#' (`node('party') ~ party`). See "Fixed values" in [pow_net_prior()].
+#' `constant(x)`, from earlier versions, still works but is deprecated: write
+#' `x`.
 #'
 #' @name pow_distributions
 #' @return An object of class `pow_dist`.
@@ -163,13 +174,19 @@ pow_inline_vars <- function(x, env) {
 
 pow_dist_env <- function() {
   # Arithmetic, `c()` and `list()` are needed to write `normal(-1, 2)`,
-  # `uniform(1/10, 1/5)`, `categorical(c(0.5, 0.3, 0.2))` or
-  # `observed(list(c(0, 1, 1), c(1, 0, 0, 1)))`. They live in a parent environment so the
+  # `uniform(1/10, 1/5)`, `categorical(c(0.5, 0.3, 0.2))` or fixed values such as
+  # `list(c(0, 1, 1), c(1, 0, 0, 1))`. They live in a parent environment so the
   # distributions stay the only things listed as "available" in error messages,
   # while anything else (a typo, an arbitrary function) is still not found.
   ops <- new.env(parent = emptyenv())
   for (nm in c("+", "-", "*", "/", "^", "(", ":", "c", "list", "[", "[[", "$")) {
     assign(nm, get(nm, envir = baseenv()), envir = ops)
+  }
+  # Deprecated: a fixed value is now written as itself.
+  ops$constant <- function(value) {
+    warning("`constant()` is deprecated: write the value itself, as in ",
+            "`size ~ 30`.", call. = FALSE)
+    value
   }
   e <- new.env(parent = ops)
 
@@ -215,26 +232,6 @@ pow_dist_env <- function() {
                  function(k) sample.int(length(probs), k, TRUE, prob = probs),
                  list(probs = probs))
   }
-  e$constant <- function(value) {
-    if (length(value) != 1L) {
-      stop("`constant()` takes a single value; for one value per network, or ",
-           "per node, use `observed()`")
-    }
-    new_pow_dist("constant", function(k) rep(value, length.out = k),
-                 list(value = value))
-  }
-  # Known values, one per network. pow_net_prior() checks them against the
-  # left-hand side, and the draw functions pick them by network (see
-  # pow_draw_index()); the sampler, which resamples the networks, is only a
-  # fallback.
-  e$observed <- function(values) {
-    if (!length(values)) stop("`observed()` needs at least one value.")
-    new_pow_dist(
-      "observed",
-      function(k) values[sample.int(length(values), k, replace = TRUE)],
-      list(value = values)
-    )
-  }
   e
 }
 
@@ -272,14 +269,15 @@ pow_dist_env <- function() {
 #'   conditional on that edge count. There is no edges coefficient, so
 #'   `edges_logn` cannot be given. This is described in the next section.
 #'
-#' A bare number on the right-hand side is a fixed value: `mean_degree ~ 3` is
-#' `mean_degree ~ constant(3)`.
+#' Plain values on the right-hand side are fixed rather than drawn:
+#' `mean_degree ~ 3` gives every network a mean degree of 3. See "Fixed
+#' values".
 #'
 #' Variables are looked up where the formula is written, so a prior can be
 #' built inside a loop or a function: with `n <- 50`, `size ~ uniform(n, 2 * n)`
 #' and `node(attr) ~ bernoulli(p)` work as expected. Only the distributions of
-#' [pow_distributions], arithmetic, `c()` and indexing (`x[i]`, `x[[i]]`,
-#' `x$name`) can be called; any other function is an error.
+#' [pow_distributions], arithmetic, `c()`, `list()` and indexing (`x[i]`,
+#' `x[[i]]`, `x$name`) can be called; any other function is an error.
 #'
 #' @section What is drawn, and how it is used:
 #'
@@ -288,8 +286,8 @@ pow_dist_env <- function() {
 #'
 #' * **Size.** \eqn{N_i = \max\{5, \mathrm{round}(S_i)\}} with
 #'   \eqn{S_i \sim} `size`. The floor of five nodes is there because an ERGM on
-#'   a handful of nodes is not estimable. A fixed or observed size below five
-#'   is an error rather than being raised.
+#'   a handful of nodes is not estimable. A fixed size below five is an error
+#'   rather than being raised.
 #' * **Mean degree.** In the regular ERGM, the target \eqn{k^*}: the starting
 #'   graph of each simulation has about \eqn{k^* N_i / 2} edges, and the
 #'   edge count then moves freely, set by the calibrated edges coefficient. In
@@ -307,44 +305,7 @@ pow_dist_env <- function() {
 #'   and networks. Nothing correlates attributes with ties except the model
 #'   terms in the specification (for example `nodematch`).
 #'
-#' Components with observed values are not drawn but taken from one of the
-#' observed networks; see the next section.
-#'
-#' @section Observed networks:
-#'
-#' When the networks of a study are known, or partly known, their
-#' characteristics can be given exactly with `observed()` (see
-#' [pow_distributions]) instead of a distribution:
-#'
-#' * `size ~ observed(c(25, 40, 32, 18))`: the number of nodes of each network.
-#' * `mean_degree ~ observed(c(4.8, 5.5, 5.3, 3.3))`, or the edge counts
-#'   themselves, `edges ~ observed(c(60, 110, 85, 30))`, which need the sizes
-#'   to be known and are turned into the mean degrees that reproduce them
-#'   exactly. Either needs `conditional = TRUE`, where each network keeps its
-#'   edge count; the regular ERGM has a single target mean degree instead.
-#' * `node('party') ~ observed(list(party_1, party_2, ...))`: one vector per
-#'   network, with one value per node. A single vector, `node('party') ~
-#'   observed(party)` or simply `node('party') ~ party`, is the attribute of a
-#'   single network. Each network's vector must have as many values as the
-#'   network has nodes, so `size` must then be fixed or observed, or left out,
-#'   in which case the attributes give it.
-#'
-#' Each network in a sample, and each sampled network of [pow_information()],
-#' is one of the observed networks, with all of their values together: the
-#' size, edge count and attributes of network \eqn{j} stay paired, and several
-#' attributes of the same nodes keep their joint distribution (party and
-#' ideology, say). The networks are used in turn, from a random start, so a
-#' number of sampled networks (`n_setups`) that is a multiple of the number of
-#' observed networks weighs them all equally. Only the ties are simulated.
-#' Components given as distributions are still drawn, so observed sizes can be
-#' combined with attributes drawn from a distribution, for instance. Every
-#' `observed()` in a prior must describe the same networks, so they must all
-#' have the same length.
-#'
-#' A single observed network is the usual case for a study of one network: the
-#' power is then conditional on its size, edge count and attributes.
-#' [pow_grid()], which changes the network size, does not accept observed
-#' attributes.
+#' Fixed values are not drawn; see the next section.
 #'
 #' In the conditional mode, the mean-degree prior is not a nuisance. Each
 #' network gets a mean degree
@@ -355,6 +316,45 @@ pow_dist_env <- function() {
 #' sampling fragile, and means effect sizes are interpreted given the number of
 #' edges. The flip side is that `edges` is not a parameter of the model and
 #' cannot be given an effect size in [pow_spec()].
+#'
+#' @section Fixed values:
+#'
+#' Instead of a distribution, any part of the prior can be given as plain
+#' values, used as given. That is how a design value is set (networks of 30
+#' nodes) and how known networks are described, when the networks of a study
+#' are known or partly known:
+#'
+#' * `size ~ 30` gives every network 30 nodes; `size ~ c(25, 40, 32, 18)` gives
+#'   the number of nodes of each of four networks.
+#' * `mean_degree ~ c(4.8, 5.5, 5.3, 3.3)` gives the mean degree of each
+#'   network; `edges ~ c(60, 110, 85, 30)` gives their edge counts instead,
+#'   which need the sizes to be fixed too and are turned into the mean degrees
+#'   that reproduce them exactly. One value per network needs
+#'   `conditional = TRUE`, where each network keeps its edge count; the regular
+#'   ERGM has a single target mean degree.
+#' * `node('party') ~ party`, a vector with one value per node, gives the
+#'   attribute of a network; `node('party') ~ list(party_1, party_2)` gives
+#'   one such vector per network. A single value, `node('x') ~ 1`, is the same
+#'   for every node. A network's vector must have as many values as the network
+#'   has nodes, so `size` must then be fixed too, or left out, in which case
+#'   the attributes give it.
+#'
+#' Values that describe one network (a single number, or one vector of node
+#' values) apply to every network. Values with one entry per network must all
+#' describe the same networks, so they must have the same length. Each network
+#' in a sample, and each sampled network of [pow_information()], is then one
+#' of those networks, with all of its values together: the size, edge count
+#' and attributes of network \eqn{j} stay paired, and several attributes of the
+#' same nodes keep their joint distribution (party and ideology, say). The
+#' networks are used in turn, from a random start, so a number of sampled
+#' networks (`n_setups`) that is a multiple of their number weighs them all
+#' equally. Only the ties are simulated, and the parts of the prior given as
+#' distributions are still drawn.
+#'
+#' A single known network is the usual case for a study of one network: the
+#' power is then conditional on its size, edge count and attributes.
+#' [pow_grid()], which changes the network size, does not accept attributes
+#' given node by node.
 #'
 #' @section Why mean degree and not density:
 #'
@@ -380,11 +380,10 @@ pow_dist_env <- function() {
 #'
 #' @param ... Two-sided formulas. The left-hand side must be `size`,
 #'   `mean_degree`, `edges`, `edges_logn`, or `node('name')`; the right-hand
-#'   side a distribution from [pow_distributions], a number for a fixed value,
-#'   or observed values (several values, a list, or `observed()`; see
-#'   "Observed networks"). `size` and either `mean_degree` or `edges` are
-#'   required, except that observed node attributes can stand in for `size`.
-#'   `edges` takes known edge counts only. `edges_logn` takes a number, the
+#'   side a distribution from [pow_distributions], or fixed values (see
+#'   "Fixed values"). `size` and either `mean_degree` or `edges` are required,
+#'   except that node attributes given node by node can stand in for `size`.
+#'   `edges` takes fixed edge counts only. `edges_logn` takes a number, the
 #'   fixed size adjustment of the regular ERGM (default -1); see "Two modes".
 #' @param directed Logical. Are the networks directed? Determines which model
 #'   terms are valid (`mutual`, for instance, needs directed networks).
@@ -418,16 +417,16 @@ pow_dist_env <- function() {
 #'   conditional    = TRUE
 #' )
 #'
-#' # Four observed networks, their sizes and edge counts kept paired.
+#' # Four known networks, their sizes and edge counts kept paired.
 #' pow_net_prior(
-#'   size           ~ observed(c(25, 40, 32, 18)),
-#'   edges          ~ observed(c(60, 110, 85, 30)),
+#'   size           ~ c(25, 40, 32, 18),
+#'   edges          ~ c(60, 110, 85, 30),
 #'   node('gender') ~ bernoulli(p = 0.5),
 #'   conditional    = TRUE
 #' )
 #'
-#' # One observed network: its attributes, one value per node, keep their
-#' # joint distribution; the size is the number of values.
+#' # One known network: its attributes, one value per node, keep their joint
+#' # distribution; the size is the number of values.
 #' party    <- c(0, 0, 0, 1, 1, 1, 1, 0)
 #' ideology <- c(-0.4, -0.5, -0.2, 0.5, 0.4, 0.6, 0.3, -0.1)
 #' pow_net_prior(
@@ -475,14 +474,11 @@ pow_net_prior <- function(..., directed = FALSE, conditional = FALSE) {
              paste(sort(ls(env)), collapse = ", "), ".", call. = FALSE)
       }
     )
-    # A bare number is a fixed value: `mean_degree ~ 3` is `constant(3)`. Several
-    # values, or a list, are observed ones: `node('x') ~ c(0, 1, 1)` is
-    # `observed(c(0, 1, 1))`.
-    if (is.numeric(dist) && length(dist) == 1L && is.finite(dist)) {
-      dist <- env$constant(dist)
-    } else if (!inherits(dist, "pow_dist") && length(dist) > 1L &&
-               (is.atomic(dist) || is.factor(dist) || is.list(dist))) {
-      dist <- env$observed(dist)
+    # Plain values are fixed: `mean_degree ~ 3`, `size ~ c(25, 40)`,
+    # `node('x') ~ c(0, 1, 1, 0, 1)`. The checks below read them by side.
+    if (!inherits(dist, "pow_dist") && length(dist) >= 1L &&
+        (is.atomic(dist) || is.factor(dist) || is.list(dist))) {
+      dist <- new_pow_fixed(dist)
     }
     if (!inherits(dist, "pow_dist")) {
       stop("The right-hand side of `", deparse(f), "` is not a distribution.",
@@ -496,8 +492,9 @@ pow_net_prior <- function(..., directed = FALSE, conditional = FALSE) {
     } else if (is.symbol(lhs) && identical(as.character(lhs), "edges")) {
       edges <- dist
     } else if (is.symbol(lhs) && identical(as.character(lhs), "edges_logn")) {
-      if (dist$name != "constant" || !is.numeric(dist$args$value) ||
-          length(dist$args$value) != 1L) {
+      v <- dist$args$value
+      if (!pow_is_fixed(dist) || !is.numeric(v) || length(v) != 1L ||
+          !is.finite(v)) {
         stop("`edges_logn` is a fixed coefficient, not a distribution: give a ",
              "number, as in `edges_logn ~ -1`.", call. = FALSE)
       }
@@ -524,13 +521,13 @@ pow_net_prior <- function(..., directed = FALSE, conditional = FALSE) {
     }
   }
 
-  size <- pow_check_observed(size, mean_degree, nodes)
+  size <- pow_check_fixed(size, mean_degree, nodes)
   if (!is.null(edges)) {
     if (!is.null(mean_degree)) {
       stop("Give either `mean_degree` or `edges`, not both.", call. = FALSE)
     }
     mean_degree <- pow_edges_to_mean_degree(edges, size, directed)
-    size <- pow_check_observed(size, mean_degree, nodes)
+    size <- pow_check_fixed(size, mean_degree, nodes)
   }
   if (is.null(mean_degree)) {
     stop("A `mean_degree ~ ...` formula is required.", call. = FALSE)
@@ -544,13 +541,14 @@ pow_net_prior <- function(..., directed = FALSE, conditional = FALSE) {
     }
   } else {
     k <- mean_degree$args$value
-    if (mean_degree$name != "constant" || !is.numeric(k) || length(k) != 1L ||
+    if (!pow_is_fixed(mean_degree) || !is.numeric(k) || length(k) != 1L ||
         k <= 0) {
       stop("In the regular (unconditional) ERGM the mean degree is the target ",
            "the edges coefficient is calibrated to, so it must be a single ",
            "positive number, as in `mean_degree ~ 3`; got `",
            format(mean_degree), "`. To give each network its own mean degree ",
-           "(or edge count), drawn from a distribution or observed, use ",
+           "(or edge count), drawn from a distribution or one value per ",
+           "network, use ",
            "`conditional = TRUE`, which conditions every network on its own ",
            "edge count.", call. = FALSE)
     }
@@ -598,16 +596,16 @@ new_pow_net_prior <- function(
 
 #' Check a `size` component
 #'
-#' Fixed and observed sizes must be whole numbers of at least five nodes: the
-#' floor that drawn sizes are raised to is applied silently only to draws from
-#' a distribution.
+#' Fixed sizes must be whole numbers of at least five nodes: the floor that
+#' drawn sizes are raised to is applied silently only to draws from a
+#' distribution.
 #' @noRd
 pow_check_size <- function(dist) {
-  if (!dist$name %in% c("constant", "observed")) return(dist)
+  if (!pow_is_fixed(dist)) return(dist)
   v <- dist$args$value
   if (!is.numeric(v) || anyNA(v) || any(!is.finite(v)) ||
       any(v != round(v))) {
-    stop("A fixed or observed `size` must be whole numbers of nodes; got `",
+    stop("A fixed `size` must be whole numbers of nodes; got `",
          format(dist), "`.", call. = FALSE)
   }
   if (any(v < 5)) {
@@ -620,28 +618,32 @@ pow_check_size <- function(dist) {
 #' Check a `mean_degree` component
 #' @noRd
 pow_check_mean_degree <- function(dist) {
-  if (!identical(dist$name, "observed")) return(dist)
+  if (!pow_is_fixed(dist)) return(dist)
   v <- dist$args$value
   if (!is.numeric(v) || anyNA(v) || any(!is.finite(v)) || any(v < 0)) {
-    stop("An observed `mean_degree` must be non-negative numbers, one per ",
-         "network; got `", format(dist), "`.", call. = FALSE)
+    stop("A fixed `mean_degree` must be non-negative numbers, one for every ",
+         "network or one per network; got `", format(dist), "`.",
+         call. = FALSE)
   }
   dist
 }
 
-#' Check a node attribute, and store observed values as one vector per network
+#' Check a node attribute, and store fixed values as one vector per network
+#'
+#' A vector is one network's values, one per node; a list holds one such vector
+#' per network. A single value is the same for every node.
 #' @noRd
 pow_check_node <- function(dist, nm) {
-  if (!identical(dist$name, "observed")) return(dist)
+  if (!pow_is_fixed(dist)) return(dist)
   v <- dist$args$value
   if (!is.list(v)) v <- list(v)
   ok <- vapply(v, function(x) {
     (is.atomic(x) || is.factor(x)) && length(x) >= 1L && !anyNA(x)
   }, logical(1))
   if (!all(ok)) {
-    stop("An observed `node('", nm, "')` must be a vector with one value per ",
-         "node, or a list of such vectors, one per network, without missing ",
-         "values.", call. = FALSE)
+    stop("Fixed values of `node('", nm, "')` must be a vector with one value ",
+         "per node, or a list of such vectors, one per network, without ",
+         "missing values.", call. = FALSE)
   }
   # Factors become their labels: a vertex attribute keeps no levels.
   dist$args$value <- lapply(v, function(x) {
@@ -650,17 +652,35 @@ pow_check_node <- function(dist, nm) {
   dist
 }
 
-#' Turn known edge counts into mean degrees
+#' Number of networks a fixed component describes
+#'
+#' One value per network for `size` and `mean_degree`; one vector per network
+#' for a node attribute (stored as a list by pow_check_node()). One means it
+#' applies to every network.
+#' @noRd
+pow_fixed_k <- function(d) length(d$args$value)
+
+#' The value of a fixed component for network `j`
+#' @noRd
+pow_fixed_at <- function(d, j) {
+  v <- d$args$value
+  if (length(v) == 1L) v[[1L]] else v[[j]]
+}
+
+#' Does a node attribute give one value per node (rather than one for all)?
+#' @noRd
+pow_per_node <- function(d) pow_is_fixed(d) && any(lengths(d$args$value) > 1L)
+
+#' Turn fixed edge counts into mean degrees
 #'
 #' `edges ~ ...` is a convenience for networks whose edge counts are known: it
-#' needs the sizes to be known too, fixed or observed, and gives the mean
-#' degrees that reproduce those edge counts exactly.
+#' needs the sizes to be fixed too, and gives the mean degrees that reproduce
+#' those edge counts exactly.
 #' @noRd
 pow_edges_to_mean_degree <- function(edges, size, directed) {
-  if (!edges$name %in% c("constant", "observed")) {
-    stop("`edges` takes known edge counts, one per network, as in ",
-         "`edges ~ observed(c(60, 110))`; for a distribution, give ",
-         "`mean_degree ~ ...` instead.", call. = FALSE)
+  if (!pow_is_fixed(edges)) {
+    stop("`edges` takes known edge counts, as in `edges ~ c(60, 110)`; for a ",
+         "distribution, give `mean_degree ~ ...` instead.", call. = FALSE)
   }
   e <- edges$args$value
   if (!is.numeric(e) || anyNA(e) || any(!is.finite(e)) || any(e < 0) ||
@@ -668,79 +688,74 @@ pow_edges_to_mean_degree <- function(edges, size, directed) {
     stop("`edges` must be whole, non-negative numbers of edges; got `",
          format(edges), "`.", call. = FALSE)
   }
-  n <- switch(
-    size$name,
-    constant = rep(size$args$value, length(e)),
-    observed = size$args$value,
-    stop("Known edge counts need known sizes: give `size ~ <n>` or ",
-         "`size ~ observed(...)` together with `edges`.", call. = FALSE)
-  )
-  if (length(n) != length(e)) {
+  if (!pow_is_fixed(size)) {
+    stop("Known edge counts need known sizes: give `size ~ <n>` or one size ",
+         "per network, `size ~ c(...)`, together with `edges`.", call. = FALSE)
+  }
+  n <- size$args$value
+  if (length(n) > 1L && length(e) > 1L && length(n) != length(e)) {
     stop("`size` and `edges` must describe the same networks, but give ",
          length(n), " and ", length(e), " of them.", call. = FALSE)
   }
-  k <- (if (isTRUE(directed)) 1 else 2) * e / n
-  if (edges$name == "constant" && size$name == "constant") {
-    pow_dist_make("constant", k)
-  } else {
-    pow_dist_make("observed", k)
-  }
+  new_pow_fixed((if (isTRUE(directed)) 1 else 2) * e / n)
 }
 
-#' Number of observed networks in a prior
+#' Number of networks the fixed values of a prior describe
 #'
-#' The common length of its `observed()` components, or 0 when it has none.
+#' The common length of its fixed components with one value per network, or 0
+#' when there are none, in which case every draw uses the same fixed values.
 #' @noRd
-pow_n_observed <- function(prior) {
+pow_n_networks <- function(prior) {
   comps <- c(list(prior$size, prior$mean_degree), prior$nodes)
-  for (d in comps) {
-    if (identical(d$name, "observed")) return(length(d$args$value))
-  }
-  0L
+  k <- vapply(comps, function(d) if (pow_is_fixed(d)) pow_fixed_k(d) else 0L,
+              integer(1))
+  if (max(k) > 1L) max(k) else 0L
 }
 
-#' Check that the observed components of a prior describe the same networks
+#' Check that the fixed components of a prior describe the same networks
 #'
-#' Every `observed()` must give the same number of networks, and network
-#' \eqn{j}'s attributes must have one value per node of its size. Without a
-#' `size`, the observed attributes give it.
+#' Components with one value per network must give the same number of
+#' networks, and network \eqn{j}'s node values must have one value per node of
+#' its size. Without a `size`, node values give it.
 #' @return The `size` component.
 #' @noRd
-pow_check_observed <- function(size, mean_degree, nodes) {
-  obs_nodes <- Filter(function(d) identical(d$name, "observed"), nodes)
+pow_check_fixed <- function(size, mean_degree, nodes) {
+  per_node <- Filter(pow_per_node, nodes)
   if (is.null(size)) {
-    if (!length(obs_nodes)) {
+    if (!length(per_node)) {
       stop("A `size ~ ...` formula is required.", call. = FALSE)
     }
-    size <- pow_check_size(pow_dist_make(
-      "observed", as.numeric(lengths(obs_nodes[[1L]]$args$value))
+    size <- pow_check_size(new_pow_fixed(
+      as.numeric(lengths(per_node[[1L]]$args$value))
     ))
   }
 
   comps <- c(list(size = size, mean_degree = mean_degree), nodes)
-  comps <- Filter(function(d) identical(d$name, "observed"), comps)
-  k <- vapply(comps, function(d) length(d$args$value), integer(1))
-  if (length(unique(k)) > 1L) {
-    stop("Every `observed()` in a prior must describe the same networks, ",
-         "but they give different numbers of them: ",
+  comps <- Filter(pow_is_fixed, comps)
+  k <- vapply(comps, pow_fixed_k, integer(1))
+  if (length(unique(k[k > 1L])) > 1L) {
+    k <- k[k > 1L]
+    stop("Fixed values with one entry per network must describe the same ",
+         "networks, but they give different numbers of them: ",
          paste0(names(k), " (", k, ")", collapse = ", "), ".", call. = FALSE)
   }
 
-  for (nm in names(obs_nodes)) {
-    n <- lengths(obs_nodes[[nm]]$args$value)
-    want <- switch(
-      size$name,
-      constant = rep(size$args$value, length(n)),
-      observed = size$args$value,
-      stop("Observed values of `node('", nm, "')` fix the size of every ",
-           "network, so `size` cannot be a distribution: give `size ~ <n>`, ",
-           "`size ~ observed(...)`, or leave `size` out.", call. = FALSE)
-    )
-    if (any(n != want)) {
-      j <- which(n != want)[1L]
-      stop("`node('", nm, "')` has ", n[j], " values for network ", j,
-           ", which has ", want[j], " nodes: give one value per node.",
+  n_nets <- max(1L, k)
+  for (nm in names(per_node)) {
+    if (!pow_is_fixed(size)) {
+      stop("The values of `node('", nm, "')`, one per node, fix the size of ",
+           "every network, so `size` cannot be a distribution: give ",
+           "`size ~ <n>`, one size per network, or leave `size` out.",
            call. = FALSE)
+    }
+    for (j in seq_len(n_nets)) {
+      got  <- length(pow_fixed_at(per_node[[nm]], j))
+      want <- pow_fixed_at(size, j)
+      if (got > 1L && got != want) {
+        stop("`node('", nm, "')` has ", got, " values for network ", j,
+             ", which has ", want, " nodes: give one value per node.",
+             call. = FALSE)
+      }
     }
   }
   size
@@ -751,8 +766,11 @@ pow_check_observed <- function(size, mean_degree, nodes) {
 pow_is_calibrated <- function(prior) !is.null(prior$edges_logn)
 
 #' Distribution constructors, for internal programmatic use
+#'
+#' `"fixed"` gives fixed values; any other name a distribution of the DSL.
 #' @noRd
 pow_dist_make <- function(name, ...) {
+  if (identical(name, "fixed")) return(new_pow_fixed(..1))
   e <- pow_dist_env()
   do.call(get(name, envir = e), list(...))
 }
@@ -783,20 +801,20 @@ print.pow_net_prior <- function(x, ...) {
 
 # Drawing from the prior ------------------------------------------------------
 
-#' Pick the observed network behind each draw
+#' Pick the network of the fixed values behind each draw
 #'
-#' Draws go through the observed networks in turn, from a random start, so
-#' that every one of them is used equally often when the number of draws is a
-#' multiple of their number. Takes no random numbers from a prior without
-#' `observed()` values.
+#' Draws go through the networks the fixed values describe in turn, from a
+#' random start, so that every one of them is used equally often when the
+#' number of draws is a multiple of their number. Takes no random numbers from a
+#' prior without values given per network.
 #'
 #' @param prior A `pow_net_prior` object.
 #' @param n Number of draws.
-#' @return An integer vector of length `n`, or `NULL` for a prior without
-#'   observed values.
+#' @return An integer vector of length `n`, or `NULL` when the prior has no
+#'   values given per network.
 #' @noRd
 pow_draw_index <- function(prior, n) {
-  k <- pow_n_observed(prior)
+  k <- pow_n_networks(prior)
   if (k == 0L) return(NULL)
   (sample.int(k, 1L) + seq_len(n) - 2L) %% k + 1L
 }
@@ -805,17 +823,18 @@ pow_draw_index <- function(prior, n) {
 #'
 #' Sizes are rounded to whole nodes and floored at 5: an ERGM on fewer than a
 #' handful of nodes is not estimable, and letting such a draw through produces
-#' an opaque failure much later in the pipeline. Fixed and observed sizes are
-#' checked to be at least 5 when the prior is built.
+#' an opaque failure much later in the pipeline. Fixed sizes are checked to be
+#' at least 5 when the prior is built.
 #'
 #' @param prior A `pow_net_prior` object.
 #' @param n Number of sizes to draw.
-#' @param idx The observed networks of the draws, from pow_draw_index().
+#' @param idx The networks of the draws, from pow_draw_index().
 #' @return An integer vector of length `n`.
 #' @noRd
 pow_draw_sizes <- function(prior, n, idx = NULL) {
-  if (identical(prior$size$name, "observed")) {
-    return(as.integer(prior$size$args$value[idx]))
+  if (pow_is_fixed(prior$size)) {
+    v <- prior$size$args$value
+    return(as.integer(if (length(v) == 1L) rep(v, n) else v[idx]))
   }
   as.integer(pmax(5L, round(prior$size$sampler(n))))
 }
@@ -829,28 +848,33 @@ pow_draw_sizes <- function(prior, n, idx = NULL) {
 #'
 #' @param prior A `pow_net_prior` object.
 #' @param sizes Integer vector of network sizes, one per draw.
-#' @param idx The observed networks of the draws, from pow_draw_index().
+#' @param idx The networks of the draws, from pow_draw_index().
 #' @return A numeric vector of edge counts, the same length as `sizes`.
 #' @noRd
 pow_draw_edges <- function(prior, sizes, idx = NULL) {
-  k <- if (identical(prior$mean_degree$name, "observed")) {
-    prior$mean_degree$args$value[idx]
+  d <- prior$mean_degree
+  k <- if (pow_is_fixed(d)) {
+    v <- d$args$value
+    if (length(v) == 1L) rep(v, length(sizes)) else v[idx]
   } else {
-    pmax(prior$mean_degree$sampler(length(sizes)), 0)
+    d$sampler(length(sizes))
   }
-  round(k * sizes / if (prior$directed) 1 else 2)
+  round(pmax(k, 0) * sizes / if (prior$directed) 1 else 2)
 }
 
 #' Draw nodal attributes for one network
 #'
 #' @param prior A `pow_net_prior` object.
 #' @param size Number of nodes.
-#' @param j The observed network of the draw, from pow_draw_index().
+#' @param j The network of the draw, from pow_draw_index().
 #' @return A named list of attribute vectors, each of length `size`. Empty when
 #'   the prior declares no attributes.
 #' @noRd
 pow_draw_attrs <- function(prior, size, j = NULL) {
   lapply(prior$nodes, function(d) {
-    if (identical(d$name, "observed")) d$args$value[[j]] else d$sampler(size)
+    if (!pow_is_fixed(d)) return(d$sampler(size))
+    # Priors from ergmpow 0.1.0 store a single value, not a list.
+    x <- if (is.list(d$args$value)) pow_fixed_at(d, j) else d$args$value
+    if (length(x) == 1L) rep(x, size) else x
   })
 }

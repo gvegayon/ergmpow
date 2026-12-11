@@ -20,9 +20,9 @@ pow_grid(
 \code{net_desc ~ 0.1 * nodematch('gender') + 0.5 * gwesp(0.5, fixed = TRUE)},
 where \code{net_desc} comes from \code{\link[=pow_net_prior]{pow_net_prior()}} and the right-hand side
 follows the rules of \code{\link[=pow_spec]{pow_spec()}}. The prior's own size distribution is
-ignored: each size in \code{net_sizes} takes its place. Node attributes with
-observed values (see \code{\link[=pow_net_prior]{pow_net_prior()}}) fix the size, so they are an
-error here.}
+ignored: each size in \code{net_sizes} takes its place. Node attributes given
+node by node (see "Fixed values" in \code{\link[=pow_net_prior]{pow_net_prior()}}) fix the size, so
+they are an error here.}
 
 \item{n}{Numbers of networks (sample sizes) to evaluate the power at.}
 

@@ -109,7 +109,7 @@ expect_equal(p3$mean_degree$args, list(min = 2, max = 4))
 expect_equal(names(p3$nodes), "gender")
 
 make_prior <- function(n) {
-  pow_net_prior(size ~ constant(n), mean_degree ~ 3)
+  pow_net_prior(size ~ n, mean_degree ~ 3)
 }
 expect_equal(make_prior(40)$size$args$value, 40)
 
@@ -155,19 +155,19 @@ out <- capture.output(print(p))
 expect_true(any(grepl("undirected", out)))
 expect_true(any(grepl("gender", out)))
 
-# ---- observed networks ----------------------------------------------------------
+# ---- fixed values ----------------------------------------------------------------
 #
-# Known characteristics are given with observed(), one entry per network, and
-# every network drawn uses one observed network's entries together.
+# Plain values are used as given: one for every network, or one per network,
+# and every network drawn uses one network's values together.
 
 # Four networks of known size and edge count, with an attribute drawn as usual.
 obs <- pow_net_prior(
-  size           ~ observed(c(25, 40, 32, 18)),
-  edges          ~ observed(c(60, 110, 85, 30)),
+  size           ~ c(25, 40, 32, 18),
+  edges          ~ c(60, 110, 85, 30),
   node('gender') ~ bernoulli(0.5),
   conditional    = TRUE
 )
-expect_true(any(grepl("observed\\(25, 40, 32, 18\\)", capture.output(obs))))
+expect_true(any(grepl("size +~ c\\(25, 40, 32, 18\\)", capture.output(obs))))
 onets <- pow_sim_networks(
   obs,
   pow_spec(~ 0.5 * nodematch('gender')),
@@ -175,7 +175,7 @@ onets <- pow_sim_networks(
 )
 sz <- vapply(onets, network::network.size, numeric(1))
 ed <- vapply(onets, network::network.edgecount, numeric(1))
-# Every observed network appears twice in eight draws, with its own edge count.
+# Every network appears twice in eight draws, with its own edge count.
 expect_equal(sort(sz), sort(rep(c(25, 40, 32, 18), 2)))
 expect_equal(ed, c(`25` = 60, `40` = 110, `32` = 85, `18` = 30)[as.character(sz)],
              check.attributes = FALSE)
@@ -189,7 +189,7 @@ fixed <- pow_net_prior(
   node('party')    ~ party,
   node('ideology') ~ ideology
 )
-expect_true(any(grepl("observed\\(1 network of 8 nodes\\)",
+expect_true(any(grepl("one value per node: 1 network of 8 nodes",
                       capture.output(fixed))))
 fspec <- pow_spec(~ 0.5 * nodematch('party') + -1 * absdiff('ideology'))
 fnets <- pow_sim_networks(fixed, fspec, n_networks = 3)
@@ -226,18 +226,33 @@ expect_error(
 )
 expect_error(pow_net_prior(size ~ c(10, 12), mean_degree ~ c(2, 3)),
              "conditional = TRUE")
-expect_error(pow_net_prior(size ~ 10, mean_degree ~ 2, node('x') ~ constant(1:2)),
-             "observed\\(\\)")
+# A single value applies to every network, or every node, alongside values
+# given per network.
+mixed <- pow_net_prior(
+  size        ~ c(10, 12),
+  mean_degree ~ 2,
+  node('x')   ~ 1,
+  conditional = TRUE
+)
+mnets <- pow_sim_networks(mixed, pow_spec(~ 0.3 * nodecov('x')), n_networks = 2)
+expect_equal(sort(vapply(mnets, network::network.size, numeric(1))), c(10, 12))
+expect_true(all(network::get.vertex.attribute(mnets[[1]], "x") == 1))
+# constant(), from 0.1.0, still works but says it is deprecated.
+expect_warning(
+  cp <- pow_net_prior(size ~ constant(30), mean_degree ~ 3),
+  "deprecated"
+)
+expect_equal(cp$size$args$value, 30)
 expect_error(
   pow_net_prior(size ~ uniform(10, 20), edges ~ c(20, 30), conditional = TRUE),
   "known sizes"
 )
 expect_error(
   pow_grid(fixed ~ 0.5 * nodematch('party'), n = 1:5, net_sizes = 10),
-  "observed values"
+  "one per node"
 )
 
-# The power calculation runs on observed networks like on any prior.
+# The power calculation runs on known networks like on any prior.
 oc <- pow_calc(
   obs ~ 0.5 * nodematch('gender'),
   pow      = 0.8,

@@ -179,9 +179,10 @@ pow_sim_networks <- function(prior, spec, n_networks, sizes = NULL,
   idx <- pow_draw_index(prior, n_networks)
   if (is.null(sizes)) {
     sizes <- pow_draw_sizes(prior, n_networks, idx)
-  } else if (pow_n_observed(prior) > 0L) {
-    stop("`sizes` cannot be given for a prior with observed values, whose ",
-         "networks have the sizes it states.", call. = FALSE)
+  } else if (pow_n_networks(prior) > 0L || any(vapply(prior$nodes, pow_per_node,
+                                                      logical(1)))) {
+    stop("`sizes` cannot be given for a prior with values given per network or ",
+         "per node, whose networks have the sizes it states.", call. = FALSE)
   }
   sizes <- as.integer(sizes)
   stopifnot(length(sizes) == n_networks)
