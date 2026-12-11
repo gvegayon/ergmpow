@@ -107,6 +107,26 @@
 #' within one). [pow_calc()] reports a jackknife standard error over the sampled
 #' networks for the required sample size, which captures both.
 #'
+#' @section MCMC settings and large networks:
+#'
+#' The covariance of each sampled network comes from an MCMC chain, and is
+#' right only once the chain has reached the model's distribution. The default
+#' `burnin` and `interval` are enough for networks of a few dozen to a few
+#' hundred nodes, but the steps a chain needs grow with the number of dyads,
+#' and there is no general rule for how many are enough. A chain that has not
+#' settled yields networks with less of the modelled structure than the model
+#' implies, and so standard errors that are too large and power that is too
+#' low: in a directed network of 736 nodes, the default burn-in gave standard
+#' errors up to 1.7 times those of the converged chains, which agreed with a
+#' refit of the model (see \url{https://github.com/gvegayon/ergmpow/issues/37}).
+#'
+#' For large networks, compute the information again with a larger `burnin`
+#' (and `interval`), for instance ten times as large, and keep increasing them
+#' until the standard errors from [pow_curve()] stop changing. A burn-in that
+#' grows with the network, such as a few hundred steps per node, is a sensible
+#' starting point; [pow_studies_power] uses 300 steps per node of the largest
+#' network.
+#'
 #' @references
 #' Snijders, T. A. B. (2002). Markov chain Monte Carlo estimation of
 #' exponential random graph models. *Journal of Social Structure*, 3(2), 1--40.
@@ -131,7 +151,10 @@
 #' @param n_draws Networks simulated from the ERGM per sampled network,
 #'   \eqn{m}, to estimate its covariance.
 #' @param burnin MCMC steps before the first draw for each sampled network.
-#' @param interval MCMC steps between draws.
+#'   The default suits networks of up to a few hundred nodes; larger networks
+#'   need more. See "MCMC settings and large networks".
+#' @param interval MCMC steps between draws. Like `burnin`, it may need to grow
+#'   with the network.
 #' @param calibration For the regular ERGM, the result of
 #'   [pow_calibrate()] for the same prior and `spec`. When `NULL`, the
 #'   calibration is run with its default settings.
@@ -195,16 +218,19 @@ pow_information <- function(
   mean_degree <- numeric(0)
 
   setups <- list()
+  idx <- pow_draw_index(prior, n_setups)
   failed <- 0L
   last_error <- NULL
   for (j in seq_len(n_setups)) {
 
     # The j-th sampled network: a size, an edge count and attributes.
-    size <- pow_draw_sizes(prior, 1L)
+    size <- pow_draw_sizes(prior, 1L, idx[j])
     base <- pow_random_graph(
-      size, pow_draw_edges(prior, size),
-      directed = directed, attrs = pow_draw_attrs(prior, size)
-      )
+      size,
+      pow_draw_edges(prior, size, idx[j]),
+      directed = directed,
+      attrs    = pow_draw_attrs(prior, size, idx[j])
+    )
 
     # A term that does not fit these networks is the user's to fix, so it stops
     # here, with ergm's explanation, rather than counting as a failed sample.

@@ -13,7 +13,7 @@ fast <- list(n_setups = 10L, n_draws = 10L, burnin = 5000L)
 # ---- the prior ------------------------------------------------------------------
 
 expect_equal(net_desc$edges_logn, -1)
-expect_equal(net_desc$mean_degree$name, "constant")
+expect_equal(net_desc$mean_degree$name, "fixed")
 out <- capture.output(print(net_desc))
 expect_true(any(grepl("calibrated", out)))
 expect_true(any(grepl("edges_logn", out)))

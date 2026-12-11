@@ -109,7 +109,7 @@ expect_equal(p3$mean_degree$args, list(min = 2, max = 4))
 expect_equal(names(p3$nodes), "gender")
 
 make_prior <- function(n) {
-  pow_net_prior(size ~ constant(n), mean_degree ~ 3)
+  pow_net_prior(size ~ n, mean_degree ~ 3)
 }
 expect_equal(make_prior(40)$size$args$value, 40)
 
@@ -154,3 +154,110 @@ expect_error(
 out <- capture.output(print(p))
 expect_true(any(grepl("undirected", out)))
 expect_true(any(grepl("gender", out)))
+
+# ---- fixed values ----------------------------------------------------------------
+#
+# Plain values are used as given: one for every network, or one per network,
+# and every network drawn uses one network's values together.
+
+# Four networks of known size and edge count, with an attribute drawn as usual.
+obs <- pow_net_prior(
+  size           ~ c(25, 40, 32, 18),
+  edges          ~ c(60, 110, 85, 30),
+  node('gender') ~ bernoulli(0.5),
+  conditional    = TRUE
+)
+expect_true(any(grepl("size +~ c\\(25, 40, 32, 18\\)", capture.output(obs))))
+onets <- pow_sim_networks(
+  obs,
+  pow_spec(~ 0.5 * nodematch('gender')),
+  n_networks = 8
+)
+sz <- vapply(onets, network::network.size, numeric(1))
+ed <- vapply(onets, network::network.edgecount, numeric(1))
+# Every network appears twice in eight draws, with its own edge count.
+expect_equal(sort(sz), sort(rep(c(25, 40, 32, 18), 2)))
+expect_equal(ed, c(`25` = 60, `40` = 110, `32` = 85, `18` = 30)[as.character(sz)],
+             check.attributes = FALSE)
+
+# One network with fixed attributes, given as bare vectors: the size comes from
+# them, and every simulated network carries them unchanged and paired.
+party    <- c(0, 0, 0, 1, 1, 1, 1, 0)
+ideology <- c(-0.4, -0.5, -0.2, 0.5, 0.4, 0.6, 0.3, -0.1)
+fixed <- pow_net_prior(
+  mean_degree      ~ 3,
+  node('party')    ~ party,
+  node('ideology') ~ ideology
+)
+expect_true(any(grepl("one value per node: 1 network of 8 nodes",
+                      capture.output(fixed))))
+fspec <- pow_spec(~ 0.5 * nodematch('party') + -1 * absdiff('ideology'))
+fnets <- pow_sim_networks(fixed, fspec, n_networks = 3)
+for (net in fnets) {
+  expect_equal(network::network.size(net), 8L)
+  expect_equal(network::get.vertex.attribute(net, "party"), party)
+  expect_equal(network::get.vertex.attribute(net, "ideology"), ideology)
+}
+# Several networks of fixed attributes, as a list, one vector per network.
+two <- pow_net_prior(
+  mean_degree ~ 2,
+  node('g')   ~ list(c(0, 1, 0, 1, 1), c(1, 1, 0, 0, 0, 1)),
+  conditional = FALSE
+)
+expect_equal(sort(unique(vapply(
+  pow_sim_networks(two, pow_spec(~ 0.3 * nodematch('g')), n_networks = 2),
+  network::network.size,
+  numeric(1)
+))), c(5, 6))
+
+# Errors a user can act on.
+expect_error(pow_net_prior(size ~ 4, mean_degree ~ 1), "at least 5 nodes")
+expect_error(
+  pow_net_prior(size ~ uniform(5, 10), mean_degree ~ 1, node('x') ~ party),
+  "cannot be a distribution"
+)
+expect_error(
+  pow_net_prior(size ~ 9, mean_degree ~ 1, node('x') ~ party),
+  "8 values for network 1, which has 9 nodes"
+)
+expect_error(
+  pow_net_prior(size ~ c(10, 12), mean_degree ~ c(2, 3, 4), conditional = TRUE),
+  "same networks"
+)
+expect_error(pow_net_prior(size ~ c(10, 12), mean_degree ~ c(2, 3)),
+             "conditional = TRUE")
+# A single value applies to every network, or every node, alongside values
+# given per network.
+mixed <- pow_net_prior(
+  size        ~ c(10, 12),
+  mean_degree ~ 2,
+  node('x')   ~ 1,
+  conditional = TRUE
+)
+mnets <- pow_sim_networks(mixed, pow_spec(~ 0.3 * nodecov('x')), n_networks = 2)
+expect_equal(sort(vapply(mnets, network::network.size, numeric(1))), c(10, 12))
+expect_true(all(network::get.vertex.attribute(mnets[[1]], "x") == 1))
+# constant(), from 0.1.0, still works but says it is deprecated.
+expect_warning(
+  cp <- pow_net_prior(size ~ constant(30), mean_degree ~ 3),
+  "deprecated"
+)
+expect_equal(cp$size$args$value, 30)
+expect_error(
+  pow_net_prior(size ~ uniform(10, 20), edges ~ c(20, 30), conditional = TRUE),
+  "known sizes"
+)
+expect_error(
+  pow_grid(fixed ~ 0.5 * nodematch('party'), n = 1:5, net_sizes = 10),
+  "one per node"
+)
+
+# The power calculation runs on known networks like on any prior.
+oc <- pow_calc(
+  obs ~ 0.5 * nodematch('gender'),
+  pow      = 0.8,
+  n_setups = 8L,
+  n_draws  = 15L,
+  burnin   = 5000L
+)
+expect_true(is.finite(oc$n) && oc$n >= 1)

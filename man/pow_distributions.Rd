@@ -39,8 +39,14 @@ both positive. Convenient for mean-degree priors; its mean is
 \item{\code{categorical(probs)}}{On \eqn{\{1, \dots, K\}} with
 \eqn{K} = \code{length(probs)}, \eqn{P(X = k) = p_k / \sum_j p_j}, so \code{probs}
 need not sum to one.}
-\item{\code{constant(value)}}{Degenerate: \eqn{X = } \code{value} always.}
 }
+
+Instead of a distribution, the right-hand side can be plain values, used as
+given rather than drawn: a number (\code{size ~ 30}), one number per network
+(\code{size ~ c(25, 40)}), or, for a node attribute, one value per node
+(\code{node('party') ~ party}). See "Fixed values" in \code{\link[=pow_net_prior]{pow_net_prior()}}.
+\code{constant(x)}, from earlier versions, still works but is deprecated: write
+\code{x}.
 }
 \examples{
 # A prior can use any of these on the right-hand side of a formula:

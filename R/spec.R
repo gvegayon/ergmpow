@@ -328,10 +328,14 @@ pow_stop_levels <- function(a, b) {
 #' simulation, so that a bad term fails at once with `ergm`'s explanation.
 #' @noRd
 pow_resolve_prior <- function(prior, spec) {
-  size <- pow_draw_sizes(prior, 1L)
-  net <- pow_random_graph(size, pow_draw_edges(prior, size),
-                          directed = prior$directed,
-                          attrs = pow_draw_attrs(prior, size))
+  idx <- pow_draw_index(prior, 1L)
+  size <- pow_draw_sizes(prior, 1L, idx)
+  net <- pow_random_graph(
+    size,
+    pow_draw_edges(prior, size, idx),
+    directed = prior$directed,
+    attrs    = pow_draw_attrs(prior, size, idx)
+  )
   pow_resolve_spec(spec, net)
 }
 

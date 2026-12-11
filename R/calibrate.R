@@ -158,19 +158,21 @@ pow_calibrate <- function(
     MCMC.interval = interval
   )
 
-  sizes <- pow_draw_sizes(prior, n_setups)
+  idx <- pow_draw_index(prior, n_setups)
+  sizes <- pow_draw_sizes(prior, n_setups, idx)
   if (target >= mean(sizes - 1)) {
     stop("A mean degree of ", target, " is not reachable: the networks have ",
          mean(sizes), " nodes on average, so their mean degree is below ",
          mean(sizes - 1), ".", call. = FALSE)
   }
   theta <- NULL
-  bases <- lapply(sizes, function(size) {
+  bases <- lapply(seq_along(sizes), function(j) {
+    size <- sizes[j]
     base <- pow_random_graph(
       size,
-      pow_draw_edges(prior, size),
+      pow_draw_edges(prior, size, idx[j]),
       directed = prior$directed,
-      attrs    = pow_draw_attrs(prior, size)
+      attrs    = pow_draw_attrs(prior, size, idx[j])
     )
     th <- pow_resolve_spec(spec, base)
     if (is.null(theta)) theta <<- th

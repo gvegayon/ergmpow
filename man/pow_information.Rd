@@ -28,9 +28,12 @@ not the number of networks in the study.}
 \item{n_draws}{Networks simulated from the ERGM per sampled network,
 \eqn{m}, to estimate its covariance.}
 
-\item{burnin}{MCMC steps before the first draw for each sampled network.}
+\item{burnin}{MCMC steps before the first draw for each sampled network.
+The default suits networks of up to a few hundred nodes; larger networks
+need more. See "MCMC settings and large networks".}
 
-\item{interval}{MCMC steps between draws.}
+\item{interval}{MCMC steps between draws. Like \code{burnin}, it may need to grow
+with the network.}
 
 \item{calibration}{For the regular ERGM, the result of
 \code{\link[=pow_calibrate]{pow_calibrate()}} for the same prior and \code{spec}. When \code{NULL}, the
@@ -157,6 +160,28 @@ estimates, one per sampled network. Its error falls with more sampled networks
 (variation across the prior) and more draws per sampled network (variation
 within one). \code{\link[=pow_calc]{pow_calc()}} reports a jackknife standard error over the sampled
 networks for the required sample size, which captures both.
+}
+
+\section{MCMC settings and large networks}{
+
+
+The covariance of each sampled network comes from an MCMC chain, and is
+right only once the chain has reached the model's distribution. The default
+\code{burnin} and \code{interval} are enough for networks of a few dozen to a few
+hundred nodes, but the steps a chain needs grow with the number of dyads,
+and there is no general rule for how many are enough. A chain that has not
+settled yields networks with less of the modelled structure than the model
+implies, and so standard errors that are too large and power that is too
+low: in a directed network of 736 nodes, the default burn-in gave standard
+errors up to 1.7 times those of the converged chains, which agreed with a
+refit of the model (see \url{https://github.com/gvegayon/ergmpow/issues/37}).
+
+For large networks, compute the information again with a larger \code{burnin}
+(and \code{interval}), for instance ten times as large, and keep increasing them
+until the standard errors from \code{\link[=pow_curve]{pow_curve()}} stop changing. A burn-in that
+grows with the network, such as a few hundred steps per node, is a sensible
+starting point; \link{pow_studies_power} uses 300 steps per node of the largest
+network.
 }
 
 \examples{

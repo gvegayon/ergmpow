@@ -26,7 +26,11 @@ pow_cache_dir <- function() {
 #' @noRd
 pow_sig <- function(x) {
   if (is.function(x) || is.environment(x)) return(NULL)
-  if (inherits(x, "pow_dist")) return(list(name = x$name, args = x$args))
+  if (inherits(x, "pow_dist")) {
+    # `constant` is the name of fixed values in priors from ergmpow 0.1.0.
+    nm <- if (identical(x$name, "constant")) "fixed" else x$name
+    return(list(name = nm, args = x$args))
+  }
   if (inherits(x, "pow_net_prior")) {
     # edges_logn is added only when set, so that conditional-mode priors keep
     # the signature, and the cached fits, they had before it existed.
